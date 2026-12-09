@@ -17,7 +17,6 @@ import {
   Bus,
   Loader2,
   Target,
-  MessageSquare,
   ExternalLink,
   ShieldCheck,
   LogIn,
@@ -37,90 +36,178 @@ import {
   getOpportunityPublicUrl,
 } from './opportunity-utils';
 
-const MODAL_COPY = {
+const MODAL_COPY: Record<string, Record<string, string>> = {
   ar: {
-    organizer: 'الجهة المنظمة',
-    dates: 'تواريخ الفعالية',
-    deadline: 'آخر موعد للتسجيل',
-    ageGroup: 'الفئة العمرية',
+    dates: 'التواريخ',
+    deadline: 'آخر موعد',
+    ageGroup: 'العمر',
     years: 'سنة',
-    allAges: 'مفتوح لجميع الأعمار',
+    allAges: 'كل الأعمار',
     fee: 'الرسوم',
-    free: 'مجاني بالكامل',
-    positions: 'المراكز المطلوبة',
-    allPositions: 'جميع المراكز',
-    perks: 'ما تشمله الفرصة',
-    housing: 'إقامة كاملة',
-    meals: 'وجبات وإعاشة',
-    transport: 'انتقالات داخلية',
+    free: 'مجاناً',
+    allPositions: 'كل المراكز',
+    housing: 'إقامة',
+    meals: 'وجبات',
+    transport: 'انتقالات',
     about: 'تفاصيل الفرصة',
-    requirements: 'شروط ومتطلبات القبول',
-    copyLink: 'نسخ الرابط العام',
-    copied: 'تم نسخ رابط الفرصة',
-    shareWa: 'مشاركة عبر واتساب',
-    openPage: 'فتح بصفحة مستقلة',
+    requirements: 'الشروط والمتطلبات',
+    copyLink: 'نسخ الرابط',
+    copied: 'تم نسخ الرابط',
+    shareWa: 'واتساب',
+    openPage: 'صفحة مستقلة',
     applyNow: 'التقديم على الفرصة',
-    loginToApply: 'سجّل دخولك للتقديم الآن',
-    registerPlayer: 'إنشاء حساب لاعب مجاني',
-    appliedDone: 'تم إرسال طلبك لهذه الفرصة',
-    closedLabel: 'انتهى موعد التقديم',
-    messageOrg: 'مراسلة المنظم',
-    applyTitle: 'تأكيد التقديم على الفرصة',
-    applySubtitle: 'سيُرفق ملفك الرياضي المسجل في منصة الحلم تلقائياً مع الطلب',
-    autoProfile: 'البيانات المرفقة تلقائياً',
-    nameLabel: 'الاسم',
-    phoneLabel: 'الهاتف',
-    noteLabel: 'ملاحظة أو رسالة للمنظم (اختياري)',
-    notePlaceholder: 'اكتب مركزك الأساسي، ناديك الحالي، أو أي استفسار...',
-    cancel: 'إلغاء',
-    submitApply: 'إرسال طلب التقديم',
+    loginToApply: 'سجّل الدخول للتقديم',
+    registerPlayer: 'حساب لاعب جديد',
+    appliedDone: 'تم التقديم بنجاح',
+    closedLabel: 'انتهى التقديم',
+    messageOrg: 'مراسلة',
+    applyTitle: 'تأكيد إرسال ملفك الرياضي',
+    autoProfile: 'سيُرفق ملفك المسجل تلقائياً:',
+    notePlaceholder: 'ملاحظة مختصرة للمنظم (اختياري)...',
+    cancel: 'تراجع',
+    submitApply: 'تأكيد التقديم',
     applySuccess: 'تم إرسال طلبك بنجاح!',
-    applySuccessSub: 'وصل ملفك الرياضي إلى الجهة المنظمة وسيتم إشعارك فور مراجعته.',
-    applyError: 'تعذر إرسال الطلب، يرجى المحاولة مرة أخرى',
+    applySuccessSub: 'وصل ملفك الرياضي للجهة المنظمة وسيصلك إشعار فور مراجعته.',
+    applyError: 'تعذر إرسال الطلب، حاول مرة أخرى',
     close: 'إغلاق',
   },
   en: {
-    organizer: 'Organizer',
-    dates: 'Event Dates',
-    deadline: 'Registration Deadline',
-    ageGroup: 'Age Group',
+    dates: 'Dates',
+    deadline: 'Deadline',
+    ageGroup: 'Age',
     years: 'yrs',
-    allAges: 'Open to all ages',
-    fee: 'Entry Fee',
-    free: 'Free of charge',
-    positions: 'Target Positions',
+    allAges: 'All ages',
+    fee: 'Fee',
+    free: 'Free',
     allPositions: 'All positions',
-    perks: 'Included Benefits',
-    housing: 'Accommodation',
+    housing: 'Housing',
     meals: 'Meals',
-    transport: 'Local Transport',
-    about: 'Opportunity Details',
-    requirements: 'Eligibility & Requirements',
-    copyLink: 'Copy public link',
-    copied: 'Opportunity link copied',
-    shareWa: 'Share via WhatsApp',
-    openPage: 'Open full page',
-    applyNow: 'Apply for Opportunity',
-    loginToApply: 'Sign in to apply now',
-    registerPlayer: 'Create free player account',
-    appliedDone: 'You have applied to this opportunity',
-    closedLabel: 'Registration closed',
-    messageOrg: 'Message Organizer',
-    applyTitle: 'Confirm Your Application',
-    applySubtitle: 'Your El7lm player profile will be attached automatically',
-    autoProfile: 'Automatically attached profile',
-    nameLabel: 'Name',
-    phoneLabel: 'Phone',
-    noteLabel: 'Note to organizer (optional)',
-    notePlaceholder: 'Mention your primary position, current club, or questions...',
+    transport: 'Transport',
+    about: 'Details',
+    requirements: 'Requirements',
+    copyLink: 'Copy link',
+    copied: 'Link copied',
+    shareWa: 'WhatsApp',
+    openPage: 'Full page',
+    applyNow: 'Apply Now',
+    loginToApply: 'Sign in to Apply',
+    registerPlayer: 'Create Player Account',
+    appliedDone: 'Application Sent',
+    closedLabel: 'Closed',
+    messageOrg: 'Message',
+    applyTitle: 'Confirm Application',
+    autoProfile: 'Auto-attached profile:',
+    notePlaceholder: 'Optional short note to organizer...',
     cancel: 'Cancel',
-    submitApply: 'Submit Application',
+    submitApply: 'Confirm & Send',
     applySuccess: 'Application submitted!',
-    applySuccessSub: 'Your profile has been sent to the organizer.',
-    applyError: 'Could not submit application, please try again',
+    applySuccessSub: 'Your profile has been delivered to the organizer.',
+    applyError: 'Could not submit application',
     close: 'Close',
   },
-} as const;
+  fr: {
+    dates: 'Dates',
+    deadline: 'Date limite',
+    ageGroup: 'Âge',
+    years: 'ans',
+    allAges: 'Tous âges',
+    fee: 'Frais',
+    free: 'Gratuit',
+    allPositions: 'Tous postes',
+    housing: 'Hébergement',
+    meals: 'Repas',
+    transport: 'Transport',
+    about: "Détails de l'opportunité",
+    requirements: 'Conditions requises',
+    copyLink: 'Copier le lien',
+    copied: 'Lien copié',
+    shareWa: 'WhatsApp',
+    openPage: 'Page complète',
+    applyNow: 'Postuler maintenant',
+    loginToApply: 'Se connecter pour postuler',
+    registerPlayer: 'Créer un compte joueur',
+    appliedDone: 'Candidature envoyée',
+    closedLabel: 'Inscriptions fermées',
+    messageOrg: 'Message',
+    applyTitle: 'Confirmer votre candidature',
+    autoProfile: 'Profil joueur joint automatiquement :',
+    notePlaceholder: "Note facultative pour l'organisateur...",
+    cancel: 'Annuler',
+    submitApply: 'Envoyer la candidature',
+    applySuccess: 'Candidature envoyée !',
+    applySuccessSub: "Votre profil sportif a été transmis à l'organisateur.",
+    applyError: "Échec de l'envoi",
+    close: 'Fermer',
+  },
+  es: {
+    dates: 'Fechas',
+    deadline: 'Cierre',
+    ageGroup: 'Edad',
+    years: 'años',
+    allAges: 'Todas las edades',
+    fee: 'Cuota',
+    free: 'Gratis',
+    allPositions: 'Todas las posiciones',
+    housing: 'Alojamiento',
+    meals: 'Comidas',
+    transport: 'Transporte',
+    about: 'Detalles',
+    requirements: 'Requisitos',
+    copyLink: 'Copiar enlace',
+    copied: 'Enlace copiado',
+    shareWa: 'WhatsApp',
+    openPage: 'Página completa',
+    applyNow: 'Solicitar ahora',
+    loginToApply: 'Iniciar sesión para solicitar',
+    registerPlayer: 'Crear cuenta de jugador',
+    appliedDone: 'Solicitud enviada',
+    closedLabel: 'Cerrado',
+    messageOrg: 'Mensaje',
+    applyTitle: 'Confirmar solicitud',
+    autoProfile: 'Perfil adjunto automáticamente:',
+    notePlaceholder: 'Nota opcional para el organizador...',
+    cancel: 'Cancelar',
+    submitApply: 'Confirmar envío',
+    applySuccess: '¡Solicitud enviada!',
+    applySuccessSub: 'Tu perfil deportivo ha sido enviado al organizador.',
+    applyError: 'Error al enviar la solicitud',
+    close: 'Cerrar',
+  },
+  pt: {
+    dates: 'Datas',
+    deadline: 'Prazo',
+    ageGroup: 'Idade',
+    years: 'anos',
+    allAges: 'Todas as idades',
+    fee: 'Taxa',
+    free: 'Grátis',
+    allPositions: 'Todas as posições',
+    housing: 'Alojamento',
+    meals: 'Refeições',
+    transport: 'Transporte',
+    about: 'Detalhes',
+    requirements: 'Requisitos',
+    copyLink: 'Copiar link',
+    copied: 'Link copiado',
+    shareWa: 'WhatsApp',
+    openPage: 'Página completa',
+    applyNow: 'Candidatar-se',
+    loginToApply: 'Entrar para se candidatar',
+    registerPlayer: 'Criar conta de jogador',
+    appliedDone: 'Candidatura enviada',
+    closedLabel: 'Encerrado',
+    messageOrg: 'Mensagem',
+    applyTitle: 'Confirmar candidatura',
+    autoProfile: 'Perfil anexado automaticamente:',
+    notePlaceholder: 'Nota opcional para o organizador...',
+    cancel: 'Cancelar',
+    submitApply: 'Confirmar envio',
+    applySuccess: 'Candidatura enviada!',
+    applySuccessSub: 'O seu perfil desportivo foi enviado ao organizador.',
+    applyError: 'Erro ao enviar candidatura',
+    close: 'Fechar',
+  },
+};
 
 export interface OpportunityDossierProps {
   opportunity: Opportunity;
@@ -146,9 +233,11 @@ export function OpportunityDossier({
   onClose,
 }: OpportunityDossierProps) {
   const router = useRouter();
-  const c = locale.startsWith('ar') ? MODAL_COPY.ar : MODAL_COPY.en;
+  const langKey = locale.slice(0, 2).toLowerCase();
+  const c = MODAL_COPY[langKey] || MODAL_COPY.en;
 
-  const [step, setStep] = useState<'details' | 'apply' | 'success'>('details');
+  const [showApplyForm, setShowApplyForm] = useState(false);
+  const [justSucceeded, setJustSucceeded] = useState(false);
   const [note, setNote] = useState('');
   const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -158,13 +247,14 @@ export function OpportunityDossier({
   const TypeIcon = visual.icon;
   const typeLabel = getOpportunityTypeLabel(opportunity.opportunityType, locale);
   const deadlineInfo = getDeadlineInfo(opportunity.applicationDeadline);
+  const hasMedia = Boolean(opportunity.coverImage || opportunity.promoVideo);
 
   const locationText =
     [opportunity.location, opportunity.city, opportunity.country].filter(Boolean).join(' · ') || '—';
 
   const ageText =
     opportunity.ageMin && opportunity.ageMax
-      ? `${opportunity.ageMin} – ${opportunity.ageMax} ${c.years}`
+      ? `${opportunity.ageMin}–${opportunity.ageMax} ${c.years}`
       : opportunity.ageMin
         ? `+${opportunity.ageMin} ${c.years}`
         : opportunity.ageMax
@@ -173,10 +263,15 @@ export function OpportunityDossier({
 
   const datesText =
     opportunity.startDate && opportunity.endDate
-      ? `${formatShortDate(opportunity.startDate, locale)} — ${formatShortDate(opportunity.endDate, locale)}`
+      ? `${formatShortDate(opportunity.startDate, locale)} – ${formatShortDate(opportunity.endDate, locale)}`
       : opportunity.startDate
         ? formatShortDate(opportunity.startDate, locale)
         : '—';
+
+  const feeText =
+    opportunity.isPaid && opportunity.fee
+      ? `${opportunity.fee} ${opportunity.currency || 'USD'}`
+      : c.free;
 
   const handleCopyLink = () => {
     const link = getOpportunityPublicUrl(opportunity.id);
@@ -199,7 +294,6 @@ export function OpportunityDossier({
     }
     setSubmitting(true);
     try {
-      // Lightweight single-row lookup of player athletic fields only
       const { data: pd } = await supabase
         .from('players')
         .select(
@@ -216,7 +310,7 @@ export function OpportunityDossier({
         userData?.full_name ||
         userData?.name ||
         user.user_metadata?.full_name ||
-        (locale.startsWith('ar') ? 'لاعب منصة الحلم' : 'El7lm Player');
+        (langKey === 'ar' ? 'لاعب منصة الحلم' : 'El7lm Player');
 
       await applyToOpportunity(opportunity.id, user.id, {
         opportunityTitle: opportunity.title,
@@ -252,7 +346,8 @@ export function OpportunityDossier({
 
       toast.success(c.applySuccess);
       onAppliedSuccess?.(opportunity.id);
-      setStep('success');
+      setShowApplyForm(false);
+      setJustSucceeded(true);
     } catch (err: any) {
       toast.error(err?.message || c.applyError);
     } finally {
@@ -260,321 +355,277 @@ export function OpportunityDossier({
     }
   };
 
+  const applied = isApplied || justSucceeded;
+
   const cardInner = (
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
       className={
         mode === 'modal'
-          ? 'bg-white rounded-2xl w-full max-w-2xl overflow-hidden max-h-[92vh] flex flex-col shadow-2xl border border-slate-200'
-          : 'bg-white rounded-3xl w-full overflow-hidden shadow-lg border border-slate-200'
+          ? 'bg-white rounded-2xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col shadow-2xl border border-slate-200'
+          : 'bg-white rounded-2xl w-full overflow-hidden shadow-sm border border-slate-200'
       }
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Hero Banner */}
-      <div className="relative h-56 sm:h-64 w-full bg-slate-900 shrink-0 overflow-hidden">
-        {opportunity.coverImage ? (
-          <img
-            src={opportunity.coverImage}
-            alt={opportunity.title}
-            className="h-full w-full object-cover"
-          />
-        ) : opportunity.promoVideo ? (
-          <video
-            src={opportunity.promoVideo}
-            className="h-full w-full object-cover"
-            controls
-            playsInline
-            preload="metadata"
-          />
-        ) : (
-          <div
-            className="h-full w-full flex items-center justify-center"
-            style={{
-              background: `linear-gradient(135deg, #0B1426 0%, ${visual.accentHex} 140%)`,
-            }}
-          >
-            <TypeIcon className="w-16 h-16 text-white/20" />
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/20" />
+      {/* Header: Media Banner ONLY when coverImage/video exists; otherwise ultra-compact 1-strip header */}
+      {hasMedia ? (
+        <div className="relative h-44 sm:h-52 w-full bg-slate-900 shrink-0 overflow-hidden">
+          {opportunity.coverImage ? (
+            <img
+              src={opportunity.coverImage}
+              alt={opportunity.title}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <video
+              src={opportunity.promoVideo}
+              className="h-full w-full object-cover"
+              controls
+              playsInline
+              preload="metadata"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/15" />
 
-        <div className="absolute top-4 inset-x-4 flex items-center justify-between gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border bg-white/95 ${visual.badgeText} ${visual.badgeBorder}`}
-          >
-            <TypeIcon className="w-3.5 h-3.5" />
-            <span>{typeLabel}</span>
-          </span>
+          <div className="absolute top-3 inset-x-4 flex items-center justify-between gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border bg-white/95 ${visual.badgeText} ${visual.badgeBorder}`}
+            >
+              <TypeIcon className="w-3.5 h-3.5" />
+              <span>{typeLabel}</span>
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">
+                {feeText}
+              </span>
+              {mode === 'modal' && onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={c.close}
+                  className="w-8 h-8 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="absolute bottom-3 inset-x-4 text-white">
+            <p className="text-xs font-bold text-emerald-300 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>{opportunity.organizerName}</span>
+            </p>
+            <div className="text-base sm:text-xl font-extrabold leading-snug mt-0.5">
+              {opportunity.title}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-[#0B1426] text-white px-4 sm:px-5 py-3.5 flex items-start justify-between gap-3 shrink-0">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 border border-white/15">
+                <TypeIcon className="w-3 h-3" />
+                <span>{typeLabel}</span>
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold">
+                {feeText}
+              </span>
+              <span className="text-xs text-slate-300 inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                {opportunity.organizerName}
+              </span>
+            </div>
+            <div className="text-base sm:text-lg font-extrabold leading-snug text-white">
+              {opportunity.title}
+            </div>
+          </div>
 
           {mode === 'modal' && onClose && (
             <button
               type="button"
               onClick={onClose}
               aria-label={c.close}
-              className="w-10 h-10 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center transition-colors"
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           )}
         </div>
-
-        <div className="absolute bottom-4 inset-x-5 text-white space-y-1">
-          <p className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>{opportunity.organizerName}</span>
-          </p>
-          <h1 className="text-lg sm:text-2xl font-black leading-snug">{opportunity.title}</h1>
-        </div>
-      </div>
-
-      {/* Step Content */}
-      {step === 'details' && (
-        <>
-          <div className="overflow-y-auto flex-1 p-5 sm:p-6 space-y-5">
-            {/* Key Specs Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="text-[11px] text-slate-500 font-medium">{c.ageGroup}</p>
-                <p className="text-xs sm:text-sm font-extrabold text-slate-900 mt-1 flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{ageText}</span>
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="text-[11px] text-slate-500 font-medium">{c.fee}</p>
-                <p className="text-xs sm:text-sm font-extrabold text-slate-900 mt-1">
-                  {opportunity.isPaid && opportunity.fee
-                    ? `${opportunity.fee} ${opportunity.currency || 'USD'}`
-                    : c.free}
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="text-[11px] text-slate-500 font-medium">{c.dates}</p>
-                <p className="text-xs font-bold text-slate-900 mt-1 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span className="truncate">{datesText}</span>
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="text-[11px] text-slate-500 font-medium">{c.deadline}</p>
-                <p
-                  className={`text-xs font-extrabold mt-1 flex items-center gap-1 ${
-                    deadlineInfo.isExpired
-                      ? 'text-rose-600'
-                      : deadlineInfo.isUrgent
-                        ? 'text-amber-600'
-                        : 'text-emerald-700'
-                  }`}
-                >
-                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {opportunity.applicationDeadline
-                      ? formatShortDate(opportunity.applicationDeadline, locale)
-                      : '—'}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            {/* Location & Positions */}
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 font-semibold">
-                <MapPin className="w-3.5 h-3.5 text-emerald-700" />
-                <span>{locationText}</span>
-              </span>
-
-              {opportunity.targetPositions && opportunity.targetPositions.length > 0 ? (
-                opportunity.targetPositions.map((pos) => (
-                  <span
-                    key={pos}
-                    className="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold"
-                  >
-                    {pos}
-                  </span>
-                ))
-              ) : (
-                <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 font-medium">
-                  {c.allPositions}
-                </span>
-              )}
-            </div>
-
-            {/* Perks */}
-            {(opportunity.providesAccommodation ||
-              opportunity.providesMeals ||
-              opportunity.providesTransport) && (
-              <div className="space-y-2">
-                <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">
-                  {c.perks}
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {opportunity.providesAccommodation && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold">
-                      <BedDouble className="w-4 h-4" />
-                      {c.housing}
-                    </span>
-                  )}
-                  {opportunity.providesMeals && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold">
-                      <Utensils className="w-4 h-4" />
-                      {c.meals}
-                    </span>
-                  )}
-                  {opportunity.providesTransport && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold">
-                      <Bus className="w-4 h-4" />
-                      {c.transport}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Description */}
-            {opportunity.description && (
-              <div className="space-y-1.5">
-                <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">
-                  {c.about}
-                </h3>
-                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                  {opportunity.description}
-                </p>
-              </div>
-            )}
-
-            {/* Requirements */}
-            {opportunity.requirements && (
-              <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200/70 space-y-1.5">
-                <h3 className="text-xs font-extrabold text-amber-900 uppercase tracking-wider">
-                  {c.requirements}
-                </h3>
-                <p className="text-sm text-amber-950 leading-relaxed whitespace-pre-line">
-                  {opportunity.requirements}
-                </p>
-              </div>
-            )}
-
-            {/* Share Bar */}
-            <div className="flex flex-wrap gap-2 pt-2">
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="flex-1 min-w-[130px] min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>{c.copyLink}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleShareWhatsApp}
-                className="flex-1 min-w-[130px] min-h-[42px] px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>{c.shareWa}</span>
-              </button>
-              {mode === 'modal' && (
-                <Link
-                  href={`/explore/${opportunity.id}`}
-                  className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>{c.openPage}</span>
-                </Link>
-              )}
-            </div>
-          </div>
-
-          {/* Primary Action Footer */}
-          <div className="px-5 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2.5">
-            {isApplied ? (
-              <div className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-sm flex items-center justify-center gap-2">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{c.appliedDone}</span>
-              </div>
-            ) : deadlineInfo.isExpired ? (
-              <div className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-200 text-slate-600 font-bold text-sm flex items-center justify-center gap-2">
-                <Clock className="w-4 h-4" />
-                <span>{c.closedLabel}</span>
-              </div>
-            ) : user ? (
-              <button
-                type="button"
-                onClick={() => setStep('apply')}
-                className="flex-1 min-h-[46px] px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
-              >
-                <Target className="w-4 h-4" />
-                <span>{c.applyNow}</span>
-              </button>
-            ) : (
-              <div className="flex-1 flex flex-wrap gap-2">
-                <Link
-                  href={`/auth/login?redirect=/explore/${opportunity.id}`}
-                  className="flex-1 min-w-[170px] min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 transition-colors"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>{c.loginToApply}</span>
-                </Link>
-                <Link
-                  href="/auth/register?role=player"
-                  className="min-h-[46px] px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-sm inline-flex items-center justify-center transition-colors"
-                >
-                  {c.registerPlayer}
-                </Link>
-              </div>
-            )}
-
-            {user && opportunity.organizerId && (
-              <SendMessageButton
-                user={user}
-                userData={userData}
-                getUserDisplayName={() =>
-                  userData?.full_name || userData?.name || 'Player'
-                }
-                targetUserId={opportunity.organizerId}
-                targetUserName={opportunity.organizerName}
-                targetUserType={opportunity.organizerType}
-                redirectToMessages={true}
-                buttonText={c.messageOrg}
-                buttonVariant="outline"
-              />
-            )}
-          </div>
-        </>
       )}
 
-      {step === 'apply' && (
-        <>
-          <div className="overflow-y-auto flex-1 p-5 sm:p-6 space-y-4">
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900">{c.applyTitle}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{c.applySubtitle}</p>
+      {/* Body */}
+      <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4">
+        {/* Compact Specs Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div className="text-[11px] text-slate-400 font-semibold">{c.ageGroup}</div>
+            <div className="text-xs font-extrabold text-slate-900 mt-0.5 flex items-center gap-1">
+              <Users className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>{ageText}</span>
             </div>
+          </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-              <p className="text-[11px] font-bold text-slate-400 uppercase">{c.autoProfile}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
-                <div>
-                  <span className="text-slate-400">{c.nameLabel}: </span>
-                  <strong className="text-slate-900">
-                    {userData?.full_name || userData?.name || user?.email || '—'}
-                  </strong>
-                </div>
+          <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div className="text-[11px] text-slate-400 font-semibold">{c.dates}</div>
+            <div className="text-xs font-bold text-slate-900 mt-0.5 flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="truncate">{datesText}</span>
+            </div>
+          </div>
+
+          <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div className="text-[11px] text-slate-400 font-semibold">{c.deadline}</div>
+            <div
+              className={`text-xs font-extrabold mt-0.5 flex items-center gap-1 ${
+                deadlineInfo.isExpired
+                  ? 'text-rose-600'
+                  : deadlineInfo.isUrgent
+                    ? 'text-amber-600'
+                    : 'text-emerald-700'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {opportunity.applicationDeadline
+                  ? formatShortDate(opportunity.applicationDeadline, locale)
+                  : '—'}
+              </span>
+            </div>
+          </div>
+
+          <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div className="text-[11px] text-slate-400 font-semibold">
+              <MapPin className="w-3 h-3 inline text-emerald-600 me-0.5" />
+              {opportunity.country || '—'}
+            </div>
+            <div className="text-xs font-bold text-slate-900 mt-0.5 truncate">
+              {locationText}
+            </div>
+          </div>
+        </div>
+
+        {/* Inline Pills: Positions + Perks + Share Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {opportunity.targetPositions && opportunity.targetPositions.length > 0 ? (
+              opportunity.targetPositions.map((pos) => (
+                <span
+                  key={pos}
+                  className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold text-[11px]"
+                >
+                  {pos}
+                </span>
+              ))
+            ) : (
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-semibold text-[11px]">
+                {c.allPositions}
+              </span>
+            )}
+
+            {opportunity.providesAccommodation && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold text-[11px]">
+                <BedDouble className="w-3.5 h-3.5" />
+                {c.housing}
+              </span>
+            )}
+            {opportunity.providesMeals && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold text-[11px]">
+                <Utensils className="w-3.5 h-3.5" />
+                {c.meals}
+              </span>
+            )}
+            {opportunity.providesTransport && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold text-[11px]">
+                <Bus className="w-3.5 h-3.5" />
+                {c.transport}
+              </span>
+            )}
+          </div>
+
+          {/* Compact Share Buttons */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="h-8 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{c.copyLink}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleShareWhatsApp}
+              className="h-8 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold inline-flex items-center gap-1"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>{c.shareWa}</span>
+            </button>
+            {mode === 'modal' && (
+              <Link
+                href={`/explore/${opportunity.id}`}
+                className="h-8 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{c.openPage}</span>
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Description */}
+        {opportunity.description && (
+          <div className="space-y-1">
+            <div className="text-xs font-extrabold text-slate-500">{c.about}</div>
+            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+              {opportunity.description}
+            </p>
+          </div>
+        )}
+
+        {/* Requirements */}
+        {opportunity.requirements && (
+          <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-1">
+            <div className="text-xs font-extrabold text-amber-900">{c.requirements}</div>
+            <p className="text-xs sm:text-sm text-amber-950 leading-relaxed whitespace-pre-line">
+              {opportunity.requirements}
+            </p>
+          </div>
+        )}
+
+        {/* Success Confirmation Banner (inline, compact) */}
+        {justSucceeded && (
+          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="text-sm font-extrabold text-emerald-900">{c.applySuccess}</div>
+              <p className="text-xs text-emerald-700 mt-0.5">{c.applySuccessSub}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Inline Compact Application Drawer (no giant full-page screen takeover) */}
+        {showApplyForm && !applied && (
+          <div className="p-4 rounded-xl bg-slate-50 border border-emerald-200 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="text-sm font-extrabold text-slate-900">{c.applyTitle}</div>
+              <div className="text-xs text-slate-600">
+                <span className="text-slate-400">{c.autoProfile} </span>
+                <strong className="text-slate-900">
+                  {userData?.full_name || userData?.name || user?.email || '—'}
+                </strong>
                 {userData?.phone && (
-                  <div>
-                    <span className="text-slate-400">{c.phoneLabel}: </span>
-                    <strong className="text-slate-900" dir="ltr">
-                      {userData.phone}
-                    </strong>
-                  </div>
+                  <span className="ms-2 font-mono text-slate-500" dir="ltr">
+                    ({userData.phone})
+                  </span>
                 )}
               </div>
             </div>
 
             {opportunity.customFields?.map((field) => (
-              <div key={field.id} className="space-y-1.5">
+              <div key={field.id} className="space-y-1">
                 <label className="text-xs font-bold text-slate-700 block">
                   {field.label}
                   {field.required && <span className="text-rose-500 mx-1">*</span>}
@@ -585,7 +636,7 @@ export function OpportunityDossier({
                     onChange={(e) =>
                       setCustomAnswers((prev) => ({ ...prev, [field.id]: e.target.value }))
                     }
-                    className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm bg-white"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white"
                   >
                     <option value="">—</option>
                     {field.options.map((opt) => (
@@ -601,81 +652,105 @@ export function OpportunityDossier({
                     onChange={(e) =>
                       setCustomAnswers((prev) => ({ ...prev, [field.id]: e.target.value }))
                     }
-                    className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white"
                   />
                 )}
               </div>
             ))}
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
-                <span>{c.noteLabel}</span>
-              </label>
-              <textarea
-                rows={3}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={c.notePlaceholder}
-                className="w-full p-3 rounded-xl border border-slate-200 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
+            <textarea
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={c.notePlaceholder}
+              className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowApplyForm(false)}
+                className="h-9 px-4 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100"
+              >
+                {c.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSubmitApplication}
+                className="h-9 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+              >
+                {submitting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Target className="w-3.5 h-3.5" />
+                )}
+                <span>{c.submitApply}</span>
+              </button>
             </div>
           </div>
+        )}
+      </div>
 
-          <div className="px-5 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex gap-2.5">
+      {/* Compact Footer CTA */}
+      {!showApplyForm && (
+        <div className="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2">
+          {applied ? (
+            <div className="flex-1 h-10 px-4 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{c.appliedDone}</span>
+            </div>
+          ) : deadlineInfo.isExpired ? (
+            <div className="flex-1 h-10 px-4 rounded-xl bg-slate-200 text-slate-600 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+              <Clock className="w-4 h-4" />
+              <span>{c.closedLabel}</span>
+            </div>
+          ) : user ? (
             <button
               type="button"
-              onClick={() => setStep('details')}
-              className="flex-1 min-h-[44px] rounded-xl border border-slate-300 text-slate-700 text-sm font-bold hover:bg-white transition-colors"
+              onClick={() => setShowApplyForm(true)}
+              className="flex-1 h-10 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors"
             >
-              {c.cancel}
+              <Target className="w-4 h-4" />
+              <span>{c.applyNow}</span>
             </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleSubmitApplication}
-              className="flex-1 min-h-[44px] rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-sm font-extrabold flex items-center justify-center gap-2 transition-colors"
-            >
-              {submitting ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Target className="w-4 h-4" />
-              )}
-              <span>{c.submitApply}</span>
-            </button>
-          </div>
-        </>
-      )}
+          ) : (
+            <div className="flex-1 flex flex-wrap gap-2">
+              <Link
+                href={`/auth/login?redirect=/explore/${opportunity.id}`}
+                className="flex-1 min-w-[160px] h-10 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>{c.loginToApply}</span>
+              </Link>
+              <Link
+                href="/auth/register?role=player"
+                className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center justify-center transition-colors"
+              >
+                {c.registerPlayer}
+              </Link>
+            </div>
+          )}
 
-      {step === 'success' && (
-        <div className="p-8 text-center space-y-4">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-9 h-9" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-xl font-black text-slate-900">{c.applySuccess}</h2>
-            <p className="text-sm text-slate-600 max-w-md mx-auto">{c.applySuccessSub}</p>
-          </div>
-          <div className="pt-2 flex justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                if (mode === 'modal' && onClose) onClose();
-                else setStep('details');
-              }}
-              className="min-h-[44px] px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-colors"
-            >
-              {c.close}
-            </button>
-          </div>
+          {user && opportunity.organizerId && (
+            <SendMessageButton
+              user={user}
+              userData={userData}
+              getUserDisplayName={() => userData?.full_name || userData?.name || 'Player'}
+              targetUserId={opportunity.organizerId}
+              targetUserName={opportunity.organizerName}
+              targetUserType={opportunity.organizerType}
+              redirectToMessages={true}
+              buttonText={c.messageOrg}
+              buttonVariant="outline"
+            />
+          )}
         </div>
       )}
     </div>
   );
 
-  if (mode === 'page') {
-    return cardInner;
-  }
+  if (mode === 'page') return cardInner;
 
   return (
     <div

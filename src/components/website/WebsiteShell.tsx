@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { D5, LANGUAGES, SupportedLang } from '@/lib/website-i18n';
+import { useTranslation, type Locale } from '@/lib/i18n';
 
 // Social media links identical to home page
 const SOCIAL_LINKS = [
@@ -23,19 +24,23 @@ export interface WebsiteShellProps {
 }
 
 export function WebsiteShell({ children, title, className = '', contentClassName = '' }: WebsiteShellProps) {
+  const { locale: appLocale, changeLanguage } = useTranslation();
   const [lang, setLang] = useState<SupportedLang>('ar');
   const [langIndex, setLangIndex] = useState(1); // default Arabic
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Read saved language on mount
+  // Sync initial language between WebsiteShell (mk_lang) and global TranslationProvider (locale)
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('mk_lang') as SupportedLang;
+      const saved = (localStorage.getItem('mk_lang') || localStorage.getItem('locale') || appLocale) as SupportedLang;
       if (saved && ['en', 'ar', 'fr', 'es', 'pt'].includes(saved)) {
         const idx = LANGUAGES.findIndex(l => l.code === saved);
         if (idx !== -1) {
           setLang(saved);
           setLangIndex(idx);
+          if (appLocale !== saved) {
+            changeLanguage(saved as Locale);
+          }
           document.documentElement.lang = saved;
           document.documentElement.dir = LANGUAGES[idx].dir;
         }
@@ -58,12 +63,14 @@ export function WebsiteShell({ children, title, className = '', contentClassName
     if (idx === -1) return;
     setLang(code);
     setLangIndex(idx);
+    changeLanguage(code as Locale);
     try {
       localStorage.setItem('mk_lang', code);
+      localStorage.setItem('locale', code);
     } catch {}
     document.documentElement.lang = code;
     document.documentElement.dir = LANGUAGES[idx].dir;
-  }, []);
+  }, [changeLanguage]);
 
   const t = useCallback((key: string, fb?: string) => {
     const row = D5[key];

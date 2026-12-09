@@ -37,14 +37,12 @@ export interface OpportunityCardProps {
   onToggleSave?: (opportunityId: string) => void;
 }
 
-const COPY = {
+const COPY: Record<string, Record<string, string>> = {
   ar: {
     featured: 'فرصة مميزة',
     free: 'مجاناً',
-    age: 'العمر',
     years: 'سنة',
     allAges: 'جميع الأعمار',
-    deadline: 'آخر موعد',
     daysLeft: 'متبقي {{n}} يوم',
     closesToday: 'يغلق اليوم',
     closed: 'انتهى التقديم',
@@ -54,15 +52,12 @@ const COPY = {
     housing: 'إقامة',
     meals: 'إعاشة',
     transport: 'انتقالات',
-    applicants: 'متقدم',
   },
   en: {
     featured: 'Featured',
     free: 'Free',
-    age: 'Age',
     years: 'yrs',
     allAges: 'All ages',
-    deadline: 'Deadline',
     daysLeft: '{{n}}d left',
     closesToday: 'Closes today',
     closed: 'Closed',
@@ -72,9 +67,53 @@ const COPY = {
     housing: 'Housing',
     meals: 'Meals',
     transport: 'Transport',
-    applicants: 'applicants',
   },
-} as const;
+  fr: {
+    featured: 'À la une',
+    free: 'Gratuit',
+    years: 'ans',
+    allAges: 'Tous âges',
+    daysLeft: '{{n}}j restants',
+    closesToday: "Ferme aujourd'hui",
+    closed: 'Fermé',
+    open: 'Ouvert',
+    applied: 'Postulé',
+    details: 'Voir & Postuler',
+    housing: 'Hébergement',
+    meals: 'Repas',
+    transport: 'Transport',
+  },
+  es: {
+    featured: 'Destacado',
+    free: 'Gratis',
+    years: 'años',
+    allAges: 'Todas las edades',
+    daysLeft: 'Quedan {{n}}d',
+    closesToday: 'Cierra hoy',
+    closed: 'Cerrado',
+    open: 'Abierto',
+    applied: 'Enviado',
+    details: 'Ver y Solicitar',
+    housing: 'Alojamiento',
+    meals: 'Comidas',
+    transport: 'Transporte',
+  },
+  pt: {
+    featured: 'Destaque',
+    free: 'Grátis',
+    years: 'anos',
+    allAges: 'Todas as idades',
+    daysLeft: '{{n}}d restantes',
+    closesToday: 'Fecha hoje',
+    closed: 'Encerrado',
+    open: 'Aberto',
+    applied: 'Enviado',
+    details: 'Ver e Candidatar',
+    housing: 'Alojamento',
+    meals: 'Refeições',
+    transport: 'Transporte',
+  },
+};
 
 export function OpportunityCard({
   opportunity,
@@ -85,7 +124,7 @@ export function OpportunityCard({
   onSelect,
   onToggleSave,
 }: OpportunityCardProps) {
-  const c = locale.startsWith('ar') ? COPY.ar : COPY.en;
+  const c = COPY[locale.slice(0, 2).toLowerCase()] || COPY.en;
   const visual =
     OPPORTUNITY_TYPE_VISUALS[opportunity.opportunityType] ?? OPPORTUNITY_TYPE_VISUALS.trial;
   const TypeIcon = visual.icon;

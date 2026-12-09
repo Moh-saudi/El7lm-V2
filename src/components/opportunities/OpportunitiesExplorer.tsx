@@ -30,7 +30,7 @@ export interface OpportunitiesExplorerProps {
   headerExtra?: React.ReactNode;
 }
 
-const EXPLORER_COPY = {
+const EXPLORER_COPY: Record<string, Record<string, string>> = {
   ar: {
     title: 'الفرص الرياضية',
     searchPlaceholder: 'بحث عن بطولة، نادي، مدينة...',
@@ -55,7 +55,43 @@ const EXPLORER_COPY = {
     emptyTitle: 'No matching opportunities',
     resetFilters: 'Clear filters',
   },
-} as const;
+  fr: {
+    title: 'Opportunités',
+    searchPlaceholder: 'Rechercher un tournoi, club, ville...',
+    allTypes: 'Tous les types',
+    allCountries: 'Tous les pays',
+    matchForMe: 'Pour moi',
+    savedOnly: 'Enregistrées',
+    publishBtn: 'Publier',
+    manageMyOpps: 'Mes offres',
+    emptyTitle: 'Aucune opportunité correspondante',
+    resetFilters: 'Réinitialiser',
+  },
+  es: {
+    title: 'Oportunidades',
+    searchPlaceholder: 'Buscar torneo, club, ciudad...',
+    allTypes: 'Todos los tipos',
+    allCountries: 'Todos los países',
+    matchForMe: 'Para mí',
+    savedOnly: 'Guardadas',
+    publishBtn: 'Publicar',
+    manageMyOpps: 'Mis ofertas',
+    emptyTitle: 'No hay oportunidades coincidentes',
+    resetFilters: 'Limpiar filtros',
+  },
+  pt: {
+    title: 'Oportunidades',
+    searchPlaceholder: 'Pesquisar torneio, clube, cidade...',
+    allTypes: 'Todos os tipos',
+    allCountries: 'Todos os países',
+    matchForMe: 'Para mim',
+    savedOnly: 'Guardadas',
+    publishBtn: 'Publicar',
+    manageMyOpps: 'Minhas vagas',
+    emptyTitle: 'Nenhuma oportunidade encontrada',
+    resetFilters: 'Limpar filtros',
+  },
+};
 
 export function OpportunitiesExplorer({
   variant = 'public',
@@ -64,7 +100,7 @@ export function OpportunitiesExplorer({
   const { locale, isRTL } = useTranslation();
   const { user, userData } = useAuth();
   const searchParams = useSearchParams();
-  const c = locale.startsWith('ar') ? EXPLORER_COPY.ar : EXPLORER_COPY.en;
+  const c = EXPLORER_COPY[locale.slice(0, 2).toLowerCase()] || EXPLORER_COPY.en;
 
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);

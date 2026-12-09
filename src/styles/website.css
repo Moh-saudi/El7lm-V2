@@ -42,7 +42,9 @@
   box-sizing: border-box;
 }
 
-.el7lm-site a {
+.el7lm-site > header a,
+.el7lm-site > footer a,
+.el7lm-site > main:not(.site-content) a {
   color: inherit;
   text-decoration: none;
 }
@@ -327,8 +329,8 @@
   justify-content: center;
 }
 
-/* Sections */
-.el7lm-site section {
+/* Sections (scoped to landing views so app pages inside .site-content keep Tailwind sizing) */
+.el7lm-site > main:not(.site-content) section {
   padding: 14vh 5vw 4vh;
 }
 
@@ -337,7 +339,7 @@
   font-size: .95rem;
 }
 
-.el7lm-site h2 {
+.el7lm-site > main:not(.site-content) h2 {
   font-size: clamp(2.4rem, 7vw, 6rem);
   line-height: 1.15;
   margin: .3em 0 .9em;

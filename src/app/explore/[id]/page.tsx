@@ -13,6 +13,14 @@ import { Opportunity } from '@/types/opportunities';
 import { normalizeOpportunityRecord } from '@/components/opportunities/opportunity-utils';
 import { OpportunityDossier } from '@/components/opportunities/OpportunityModals';
 
+const BACK_COPY: Record<string, { back: string; notFound: string }> = {
+  ar: { back: 'العودة إلى جميع الفرص', notFound: 'هذه الفرصة غير متاحة حالياً أو تم إغلاقها' },
+  en: { back: 'Back to all opportunities', notFound: 'This opportunity is unavailable or closed' },
+  fr: { back: 'Retour aux opportunités', notFound: "Cette opportunité n'est plus disponible" },
+  es: { back: 'Volver a las oportunidades', notFound: 'Esta oportunidad no está disponible' },
+  pt: { back: 'Voltar às oportunidades', notFound: 'Esta oportunidade não está disponível' },
+};
+
 export default function OpportunityPublicDetailPage() {
   const params = useParams();
   const id = typeof params?.id === 'string' ? params.id : '';
@@ -58,34 +66,31 @@ export default function OpportunityPublicDetailPage() {
   }, [user?.id, id]);
 
   const BackIcon = isRTL ? ArrowRight : ArrowLeft;
-  const backLabel = locale.startsWith('ar') ? 'العودة إلى جميع الفرص' : 'Back to all opportunities';
-  const notFoundTitle = locale.startsWith('ar')
-    ? 'هذه الفرصة غير متاحة حالياً أو تم إغلاقها'
-    : 'This opportunity is unavailable or has been closed';
+  const copy = BACK_COPY[locale.slice(0, 2).toLowerCase()] || BACK_COPY.en;
 
   return (
-    <WebsiteShell title={opportunity?.title || 'تفاصيل الفرصة'}>
-      <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-screen bg-slate-50 pt-4 pb-16 px-4">
-        <div className="max-w-4xl mx-auto space-y-3">
+    <WebsiteShell title={opportunity?.title || 'El7lm'}>
+      <div dir={isRTL ? 'rtl' : 'ltr'} className="bg-slate-50 py-3 pb-12 px-3 sm:px-4">
+        <div className="max-w-3xl mx-auto space-y-2.5">
           <Link
             href="/explore"
-            className="inline-flex items-center gap-2 text-xs font-extrabold text-slate-600 hover:text-emerald-700 transition-colors min-h-[40px]"
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-600 hover:text-emerald-700 transition-colors py-1"
           >
-            <BackIcon className="w-4 h-4" />
-            <span>{backLabel}</span>
+            <BackIcon className="w-3.5 h-3.5" />
+            <span>{copy.back}</span>
           </Link>
 
           {loading ? (
-            <div className="h-[460px] rounded-3xl bg-white border border-slate-200 animate-pulse" />
+            <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" />
           ) : !opportunity ? (
-            <div className="bg-white rounded-3xl border border-slate-200 py-20 px-6 text-center space-y-4">
-              <Compass className="w-12 h-12 text-slate-300 mx-auto" />
-              <h1 className="text-lg font-extrabold text-slate-900">{notFoundTitle}</h1>
+            <div className="bg-white rounded-2xl border border-slate-200 py-14 px-6 text-center space-y-3">
+              <Compass className="w-10 h-10 text-slate-300 mx-auto" />
+              <div className="text-base font-extrabold text-slate-900">{copy.notFound}</div>
               <Link
                 href="/explore"
-                className="inline-flex items-center justify-center min-h-[44px] px-6 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition-colors"
+                className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors"
               >
-                {backLabel}
+                {copy.back}
               </Link>
             </div>
           ) : (
