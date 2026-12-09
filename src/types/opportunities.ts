@@ -16,6 +16,8 @@ export interface Opportunity {
   organizerId: string;
   organizerType: OrganizerType;
   organizerName: string;
+  organizerSocialUrl?: string;
+  organizerLogo?: string;
   opportunityType: OpportunityType;
   title: string;
   description: string;

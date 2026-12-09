@@ -111,6 +111,8 @@ export function OpportunityEditor({
       (defaultOrganizer?.type && defaultOrganizer.type !== 'admin'
         ? defaultOrganizer.type
         : 'club')) as OrganizerType,
+    organizerSocialUrl: initialOpportunity?.organizerSocialUrl || '',
+    organizerLogo: initialOpportunity?.organizerLogo || '',
     description: initialOpportunity?.description || '',
     requirements: initialOpportunity?.requirements || '',
     coverImage: initialOpportunity?.coverImage || '',
@@ -240,6 +242,8 @@ export function OpportunityEditor({
           initialOpportunity?.organizerId || defaultOrganizer?.id || 'admin',
         organizerName: form.organizerName.trim() || 'إدارة منصة الحلم',
         organizerType: form.organizerType,
+        organizerSocialUrl: form.organizerSocialUrl.trim() || null,
+        organizerLogo: form.organizerLogo.trim() || null,
         description: form.description.trim(),
         requirements: form.requirements.trim(),
         country: form.country.trim(),
@@ -418,6 +422,43 @@ export function OpportunityEditor({
               </div>
             </>
           )}
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 block">
+              رابط السوشيال ميديا أو الموقع الرسمي لصاحب الفرصة
+            </label>
+            <input
+              type="url"
+              dir="ltr"
+              value={form.organizerSocialUrl}
+              onChange={(e) => setField('organizerSocialUrl', e.target.value)}
+              placeholder="https://instagram.com/... أو https://..."
+              className={inputCls}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 block">
+              رابط شعار صاحب الفرصة (اختياري)
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="url"
+                dir="ltr"
+                value={form.organizerLogo}
+                onChange={(e) => setField('organizerLogo', e.target.value)}
+                placeholder="https://..."
+                className={inputCls}
+              />
+              {form.organizerLogo && (
+                <img
+                  src={form.organizerLogo}
+                  alt="Organizer logo preview"
+                  className="w-8 h-8 rounded-full object-cover border border-slate-200 bg-white shrink-0"
+                />
+              )}
+            </div>
+          </div>
         </div>
 
         {/* 2. Cover Image (Upload or URL — preserved safely in metadata!) */}

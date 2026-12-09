@@ -562,7 +562,7 @@ export default function HomePage() {
             href="/explore"
             onClick={() => setMobileMenuOpen(false)}
           >
-            {t('v1', 'الفرص والبطولات')}
+            {t('v1', 'الفرص والمعايشات')}
           </Link>
           <a
             href="#nisr"

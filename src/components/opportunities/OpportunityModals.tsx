@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   X,
   Calendar,
@@ -19,21 +18,30 @@ import {
   Target,
   ExternalLink,
   ShieldCheck,
-  LogIn,
+  Smartphone,
+  Download,
+  Globe,
+  Maximize2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Opportunity } from '@/types/opportunities';
+import { useAuth } from '@/lib/supabase/auth-provider';
 import { supabase } from '@/lib/supabase/config';
 import { getSupabaseImageUrl } from '@/lib/supabase/image-utils';
 import { applyToOpportunity, incrementViewCount } from '@/lib/supabase/opportunities';
 import { notifyNewApplication } from '@/lib/opportunities/notifications';
+import { FOOTBALL_POSITIONS } from '@/lib/opportunities/config';
 import SendMessageButton from '@/components/messaging/SendMessageButton';
 import {
   OPPORTUNITY_TYPE_VISUALS,
+  EL7LM_PLAY_STORE_URL,
+  GUEST_APPLIED_STORAGE_KEY,
   getOpportunityTypeLabel,
   getDeadlineInfo,
   formatShortDate,
   getOpportunityPublicUrl,
+  normalizeExternalUrl,
+  getSocialPlatformLabel,
 } from './opportunity-utils';
 
 const MODAL_COPY: Record<string, Record<string, string>> = {
@@ -55,20 +63,41 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     copied: 'تم نسخ الرابط',
     shareWa: 'واتساب',
     openPage: 'صفحة مستقلة',
+    openImage: 'تكبير الصورة',
     applyNow: 'التقديم على الفرصة',
-    loginToApply: 'سجّل الدخول للتقديم',
-    registerPlayer: 'حساب لاعب جديد',
     appliedDone: 'تم التقديم بنجاح',
     closedLabel: 'انتهى التقديم',
     messageOrg: 'مراسلة',
     applyTitle: 'تأكيد إرسال ملفك الرياضي',
+    guestApplyTitle: 'التقديم على الفرصة',
     autoProfile: 'سيُرفق ملفك المسجل تلقائياً:',
+    googleBtn: 'التسجيل والتقديم بحساب Google',
+    orQuickForm: 'أو التقديم السريع ببياناتك الأساسية',
+    fullName: 'الاسم الكامل',
+    fullNamePh: 'اكتب اسمك الثلاثي',
+    position: 'المركز',
+    selectPosition: 'اختر المركز',
+    generalPosition: 'متعدد المراكز / عام',
+    phone: 'رقم الهاتف (واتساب)',
+    phonePh: '+201012345678',
+    age: 'العمر',
+    agePh: '18',
+    appNotice:
+      'ملاحظة: يمكنك الاطلاع على بيانات طلبك ومتابعته واستكمال ملفك الرياضي عبر تطبيق الحلم باستخدام رقم الهاتف.',
+    downloadApp: 'تحميل تطبيق الحلم (Google Play)',
+    registeredPhone: 'الرقم المسجل:',
     notePlaceholder: 'ملاحظة مختصرة للمنظم (اختياري)...',
     cancel: 'تراجع',
     submitApply: 'تأكيد التقديم',
     applySuccess: 'تم إرسال طلبك بنجاح!',
-    applySuccessSub: 'وصل ملفك الرياضي للجهة المنظمة وسيصلك إشعار فور مراجعته.',
+    applySuccessSub: 'وصل ملفك للجهة المنظمة وسيصلك إشعار فور مراجعته.',
+    guestApplySuccessSub:
+      'تم تسجيل تقديمك بنجاح. للاطلاع على بياناتك ومتابعة حالة الطلب واستكمال ملفك الرياضي افتح تطبيق الحلم برقم الهاتف الذي سجّلت به.',
     applyError: 'تعذر إرسال الطلب، حاول مرة أخرى',
+    errName: 'يرجى كتابة الاسم الكامل',
+    errPos: 'يرجى اختيار المركز',
+    errPhone: 'يرجى إدخال رقم هاتف صحيح مع رمز الدولة',
+    errAge: 'يرجى إدخال عمر صحيح بين 6 و 50 سنة',
     close: 'إغلاق',
   },
   en: {
@@ -89,20 +118,41 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     copied: 'Link copied',
     shareWa: 'WhatsApp',
     openPage: 'Full page',
+    openImage: 'Full image',
     applyNow: 'Apply Now',
-    loginToApply: 'Sign in to Apply',
-    registerPlayer: 'Create Player Account',
     appliedDone: 'Application Sent',
     closedLabel: 'Closed',
     messageOrg: 'Message',
     applyTitle: 'Confirm Application',
+    guestApplyTitle: 'Apply for This Opportunity',
     autoProfile: 'Auto-attached profile:',
+    googleBtn: 'Continue with Google',
+    orQuickForm: 'Or quick apply with basic details',
+    fullName: 'Full Name',
+    fullNamePh: 'Enter your full name',
+    position: 'Position',
+    selectPosition: 'Select position',
+    generalPosition: 'All-round / General',
+    phone: 'Phone (WhatsApp)',
+    phonePh: '+201012345678',
+    age: 'Age',
+    agePh: '18',
+    appNotice:
+      'Note: View your application details and complete your full player profile in the El7lm mobile app using your phone number.',
+    downloadApp: 'Get El7lm App (Google Play)',
+    registeredPhone: 'Registered phone:',
     notePlaceholder: 'Optional short note to organizer...',
     cancel: 'Cancel',
     submitApply: 'Confirm & Send',
     applySuccess: 'Application submitted!',
     applySuccessSub: 'Your profile has been delivered to the organizer.',
+    guestApplySuccessSub:
+      'Your application is registered. Open the El7lm app and sign in with your phone number to view your details and complete your profile.',
     applyError: 'Could not submit application',
+    errName: 'Please enter your full name',
+    errPos: 'Please select a position',
+    errPhone: 'Please enter a valid phone number with country code',
+    errAge: 'Please enter a valid age between 6 and 50',
     close: 'Close',
   },
   fr: {
@@ -123,20 +173,41 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     copied: 'Lien copié',
     shareWa: 'WhatsApp',
     openPage: 'Page complète',
+    openImage: "Voir l'affiche",
     applyNow: 'Postuler maintenant',
-    loginToApply: 'Se connecter pour postuler',
-    registerPlayer: 'Créer un compte joueur',
     appliedDone: 'Candidature envoyée',
     closedLabel: 'Inscriptions fermées',
     messageOrg: 'Message',
     applyTitle: 'Confirmer votre candidature',
+    guestApplyTitle: 'Postuler à cette opportunité',
     autoProfile: 'Profil joueur joint automatiquement :',
+    googleBtn: 'Continuer avec Google',
+    orQuickForm: 'Ou candidature rapide',
+    fullName: 'Nom complet',
+    fullNamePh: 'Votre nom complet',
+    position: 'Poste',
+    selectPosition: 'Choisir le poste',
+    generalPosition: 'Polyvalent / Général',
+    phone: 'Téléphone (WhatsApp)',
+    phonePh: '+33612345678',
+    age: 'Âge',
+    agePh: '18',
+    appNotice:
+      "Remarque : consultez vos informations et complétez votre profil sportif via l'application El7lm avec votre numéro de téléphone.",
+    downloadApp: "Télécharger l'app El7lm (Google Play)",
+    registeredPhone: 'Numéro enregistré :',
     notePlaceholder: "Note facultative pour l'organisateur...",
     cancel: 'Annuler',
     submitApply: 'Envoyer la candidature',
     applySuccess: 'Candidature envoyée !',
     applySuccessSub: "Votre profil sportif a été transmis à l'organisateur.",
+    guestApplySuccessSub:
+      "Candidature enregistrée. Ouvrez l'app El7lm avec votre téléphone pour consulter et compléter votre profil.",
     applyError: "Échec de l'envoi",
+    errName: 'Veuillez saisir votre nom complet',
+    errPos: 'Veuillez choisir votre poste',
+    errPhone: 'Veuillez saisir un numéro valide avec indicatif',
+    errAge: 'Veuillez saisir un âge entre 6 et 50 ans',
     close: 'Fermer',
   },
   es: {
@@ -157,20 +228,41 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     copied: 'Enlace copiado',
     shareWa: 'WhatsApp',
     openPage: 'Página completa',
+    openImage: 'Ver imagen',
     applyNow: 'Solicitar ahora',
-    loginToApply: 'Iniciar sesión para solicitar',
-    registerPlayer: 'Crear cuenta de jugador',
     appliedDone: 'Solicitud enviada',
     closedLabel: 'Cerrado',
     messageOrg: 'Mensaje',
     applyTitle: 'Confirmar solicitud',
+    guestApplyTitle: 'Postular a esta oportunidad',
     autoProfile: 'Perfil adjunto automáticamente:',
+    googleBtn: 'Continuar con Google',
+    orQuickForm: 'O solicitud rápida con datos básicos',
+    fullName: 'Nombre completo',
+    fullNamePh: 'Escribe tu nombre completo',
+    position: 'Posición',
+    selectPosition: 'Elegir posición',
+    generalPosition: 'Polivalente / General',
+    phone: 'Teléfono (WhatsApp)',
+    phonePh: '+34612345678',
+    age: 'Edad',
+    agePh: '18',
+    appNotice:
+      'Nota: puedes consultar tu solicitud y completar tu perfil deportivo desde la app El7lm usando tu número de teléfono.',
+    downloadApp: 'Descargar app El7lm (Google Play)',
+    registeredPhone: 'Teléfono registrado:',
     notePlaceholder: 'Nota opcional para el organizador...',
     cancel: 'Cancelar',
     submitApply: 'Confirmar envío',
     applySuccess: '¡Solicitud enviada!',
     applySuccessSub: 'Tu perfil deportivo ha sido enviado al organizador.',
+    guestApplySuccessSub:
+      'Solicitud registrada. Abre la app El7lm con tu teléfono para ver tus datos y completar tu perfil.',
     applyError: 'Error al enviar la solicitud',
+    errName: 'Ingresa tu nombre completo',
+    errPos: 'Selecciona tu posición',
+    errPhone: 'Ingresa un teléfono válido con código de país',
+    errAge: 'Ingresa una edad válida entre 6 y 50',
     close: 'Cerrar',
   },
   pt: {
@@ -191,20 +283,41 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     copied: 'Link copiado',
     shareWa: 'WhatsApp',
     openPage: 'Página completa',
+    openImage: 'Ver imagem',
     applyNow: 'Candidatar-se',
-    loginToApply: 'Entrar para se candidatar',
-    registerPlayer: 'Criar conta de jogador',
     appliedDone: 'Candidatura enviada',
     closedLabel: 'Encerrado',
     messageOrg: 'Mensagem',
     applyTitle: 'Confirmar candidatura',
+    guestApplyTitle: 'Candidatar-se a esta oportunidade',
     autoProfile: 'Perfil anexado automaticamente:',
+    googleBtn: 'Continuar com Google',
+    orQuickForm: 'Ou candidatura rápida',
+    fullName: 'Nome completo',
+    fullNamePh: 'Escreva o seu nome completo',
+    position: 'Posição',
+    selectPosition: 'Selecionar posição',
+    generalPosition: 'Polivalente / Geral',
+    phone: 'Telefone (WhatsApp)',
+    phonePh: '+351912345678',
+    age: 'Idade',
+    agePh: '18',
+    appNotice:
+      'Nota: pode acompanhar a sua candidatura e completar o seu perfil desportivo na app El7lm através do seu telefone.',
+    downloadApp: 'Transferir app El7lm (Google Play)',
+    registeredPhone: 'Telefone registado:',
     notePlaceholder: 'Nota opcional para o organizador...',
     cancel: 'Cancelar',
     submitApply: 'Confirmar envio',
     applySuccess: 'Candidatura enviada!',
     applySuccessSub: 'O seu perfil desportivo foi enviado ao organizador.',
+    guestApplySuccessSub:
+      'Candidatura registada. Abra a app El7lm com o seu telefone para ver e completar o seu perfil.',
     applyError: 'Erro ao enviar candidatura',
+    errName: 'Introduza o seu nome completo',
+    errPos: 'Selecione a sua posição',
+    errPhone: 'Introduza um telefone válido com código de país',
+    errAge: 'Introduza uma idade válida entre 6 e 50',
     close: 'Fechar',
   },
 };
@@ -217,6 +330,7 @@ export interface OpportunityDossierProps {
   user?: any;
   userData?: any;
   isApplied?: boolean;
+  defaultOpenApply?: boolean;
   onAppliedSuccess?: (opportunityId: string) => void;
   onClose?: () => void;
 }
@@ -229,25 +343,39 @@ export function OpportunityDossier({
   user,
   userData,
   isApplied = false,
+  defaultOpenApply = false,
   onAppliedSuccess,
   onClose,
 }: OpportunityDossierProps) {
-  const router = useRouter();
+  const { signInWithGoogle } = useAuth();
   const langKey = locale.slice(0, 2).toLowerCase();
   const c = MODAL_COPY[langKey] || MODAL_COPY.en;
 
-  const [showApplyForm, setShowApplyForm] = useState(false);
+  const deadlineInfo = getDeadlineInfo(opportunity.applicationDeadline);
+  const [showApplyForm, setShowApplyForm] = useState(
+    Boolean(defaultOpenApply && !isApplied && !deadlineInfo.isExpired),
+  );
   const [justSucceeded, setJustSucceeded] = useState(false);
+  const [wasGuestSubmit, setWasGuestSubmit] = useState(false);
+  const [submittedPhone, setSubmittedPhone] = useState('');
+
   const [note, setNote] = useState('');
   const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  // Guest 4-field quick apply state
+  const [guestName, setGuestName] = useState('');
+  const [guestPosition, setGuestPosition] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [guestAge, setGuestAge] = useState('');
 
   const visual =
     OPPORTUNITY_TYPE_VISUALS[opportunity.opportunityType] ?? OPPORTUNITY_TYPE_VISUALS.trial;
   const TypeIcon = visual.icon;
   const typeLabel = getOpportunityTypeLabel(opportunity.opportunityType, locale);
-  const deadlineInfo = getDeadlineInfo(opportunity.applicationDeadline);
-  const hasMedia = Boolean(opportunity.coverImage || opportunity.promoVideo);
+  const socialUrl = normalizeExternalUrl(opportunity.organizerSocialUrl);
+  const socialLabel = socialUrl ? getSocialPlatformLabel(socialUrl, locale) : '';
 
   const locationText =
     [opportunity.location, opportunity.city, opportunity.country].filter(Boolean).join(' · ') || '—';
@@ -287,11 +415,97 @@ export function OpportunityDossier({
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
+  const handleGoogleSignIn = async () => {
+    setGoogleBusy(true);
+    try {
+      const targetPath = `/explore/${opportunity.id}?apply=1`;
+      document.cookie = `el7lm_oauth_next=${encodeURIComponent(targetPath)}; path=/; max-age=600; SameSite=Lax`;
+      await signInWithGoogle('player');
+    } catch (err: any) {
+      toast.error(err?.message || c.applyError);
+      setGoogleBusy(false);
+    }
+  };
+
+  const persistGuestApplied = (oppId: string) => {
+    try {
+      const raw = localStorage.getItem(GUEST_APPLIED_STORAGE_KEY);
+      const parsed: string[] = raw ? JSON.parse(raw) : [];
+      if (!parsed.includes(oppId)) {
+        localStorage.setItem(GUEST_APPLIED_STORAGE_KEY, JSON.stringify([...parsed, oppId]));
+      }
+    } catch {}
+  };
+
   const handleSubmitApplication = async () => {
     if (!user?.id) {
-      router.push(`/auth/login?redirect=/explore/${opportunity.id}`);
+      const cleanName = guestName.trim();
+      const cleanPos = guestPosition.trim();
+      const cleanPhone = guestPhone.trim();
+      const ageNum = Number(guestAge);
+
+      if (cleanName.length < 2) {
+        toast.error(c.errName);
+        return;
+      }
+      if (!cleanPos) {
+        toast.error(c.errPos);
+        return;
+      }
+      if (cleanPhone.replace(/\D/g, '').length < 8) {
+        toast.error(c.errPhone);
+        return;
+      }
+      if (!Number.isInteger(ageNum) || ageNum < 6 || ageNum > 50) {
+        toast.error(c.errAge);
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const res = await fetch('/api/opportunities/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            guestApply: true,
+            opportunityId: opportunity.id,
+            playerName: cleanName,
+            playerPosition: cleanPos,
+            playerPhone: cleanPhone,
+            playerAge: ageNum,
+            customAnswers: Object.keys(customAnswers).length > 0 ? customAnswers : undefined,
+            message: note.trim() || undefined,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json?.error || c.applyError);
+
+        persistGuestApplied(opportunity.id);
+        if (opportunity.organizerId && opportunity.organizerId !== 'admin') {
+          notifyNewApplication(
+            opportunity.organizerId,
+            opportunity.organizerType,
+            cleanName,
+            opportunity.title,
+            opportunity.id,
+          ).catch(() => {});
+        }
+        incrementViewCount(opportunity.id).catch(() => {});
+
+        setSubmittedPhone(json?.normalizedPhone || cleanPhone);
+        setWasGuestSubmit(true);
+        toast.success(c.applySuccess);
+        onAppliedSuccess?.(opportunity.id);
+        setShowApplyForm(false);
+        setJustSucceeded(true);
+      } catch (err: any) {
+        toast.error(err?.message || c.applyError);
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
+
     setSubmitting(true);
     try {
       const { data: pd } = await supabase
@@ -333,7 +547,7 @@ export function OpportunityDossier({
         message: note.trim() || undefined,
       });
 
-      if (opportunity.organizerId) {
+      if (opportunity.organizerId && opportunity.organizerId !== 'admin') {
         notifyNewApplication(
           opportunity.organizerId,
           opportunity.organizerType,
@@ -344,6 +558,7 @@ export function OpportunityDossier({
       }
       incrementViewCount(opportunity.id).catch(() => {});
 
+      setWasGuestSubmit(false);
       toast.success(c.applySuccess);
       onAppliedSuccess?.(opportunity.id);
       setShowApplyForm(false);
@@ -357,75 +572,12 @@ export function OpportunityDossier({
 
   const applied = isApplied || justSucceeded;
 
-  const cardInner = (
-    <div
-      dir={isRTL ? 'rtl' : 'ltr'}
-      className={
-        mode === 'modal'
-          ? 'bg-white rounded-2xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col shadow-2xl border border-slate-200'
-          : 'bg-white rounded-2xl w-full overflow-hidden shadow-sm border border-slate-200'
-      }
-      onClick={(e) => e.stopPropagation()}
-    >
-      {/* Header: Media Banner ONLY when coverImage/video exists; otherwise ultra-compact 1-strip header */}
-      {hasMedia ? (
-        <div className="relative h-44 sm:h-52 w-full bg-slate-900 shrink-0 overflow-hidden">
-          {opportunity.coverImage ? (
-            <img
-              src={opportunity.coverImage}
-              alt={opportunity.title}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <video
-              src={opportunity.promoVideo}
-              className="h-full w-full object-cover"
-              controls
-              playsInline
-              preload="metadata"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/15" />
-
-          <div className="absolute top-3 inset-x-4 flex items-center justify-between gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border bg-white/95 ${visual.badgeText} ${visual.badgeBorder}`}
-            >
-              <TypeIcon className="w-3.5 h-3.5" />
-              <span>{typeLabel}</span>
-            </span>
-
-            <div className="flex items-center gap-1.5">
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">
-                {feeText}
-              </span>
-              {mode === 'modal' && onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label={c.close}
-                  className="w-8 h-8 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="absolute bottom-3 inset-x-4 text-white">
-            <p className="text-xs font-bold text-emerald-300 flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>{opportunity.organizerName}</span>
-            </p>
-            <div className="text-base sm:text-xl font-extrabold leading-snug mt-0.5">
-              {opportunity.title}
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-[#0B1426] text-white px-4 sm:px-5 py-3.5 flex items-start justify-between gap-3 shrink-0">
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+  const organizerHeaderStrip = (
+    <div className="bg-[#0B1426] text-white px-4 sm:px-5 py-3.5 flex items-start justify-between gap-3 shrink-0">
+      <div className="space-y-1.5 min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {!opportunity.coverImage && (
+            <>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 border border-white/15">
                 <TypeIcon className="w-3 h-3" />
                 <span>{typeLabel}</span>
@@ -433,30 +585,134 @@ export function OpportunityDossier({
               <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold">
                 {feeText}
               </span>
-              <span className="text-xs text-slate-300 inline-flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                {opportunity.organizerName}
+            </>
+          )}
+
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+            {opportunity.organizerLogo ? (
+              <img
+                src={opportunity.organizerLogo}
+                alt={opportunity.organizerName}
+                className="w-6 h-6 rounded-full object-cover bg-white p-0.5 shrink-0 border border-white/25"
+              />
+            ) : (
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            )}
+            <span>{opportunity.organizerName}</span>
+          </span>
+
+          {socialUrl && (
+            <a
+              href={socialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-sky-200 border border-white/15 text-[11px] font-bold transition-colors"
+            >
+              <Globe className="w-3 h-3 shrink-0" />
+              <span>{socialLabel}</span>
+              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+            </a>
+          )}
+        </div>
+
+        <div className="text-base sm:text-xl font-extrabold leading-snug text-white">
+          {opportunity.title}
+        </div>
+      </div>
+
+      {!opportunity.coverImage && !opportunity.promoVideo && mode === 'modal' && onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={c.close}
+          className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      )}
+    </div>
+  );
+
+  const cardInner = (
+    <div
+      dir={isRTL ? 'rtl' : 'ltr'}
+      className={
+        mode === 'modal'
+          ? 'bg-white rounded-2xl w-full max-w-2xl overflow-hidden max-h-[92vh] flex flex-col shadow-2xl border border-slate-200'
+          : 'bg-white rounded-2xl w-full overflow-hidden shadow-sm border border-slate-200'
+      }
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* Enlarged Unobstructed Poster / Video Media Section */}
+      {opportunity.coverImage ? (
+        <div className="relative w-full bg-slate-950 shrink-0 overflow-hidden">
+          <img
+            src={opportunity.coverImage}
+            alt={opportunity.title}
+            className="w-full max-h-[420px] object-contain mx-auto bg-slate-950 block"
+          />
+
+          <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2 pointer-events-none">
+            <span
+              className={`pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border shadow-sm bg-white/95 ${visual.badgeText} ${visual.badgeBorder}`}
+            >
+              <TypeIcon className="w-3.5 h-3.5" />
+              <span>{typeLabel}</span>
+            </span>
+
+            <div className="pointer-events-auto flex items-center gap-1.5">
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold shadow-sm">
+                {feeText}
               </span>
-            </div>
-            <div className="text-base sm:text-lg font-extrabold leading-snug text-white">
-              {opportunity.title}
+              <a
+                href={opportunity.coverImage}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={c.openImage}
+                aria-label={c.openImage}
+                className="w-8 h-8 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center backdrop-blur-xs"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </a>
+              {mode === 'modal' && onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label={c.close}
+                  className="w-8 h-8 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center backdrop-blur-xs"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
-
+        </div>
+      ) : opportunity.promoVideo ? (
+        <div className="relative w-full bg-slate-950 shrink-0 overflow-hidden">
+          <video
+            src={opportunity.promoVideo}
+            className="w-full max-h-[340px] object-contain mx-auto"
+            controls
+            playsInline
+            preload="metadata"
+          />
           {mode === 'modal' && onClose && (
             <button
               type="button"
               onClick={onClose}
               aria-label={c.close}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0"
+              className="absolute top-3 end-3 w-8 h-8 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white flex items-center justify-center"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
-      )}
+      ) : null}
 
-      {/* Body */}
+      {/* Compact Title & Organizer Strip */}
+      {organizerHeaderStrip}
+
+      {/* Scrollable Content */}
       <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4">
         {/* Compact Specs Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -545,7 +801,6 @@ export function OpportunityDossier({
             )}
           </div>
 
-          {/* Compact Share Buttons */}
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -595,34 +850,172 @@ export function OpportunityDossier({
           </div>
         )}
 
-        {/* Success Confirmation Banner (inline, compact) */}
+        {/* Success Confirmation Banner (with App Completion Reminder for Guest Submitters) */}
         {justSucceeded && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-            <div>
-              <div className="text-sm font-extrabold text-emerald-900">{c.applySuccess}</div>
-              <p className="text-xs text-emerald-700 mt-0.5">{c.applySuccessSub}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Inline Compact Application Drawer (no giant full-page screen takeover) */}
-        {showApplyForm && !applied && (
-          <div className="p-4 rounded-xl bg-slate-50 border border-emerald-200 space-y-3">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="text-sm font-extrabold text-slate-900">{c.applyTitle}</div>
-              <div className="text-xs text-slate-600">
-                <span className="text-slate-400">{c.autoProfile} </span>
-                <strong className="text-slate-900">
-                  {userData?.full_name || userData?.name || user?.email || '—'}
-                </strong>
-                {userData?.phone && (
-                  <span className="ms-2 font-mono text-slate-500" dir="ltr">
-                    ({userData.phone})
-                  </span>
+          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2.5">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="text-sm font-extrabold text-emerald-900">{c.applySuccess}</div>
+                <p className="text-xs text-emerald-800 leading-relaxed">
+                  {wasGuestSubmit ? c.guestApplySuccessSub : c.applySuccessSub}
+                </p>
+                {wasGuestSubmit && submittedPhone && (
+                  <div className="text-xs font-bold text-emerald-900">
+                    {c.registeredPhone}{' '}
+                    <span dir="ltr" className="font-mono">
+                      {submittedPhone}
+                    </span>
+                  </div>
                 )}
               </div>
             </div>
+
+            {wasGuestSubmit && (
+              <a
+                href={EL7LM_PLAY_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{c.downloadApp}</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Inline Application Drawer (Authenticated Confirm OR Guest Google / Quick 4-Field Form) */}
+        {showApplyForm && !applied && (
+          <div className="p-4 rounded-xl bg-slate-50 border border-emerald-200 space-y-3">
+            {user ? (
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-sm font-extrabold text-slate-900">{c.applyTitle}</div>
+                <div className="text-xs text-slate-600">
+                  <span className="text-slate-400">{c.autoProfile} </span>
+                  <strong className="text-slate-900">
+                    {userData?.full_name || userData?.name || user?.email || '—'}
+                  </strong>
+                  {userData?.phone && (
+                    <span className="ms-2 font-mono text-slate-500" dir="ltr">
+                      ({userData.phone})
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="text-sm font-extrabold text-slate-900">{c.guestApplyTitle}</div>
+
+                {/* 1-Click Google Sign-In Option */}
+                <button
+                  type="button"
+                  disabled={googleBusy}
+                  onClick={handleGoogleSignIn}
+                  className="w-full h-10 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors disabled:opacity-60"
+                >
+                  {googleBusy ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#4285F4"
+                        d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.585-5.17 3.585-8.97z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96h-3.98v3.14C3.515 21.3 7.565 24 12.255 24z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.535 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62h-3.98a11.797 11.797 0 0 0 0 10.76l3.98-3.14z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0 7.565 0 3.515 2.7 1.555 6.62l3.98 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+                      />
+                    </svg>
+                  )}
+                  <span>{c.googleBtn}</span>
+                </button>
+
+                <div className="flex items-center gap-2 text-[11px] font-bold text-slate-400">
+                  <div className="flex-1 h-px bg-slate-200" />
+                  <span>{c.orQuickForm}</span>
+                  <div className="flex-1 h-px bg-slate-200" />
+                </div>
+
+                {/* 4-Field Quick Application Form */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {c.fullName} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      placeholder={c.fullNamePh}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {c.position} <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={guestPosition}
+                      onChange={(e) => setGuestPosition(e.target.value)}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    >
+                      <option value="">{c.selectPosition}</option>
+                      {FOOTBALL_POSITIONS.map((pos) => (
+                        <option key={pos} value={pos}>
+                          {pos}
+                        </option>
+                      ))}
+                      <option value="ALL">{c.generalPosition}</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {c.phone} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      dir="ltr"
+                      value={guestPhone}
+                      onChange={(e) => setGuestPhone(e.target.value)}
+                      placeholder={c.phonePh}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {c.age} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min={6}
+                      max={50}
+                      value={guestAge}
+                      onChange={(e) => setGuestAge(e.target.value)}
+                      placeholder={c.agePh}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
+                </div>
+
+                {/* App Completion Notice */}
+                <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 flex items-start gap-2 text-xs text-sky-900">
+                  <Smartphone className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed font-semibold">{c.appNotice}</span>
+                </div>
+              </div>
+            )}
 
             {opportunity.customFields?.map((field) => (
               <div key={field.id} className="space-y-1">
@@ -658,13 +1051,15 @@ export function OpportunityDossier({
               </div>
             ))}
 
-            <textarea
-              rows={2}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={c.notePlaceholder}
-              className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            />
+            {user && (
+              <textarea
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={c.notePlaceholder}
+                className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+            )}
 
             <div className="flex items-center justify-end gap-2">
               <button
@@ -705,7 +1100,7 @@ export function OpportunityDossier({
               <Clock className="w-4 h-4" />
               <span>{c.closedLabel}</span>
             </div>
-          ) : user ? (
+          ) : (
             <button
               type="button"
               onClick={() => setShowApplyForm(true)}
@@ -714,22 +1109,6 @@ export function OpportunityDossier({
               <Target className="w-4 h-4" />
               <span>{c.applyNow}</span>
             </button>
-          ) : (
-            <div className="flex-1 flex flex-wrap gap-2">
-              <Link
-                href={`/auth/login?redirect=/explore/${opportunity.id}`}
-                className="flex-1 min-w-[160px] h-10 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>{c.loginToApply}</span>
-              </Link>
-              <Link
-                href="/auth/register?role=player"
-                className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center justify-center transition-colors"
-              >
-                {c.registerPlayer}
-              </Link>
-            </div>
           )}
 
           {user && opportunity.organizerId && (

@@ -56,7 +56,7 @@ export const D5: Record<string, [string, string, string, string, string]> = {
     "La plataforma digital integral para gestionar y desarrollar talentos del fútbol. Conectamos a los jugadores con clubes acreditados y ofrecemos asesoramiento inteligente basado en el modelo Nisr AI.",
     "A plataforma digital integrada para gerir e desenvolver talentos do futebol. Ligamos jogadores a clubes credenciados e oferecemos aconselhamento inteligente com o modelo Nisr AI."
   ],
-  v1: ["Opportunities & trials", "الفرص والمعاينات", "Opportunités et essais", "Oportunidades y pruebas", "Oportunidades e testes"],
+  v1: ["Opportunities & Trials", "الفرص والمعايشات", "Opportunités et essais", "Oportunidades y pruebas", "Oportunidades e testes"],
   v2: ["Club services", "خدمات الأندية", "Services pour les clubs", "Servicios para clubes", "Serviços para clubes"],
   v3: ["Academy services", "خدمات الأكاديميات", "Services pour les académies", "Servicios para academias", "Serviços para academias"],
   v4: ["Coaches & staff", "المدربون والكوادر", "Entraîneurs et staff", "Entrenadores y cuerpo técnico", "Treinadores e equipas técnicas"],
@@ -99,7 +99,7 @@ export const D5: Record<string, [string, string, string, string, string]> = {
   q1: ["How does a talented player reach clubs?", "كيف يصل اللاعب الموهوب إلى الأندية؟", "Comment un joueur talentueux atteint-il les clubs ?", "¿Cómo llega un jugador talentoso a los clubes?", "Como chega um jogador talentoso aos clubes?"],
   a1: [
     "The platform connects players with accredited clubs and opens the door to opportunities and trials through the Opportunities & Trials service.",
-    "تربط المنصة اللاعبين بالأندية المعتمدة، وتفتح لهم باب الفرص والمعاينات من خلال خدمة الفرص والمعاينات.",
+    "تربط المنصة اللاعبين بالأندية المعتمدة، وتفتح لهم باب الفرص والمعايشات من خلال خدمة الفرص والمعايشات.",
     "La plateforme met les joueurs en relation avec des clubs agréés et leur ouvre les portes des opportunités et des essais grâce au service Opportunités et essais.",
     "La plataforma conecta a los jugadores con clubes acreditados y les abre la puerta a oportunidades y pruebas a través del servicio de Oportunidades y pruebas.",
     "A plataforma liga os jogadores a clubes credenciados e abre-lhes a porta a oportunidades e testes através do serviço Oportunidades e testes."
@@ -207,7 +207,7 @@ export const D5: Record<string, [string, string, string, string, string]> = {
   pt_terms: ["Terms & conditions", "الشروط والأحكام", "Conditions générales", "Términos y condiciones", "Termos e condições"],
   pb_opps: [
     "The platform connects players with accredited clubs and opens the door to opportunities and trials. Download the app and talk to Nisr to learn your next step.",
-    "تربط المنصة اللاعبين بالأندية المعتمدة وتفتح لهم باب الفرص والمعاينات. حمّل التطبيق وتحدّث مع نسر لتعرف خطوتك التالية.",
+    "تربط المنصة اللاعبين بالأندية المعتمدة وتفتح لهم باب الفرص والمعايشات. حمّل التطبيق وتحدّث مع نسر لتعرف خطوتك التالية.",
     "La plateforme met les joueurs en relation avec des clubs agréés et leur ouvre la porte des opportunités et des essais. Téléchargez l'application et discutez avec Nisr pour connaître votre prochaine étape.",
     "La plataforma conecta a los jugadores con clubes acreditados y les abre la puerta a oportunidades y pruebas. Descarga la app y habla con Nisr para conocer tu próximo paso.",
     "A plataforma liga os jogadores a clubes credenciados e abre-lhes a porta a oportunidades e testes. Descarregue a aplicação e fale com o Nisr para saber o seu próximo passo."
@@ -302,7 +302,7 @@ export const D5: Record<string, [string, string, string, string, string]> = {
   ],
   pop_n: ["Maybe later", "ليس الآن", "Plus tard", "Ahora no", "Agora não"],
   pop_x: ["Close", "إغلاق", "Fermer", "Cerrar", "Fechar"],
-  s11: ["Club trials", "معاينات الأندية", "Essais en club", "Pruebas en clubes", "Testes em clubes"],
+  s11: ["Club Trials", "معايشات الأندية", "Essais en club", "Pruebas en clubes", "Testes em clubes"],
   s12: ["Professional opportunities", "فرص الاحتراف", "Opportunités professionnelles", "Oportunidades profesionales", "Oportunidades profissionais"],
   s13: ["Player profile & visibility", "ملف اللاعب وفرص الظهور", "Profil du joueur et visibilité", "Perfil del jugador y visibilidad", "Perfil do jogador e visibilidade"],
   s21: ["Talent discovery", "اكتشاف المواهب", "Détection de talents", "Descubrimiento de talentos", "Descoberta de talentos"],

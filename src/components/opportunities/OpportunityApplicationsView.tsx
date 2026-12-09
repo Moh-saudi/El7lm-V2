@@ -21,7 +21,7 @@ import {
   notifyApplicationAccepted,
   notifyApplicationRejected,
 } from '@/lib/opportunities/notifications';
-import { formatShortDate } from './opportunity-utils';
+import { formatShortDate, buildWhatsAppUrl } from './opportunity-utils';
 
 const STATUS_BADGES: Record<ApplicationStatus, { label: string; cls: string }> = {
   pending: { label: 'قيد المراجعة', cls: 'bg-amber-100 text-amber-900' },
@@ -168,6 +168,12 @@ export function OpportunityApplicationsView({
           filtered.map((app) => {
             const badge = STATUS_BADGES[app.status] || STATUS_BADGES.pending;
             const busy = updatingId === app.id;
+            const oppTitle = opportunity?.title || app.opportunityTitle || 'فرصة منصة الحلم';
+            const waHref = buildWhatsAppUrl(
+              app.playerPhone,
+              `مرحباً ${app.playerName}، بخصوص تقديمك في "${oppTitle}" عبر منصة الحلم الرياضية.`,
+            );
+            const isGuest = Boolean(app.playerId?.startsWith('guest_'));
             return (
               <div
                 key={app.id}
@@ -187,9 +193,16 @@ export function OpportunityApplicationsView({
                       </div>
                     )}
                     <div className="min-w-0">
-                      <h3 className="text-sm font-extrabold text-slate-900 truncate">
-                        {app.playerName}
-                      </h3>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h3 className="text-sm font-extrabold text-slate-900 truncate">
+                          {app.playerName}
+                        </h3>
+                        {isGuest && (
+                          <span className="shrink-0 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">
+                            تقديم سريع
+                          </span>
+                        )}
+                      </div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-0.5">
                         {app.playerPosition && (
                           <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-mono font-bold">
@@ -255,15 +268,15 @@ export function OpportunityApplicationsView({
                     <span>رفض</span>
                   </button>
 
-                  {app.playerPhone && (
+                  {waHref && (
                     <a
-                      href={`https://wa.me/${app.playerPhone.replace(/\D/g, '')}`}
+                      href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="ms-auto min-h-[36px] px-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
-                      <span>مراسلة واتساب</span>
+                      <span>إرسال واتساب</span>
                     </a>
                   )}
                 </div>

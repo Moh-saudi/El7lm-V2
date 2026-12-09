@@ -18,6 +18,7 @@ import { getPlayerApplications } from '@/lib/supabase/opportunities';
 import { PUBLISHER_TYPES } from '@/lib/opportunities/config';
 import {
   OPPORTUNITY_TYPE_VISUALS,
+  GUEST_APPLIED_STORAGE_KEY,
   getOpportunityTypeLabel,
   normalizeOpportunityRecord,
   getDeadlineInfo,
@@ -32,7 +33,7 @@ export interface OpportunitiesExplorerProps {
 
 const EXPLORER_COPY: Record<string, Record<string, string>> = {
   ar: {
-    title: 'الفرص الرياضية',
+    title: 'الفرص والمعايشات',
     searchPlaceholder: 'بحث عن بطولة، نادي، مدينة...',
     allTypes: 'كل الأنواع',
     allCountries: 'كل الدول',
@@ -154,10 +155,24 @@ export function OpportunitiesExplorer({
   }, [locale, searchParams]);
 
   useEffect(() => {
-    if (!user?.id) return;
+    const merged = new Set<string>();
+    try {
+      const guestRaw = localStorage.getItem(GUEST_APPLIED_STORAGE_KEY);
+      if (guestRaw) {
+        const list = JSON.parse(guestRaw);
+        if (Array.isArray(list)) list.forEach((id) => merged.add(String(id)));
+      }
+    } catch {}
+    if (!user?.id) {
+      setAppliedIds(merged);
+      return;
+    }
     getPlayerApplications(user.id)
-      .then((apps) => setAppliedIds(new Set(apps.map((a) => a.opportunityId))))
-      .catch(() => {});
+      .then((apps) => {
+        apps.forEach((a) => merged.add(a.opportunityId));
+        setAppliedIds(new Set(merged));
+      })
+      .catch(() => setAppliedIds(merged));
   }, [user?.id]);
 
   useEffect(() => {

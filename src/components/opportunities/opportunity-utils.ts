@@ -10,6 +10,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Opportunity, OpportunityType } from '@/types/opportunities';
+import { normalizeCanonicalE164Phone } from '@/lib/validation/phone-validation';
+
+export const EL7LM_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.el7lm.el7lm_mobile&pcampaignid=web_share';
+export const GUEST_APPLIED_STORAGE_KEY = 'el7lm_guest_applied_opps';
 
 export interface OpportunityTypeVisual {
   icon: LucideIcon;
@@ -159,6 +164,10 @@ export function normalizeOpportunityRecord(raw: Record<string, any>, locale = 'a
     organizerId: String(merged.organizerId || ''),
     organizerType: (merged.organizerType || 'club') as Opportunity['organizerType'],
     organizerName: String(merged.organizerName || '').trim() || organizerFallback,
+    organizerSocialUrl: merged.organizerSocialUrl
+      ? String(merged.organizerSocialUrl).trim()
+      : undefined,
+    organizerLogo: merged.organizerLogo ? String(merged.organizerLogo).trim() : undefined,
     opportunityType: (merged.opportunityType in OPPORTUNITY_TYPE_VISUALS
       ? merged.opportunityType
       : 'trial') as OpportunityType,
@@ -236,4 +245,52 @@ export function getOpportunityPublicUrl(id: string): string {
     return `${window.location.origin}/explore/${id}`;
   }
   return `https://www.el7lm.com/explore/${id}`;
+}
+
+export function normalizeExternalUrl(raw?: string): string | null {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+    return null;
+  }
+  const candidate =
+    lower.startsWith('http://') || lower.startsWith('https://') ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+const OFFICIAL_PAGE_LABELS: Record<string, string> = {
+  ar: 'الموقع الرسمي للمنظم',
+  en: 'Official Page',
+  fr: 'Page officielle',
+  es: 'Página oficial',
+  pt: 'Página oficial',
+};
+
+export function getSocialPlatformLabel(url: string, locale = 'ar'): string {
+  const code = locale.slice(0, 2).toLowerCase();
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host.includes('instagram.com')) return 'Instagram';
+    if (host.includes('facebook.com') || host.includes('fb.com')) return 'Facebook';
+    if (host.includes('tiktok.com')) return 'TikTok';
+    if (host.includes('x.com') || host.includes('twitter.com')) return 'X';
+    if (host.includes('youtube.com') || host.includes('youtu.be')) return 'YouTube';
+    if (host.includes('linkedin.com')) return 'LinkedIn';
+    if (host.includes('wa.me') || host.includes('whatsapp.com')) return 'WhatsApp';
+  } catch {}
+  return OFFICIAL_PAGE_LABELS[code] || OFFICIAL_PAGE_LABELS.en;
+}
+
+export function buildWhatsAppUrl(rawPhone?: string, message?: string): string | null {
+  const normalized = normalizeCanonicalE164Phone(String(rawPhone || ''));
+  const digits = normalized.replace(/\D/g, '');
+  if (digits.length < 8) return null;
+  return `https://wa.me/${digits}${message ? `?text=${encodeURIComponent(message)}` : ''}`;
 }

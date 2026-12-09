@@ -108,7 +108,21 @@ export async function GET(request: NextRequest) {
   const accountType = await resolveAccountTypeAndLinkUid(userId, email);
   const dashboardUrl = DASHBOARD_ROUTES[accountType] || '/dashboard/player';
 
-  console.log(`[Auth Callback] ${email} → ${accountType} → ${dashboardUrl}`);
+  const rawNext = cookieStore.get('el7lm_oauth_next')?.value;
+  let finalRedirect = dashboardUrl;
+  if (rawNext) {
+    try {
+      const decoded = decodeURIComponent(rawNext);
+      if (decoded.startsWith('/') && !decoded.startsWith('//') && !decoded.includes('\\')) {
+        finalRedirect = decoded;
+      }
+    } catch {}
+    try {
+      cookieStore.delete('el7lm_oauth_next');
+    } catch {}
+  }
 
-  return NextResponse.redirect(new URL(dashboardUrl, origin));
+  console.log(`[Auth Callback] ${email} → ${accountType} → ${finalRedirect}`);
+
+  return NextResponse.redirect(new URL(finalRedirect, origin));
 }

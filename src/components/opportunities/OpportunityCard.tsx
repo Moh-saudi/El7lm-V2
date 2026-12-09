@@ -16,6 +16,8 @@ import {
   Bus,
   ArrowUpLeft,
   ArrowUpRight,
+  Globe,
+  ExternalLink,
 } from 'lucide-react';
 import { Opportunity } from '@/types/opportunities';
 import {
@@ -23,6 +25,8 @@ import {
   getOpportunityTypeLabel,
   getDeadlineInfo,
   formatShortDate,
+  normalizeExternalUrl,
+  getSocialPlatformLabel,
 } from './opportunity-utils';
 
 export interface OpportunityCardProps {
@@ -151,6 +155,8 @@ export function OpportunityCard({
         : '';
 
   const ArrowIcon = isRTL ? ArrowUpLeft : ArrowUpRight;
+  const socialUrl = normalizeExternalUrl(opportunity.organizerSocialUrl);
+  const socialLabel = socialUrl ? getSocialPlatformLabel(socialUrl, locale) : '';
 
   return (
     <article
@@ -166,7 +172,7 @@ export function OpportunityCard({
       className="group relative flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-emerald-500/50 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
     >
       {/* Top Media / Athletic Scouting Banner */}
-      <div className="relative h-36 w-full overflow-hidden bg-slate-900">
+      <div className="relative h-52 sm:h-56 w-full overflow-hidden bg-slate-900">
         {opportunity.coverImage ? (
           <img
             src={opportunity.coverImage}
@@ -181,10 +187,10 @@ export function OpportunityCard({
               background: `linear-gradient(135deg, #0B1426 0%, ${visual.accentHex} 140%)`,
             }}
           >
-            <TypeIcon className="w-12 h-12 text-white/25" />
+            <TypeIcon className="w-14 h-14 text-white/25" />
           </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/15 to-transparent" />
 
         {/* Top Row Badges */}
         <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
@@ -224,16 +230,25 @@ export function OpportunityCard({
 
         {/* Bottom Overlay: Organizer + Fee */}
         <div className="absolute bottom-3 inset-x-3 flex items-end justify-between gap-2 text-white">
-          <div className="min-w-0">
-            <p className="text-[11px] text-emerald-300 font-semibold truncate">
-              {opportunity.organizerName}
-            </p>
-            {locationText && (
-              <p className="text-xs text-slate-200 flex items-center gap-1 truncate mt-0.5">
-                <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">{locationText}</span>
-              </p>
+          <div className="flex items-center gap-2 min-w-0">
+            {opportunity.organizerLogo && (
+              <img
+                src={opportunity.organizerLogo}
+                alt={opportunity.organizerName}
+                className="w-6 h-6 rounded-full object-cover bg-white p-0.5 shrink-0 border border-white/30"
+              />
             )}
+            <div className="min-w-0">
+              <p className="text-[11px] text-emerald-300 font-semibold truncate">
+                {opportunity.organizerName}
+              </p>
+              {locationText && (
+                <p className="text-xs text-slate-200 flex items-center gap-1 truncate mt-0.5">
+                  <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="truncate">{locationText}</span>
+                </p>
+              )}
+            </div>
           </div>
 
           <span
@@ -286,6 +301,20 @@ export function OpportunityCard({
                   ? ` +${opportunity.targetPositions.length - 3}`
                   : ''}
               </span>
+            )}
+
+            {socialUrl && (
+              <a
+                href={socialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition-colors"
+              >
+                <Globe className="w-3 h-3 shrink-0" />
+                <span>{socialLabel}</span>
+                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+              </a>
             )}
           </div>
 

@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
   const opportunityId = searchParams.get('opportunityId');
   const playerId = searchParams.get('playerId');
   const status = searchParams.get('status');
+  const all = searchParams.get('all') === 'true';
 
   try {
     const db = getSupabaseAdmin();
@@ -53,6 +54,8 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
       query = query.eq('playerId', playerId) as typeof query;
+    } else if (all && caller.isAdmin) {
+      query = query.limit(200) as typeof query;
     } else {
       return NextResponse.json({ error: 'opportunityId or playerId required' }, { status: 400 });
     }

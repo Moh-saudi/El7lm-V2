@@ -10,7 +10,10 @@ import { useTranslation } from '@/lib/i18n';
 import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
 import { getPlayerApplications } from '@/lib/supabase/opportunities';
 import { Opportunity } from '@/types/opportunities';
-import { normalizeOpportunityRecord } from '@/components/opportunities/opportunity-utils';
+import {
+  GUEST_APPLIED_STORAGE_KEY,
+  normalizeOpportunityRecord,
+} from '@/components/opportunities/opportunity-utils';
 import { OpportunityDossier } from '@/components/opportunities/OpportunityModals';
 
 const BACK_COPY: Record<string, { back: string; notFound: string }> = {
@@ -30,6 +33,14 @@ export default function OpportunityPublicDetailPage() {
   const [opportunity, setOpportunity] = useState<Opportunity | null>(null);
   const [loading, setLoading] = useState(true);
   const [isApplied, setIsApplied] = useState(false);
+  const [autoOpenApply, setAutoOpenApply] = useState(false);
+
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('apply') === '1') setAutoOpenApply(true);
+    } catch {}
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -59,9 +70,22 @@ export default function OpportunityPublicDetailPage() {
   }, [id, locale, user]);
 
   useEffect(() => {
-    if (!user?.id || !id) return;
+    if (!id) return;
+    let guestApplied = false;
+    try {
+      const raw = localStorage.getItem(GUEST_APPLIED_STORAGE_KEY);
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list) && list.includes(id)) guestApplied = true;
+      }
+    } catch {}
+    if (guestApplied) setIsApplied(true);
+
+    if (!user?.id) return;
     getPlayerApplications(user.id)
-      .then((apps) => setIsApplied(apps.some((a) => a.opportunityId === id)))
+      .then((apps) => {
+        if (apps.some((a) => a.opportunityId === id)) setIsApplied(true);
+      })
       .catch(() => {});
   }, [user?.id, id]);
 
@@ -95,6 +119,7 @@ export default function OpportunityPublicDetailPage() {
             </div>
           ) : (
             <OpportunityDossier
+              key={`${opportunity.id}_${autoOpenApply ? '1' : '0'}`}
               opportunity={opportunity}
               mode="page"
               locale={locale}
@@ -102,6 +127,7 @@ export default function OpportunityPublicDetailPage() {
               user={user}
               userData={userData}
               isApplied={isApplied}
+              defaultOpenApply={autoOpenApply}
               onAppliedSuccess={() => setIsApplied(true)}
             />
           )}
