@@ -127,7 +127,7 @@ export function OpportunityCard({
       className="group relative flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-emerald-500/50 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
     >
       {/* Top Media / Athletic Scouting Banner */}
-      <div className="relative h-44 w-full overflow-hidden bg-slate-900">
+      <div className="relative h-36 w-full overflow-hidden bg-slate-900">
         {opportunity.coverImage ? (
           <img
             src={opportunity.coverImage}
@@ -212,7 +212,7 @@ export function OpportunityCard({
       </div>
 
       {/* Body */}
-      <div className="flex-1 p-4 flex flex-col justify-between gap-3.5">
+      <div className="flex-1 p-3.5 flex flex-col justify-between gap-2.5">
         <div className="space-y-2">
           <h3 className="text-base font-extrabold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors">
             {opportunity.title}

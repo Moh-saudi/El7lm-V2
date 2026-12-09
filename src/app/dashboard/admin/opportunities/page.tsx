@@ -16,7 +16,6 @@ import {
   ExternalLink,
   MapPin,
   Clock,
-  CheckCircle2,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -113,7 +112,7 @@ export default function AdminOpportunitiesPage() {
     () => ({
       total: opportunities.length,
       active: opportunities.filter((o) => o.isActive && o.status === 'active').length,
-      featured: opportunities.filter((o) => o.isFeatured).length,
+      draft: opportunities.filter((o) => o.status === 'draft').length,
       applicants: opportunities.reduce((s, o) => s + (o.currentApplicants || 0), 0),
     }),
     [opportunities],
@@ -136,114 +135,66 @@ export default function AdminOpportunitiesPage() {
   }, [opportunities, searchTerm, statusFilter, typeFilter]);
 
   return (
-    <div dir="rtl" className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8 space-y-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Command Header */}
-        <header className="rounded-3xl bg-[#0B1426] text-white p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 shadow-lg">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-300">
-              <Compass className="w-4 h-4" />
-              <span>إدارة الفرص والبطولات المعتمدة</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black">مركز إدارة الفرص الرياضية</h1>
-            <p className="text-xs sm:text-sm text-slate-300">
-              إنشاء وتعديل وترجمة الفرص ومراجعة المتقدمين مع معاينة مباشرة على الموقع العام
-            </p>
-          </div>
+    <div dir="rtl" className="min-h-screen bg-slate-50 p-3 sm:p-5">
+      <div className="max-w-7xl mx-auto space-y-3">
+        {/* Single Compact Command Bar — Title + Inline Filter Chips + Search + Actions */}
+        <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 flex flex-wrap items-center gap-2 shadow-2xs">
+          <h1 className="text-sm sm:text-base font-extrabold text-slate-900 whitespace-nowrap pe-1">
+            الفرص
+          </h1>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/explore"
-              target="_blank"
-              className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>فتح الصفحة العامة</span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => loadAll(true)}
-              disabled={refreshing}
-              className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              <span>تحديث</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditorTarget('create')}
-              className="min-h-[42px] px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span>إضافة فرصة جديدة</span>
-            </button>
-          </div>
-        </header>
-
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: 'إجمالي الفرص', value: stats.total, icon: Compass, cls: 'text-slate-900 bg-slate-100' },
-            { label: 'نشطة ومتاحة الآن', value: stats.active, icon: CheckCircle2, cls: 'text-emerald-700 bg-emerald-50' },
-            { label: 'فرص مميزة', value: stats.featured, icon: Star, cls: 'text-amber-700 bg-amber-50' },
-            { label: 'إجمالي المتقدمين', value: stats.applicants, icon: Users, cls: 'text-blue-700 bg-blue-50' },
-          ].map((kpi) => {
-            const Icon = kpi.icon;
-            return (
-              <div
-                key={kpi.label}
-                className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex items-center justify-between"
+          {/* Clickable Inline Status Chips (replaces bulky KPI cards + status dropdown) */}
+          <div className="flex items-center gap-1">
+            {[
+              { key: 'all', label: 'الكل', count: stats.total },
+              { key: 'active', label: 'نشطة', count: stats.active },
+              { key: 'draft', label: 'مسودة', count: stats.draft },
+            ].map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => setStatusFilter(chip.key)}
+                className={`h-8 px-2.5 rounded-lg text-xs font-bold transition-colors ${
+                  statusFilter === chip.key
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
               >
-                <div>
-                  <p className="text-xs font-semibold text-slate-500">{kpi.label}</p>
-                  <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{kpi.value}</p>
-                </div>
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${kpi.cls}`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                {chip.label} ({chip.count})
+              </button>
+            ))}
+            <span className="hidden md:inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold">
+              <Users className="w-3.5 h-3.5" />
+              <span>{stats.applicants} متقدم</span>
+            </span>
+          </div>
 
-        {/* Filters */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+          {/* Inline Search */}
+          <div className="relative flex-1 min-w-[170px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="ابحث بالعنوان أو المنظم أو الدولة..."
-              className="w-full h-10 pr-10 pl-8 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              placeholder="بحث بالعنوان، المنظم، الدولة..."
+              className="w-full h-9 pr-8 pl-7 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700"
-          >
-            <option value="all">كل الحالات</option>
-            <option value="active">نشطة</option>
-            <option value="draft">مسودة</option>
-            <option value="closed">مغلقة</option>
-            <option value="disabled">معطّلة</option>
-          </select>
-
+          {/* Type Select */}
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700"
+            className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700"
           >
             <option value="all">كل الأنواع</option>
             {(Object.keys(OPPORTUNITY_TYPE_VISUALS) as OpportunityType[]).map((k) => (
@@ -253,38 +204,63 @@ export default function AdminOpportunitiesPage() {
             ))}
           </select>
 
-          <span className="text-xs font-bold text-slate-400 mr-auto">
-            {filtered.length} فرصة معروضة
-          </span>
+          <Link
+            href="/explore"
+            target="_blank"
+            title="فتح صفحة الفرص العامة"
+            className="h-9 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">العامة</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => loadAll(true)}
+            disabled={refreshing}
+            title="تحديث"
+            className="h-9 w-9 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 flex items-center justify-center"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEditorTarget('create')}
+            className="h-9 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold inline-flex items-center gap-1 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>إضافة فرصة</span>
+          </button>
         </div>
 
-        {/* Clean Table */}
+        {/* Immediate Table */}
         {loading ? (
-          <div className="space-y-3">
-            {[1, 2, 3, 4].map((n) => (
+          <div className="space-y-2">
+            {[1, 2, 3, 4, 5].map((n) => (
               <div
                 key={n}
-                className="h-20 rounded-2xl bg-white border border-slate-200 animate-pulse"
+                className="h-16 rounded-xl bg-white border border-slate-200 animate-pulse"
               />
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 py-16 text-center space-y-3">
-            <Compass className="w-12 h-12 text-slate-300 mx-auto" />
-            <p className="text-base font-bold text-slate-700">لا توجد فرص مطابقة للفلتر</p>
+          <div className="bg-white rounded-xl border border-slate-200 py-12 text-center space-y-2">
+            <Compass className="w-10 h-10 text-slate-300 mx-auto" />
+            <p className="text-sm font-bold text-slate-700">لا توجد فرص مطابقة</p>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-right">
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-500">
                   <tr>
-                    <th className="py-3.5 px-4">الفرصة</th>
-                    <th className="py-3.5 px-4">النوع والمنظم</th>
-                    <th className="py-3.5 px-4">التواريخ وآخر موعد</th>
-                    <th className="py-3.5 px-4 text-center">المتقدمون</th>
-                    <th className="py-3.5 px-4">الحالة</th>
-                    <th className="py-3.5 px-4 text-left">الإجراءات</th>
+                    <th className="py-2.5 px-3.5">الفرصة</th>
+                    <th className="py-2.5 px-3.5">النوع والمنظم</th>
+                    <th className="py-2.5 px-3.5">التواريخ</th>
+                    <th className="py-2.5 px-3.5 text-center">المتقدمون</th>
+                    <th className="py-2.5 px-3.5">الحالة</th>
+                    <th className="py-2.5 px-3.5 text-left">إجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -294,27 +270,27 @@ export default function AdminOpportunitiesPage() {
                     const dl = getDeadlineInfo(opp.applicationDeadline);
                     return (
                       <tr key={opp.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
+                        <td className="py-2.5 px-3.5">
+                          <div className="flex items-center gap-2.5">
                             {opp.coverImage ? (
                               <img
                                 src={opp.coverImage}
                                 alt={opp.title}
-                                className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                                className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
                               />
                             ) : (
-                              <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
-                                <Compass className="w-5 h-5 text-emerald-400" />
+                              <div className="w-10 h-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+                                <Compass className="w-4 h-4 text-emerald-400" />
                               </div>
                             )}
                             <div className="min-w-0 max-w-xs">
-                              <p className="font-extrabold text-slate-900 truncate flex items-center gap-1.5">
+                              <p className="font-bold text-slate-900 text-xs sm:text-sm truncate flex items-center gap-1">
                                 {opp.isFeatured && (
                                   <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400 shrink-0" />
                                 )}
                                 <span className="truncate">{opp.title}</span>
                               </p>
-                              <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 truncate">
+                              <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
                                 <MapPin className="w-3 h-3 shrink-0" />
                                 <span>
                                   {[opp.city, opp.country].filter(Boolean).join(' · ') || '—'}
@@ -324,82 +300,80 @@ export default function AdminOpportunitiesPage() {
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-2.5 px-3.5">
                           <p className="text-xs font-bold text-emerald-800">
                             {getOpportunityTypeLabel(opp.opportunityType, 'ar')}
                           </p>
-                          <p className="text-xs text-slate-500 truncate max-w-[150px]">
+                          <p className="text-[11px] text-slate-500 truncate max-w-[140px]">
                             {opp.organizerName}
                           </p>
                         </td>
 
-                        <td className="py-3.5 px-4 text-xs">
+                        <td className="py-2.5 px-3.5 text-xs">
                           <p className="text-slate-700 font-semibold">
                             {formatShortDate(opp.startDate, 'ar') || '—'}
                           </p>
                           <p
-                            className={`mt-0.5 flex items-center gap-1 font-bold ${
+                            className={`text-[11px] flex items-center gap-1 font-bold ${
                               dl.isExpired ? 'text-rose-600' : 'text-slate-500'
                             }`}
                           >
                             <Clock className="w-3 h-3" />
-                            <span>
-                              إغلاق: {formatShortDate(opp.applicationDeadline, 'ar') || '—'}
-                            </span>
+                            <span>{formatShortDate(opp.applicationDeadline, 'ar') || '—'}</span>
                           </p>
                         </td>
 
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-2.5 px-3.5 text-center">
                           <button
                             type="button"
                             onClick={() => setAppsTarget(opp)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-extrabold transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-extrabold transition-colors"
                           >
                             <Users className="w-3.5 h-3.5" />
                             <span>{opp.currentApplicants || 0}</span>
                           </button>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-2.5 px-3.5">
                           <span
-                            className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border ${st.cls}`}
+                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold border ${st.cls}`}
                           >
                             {st.label}
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="py-2.5 px-3.5">
+                          <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
                               title="معاينة فورية"
                               onClick={() => setPreviewTarget(opp)}
-                              className="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-colors"
+                              className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center"
                             >
-                              <Eye className="w-4 h-4" />
+                              <Eye className="w-3.5 h-3.5" />
                             </button>
 
                             <Link
                               href={`/explore/${opp.id}`}
                               target="_blank"
                               title="فتح الرابط العام"
-                              className="w-9 h-9 rounded-xl border border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 flex items-center justify-center transition-colors"
+                              className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 flex items-center justify-center"
                             >
-                              <ExternalLink className="w-4 h-4" />
+                              <ExternalLink className="w-3.5 h-3.5" />
                             </Link>
 
                             <button
                               type="button"
                               title="تعديل"
                               onClick={() => setEditorTarget(opp)}
-                              className="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-colors"
+                              className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center"
                             >
-                              <Edit3 className="w-4 h-4" />
+                              <Edit3 className="w-3.5 h-3.5" />
                             </button>
 
                             <button
                               type="button"
-                              title={opp.isFeatured ? 'إلغاء التمييز' : 'تمييز الفرصة'}
+                              title={opp.isFeatured ? 'إلغاء التمييز' : 'تمييز'}
                               onClick={() =>
                                 patchQuick(
                                   opp,
@@ -407,18 +381,18 @@ export default function AdminOpportunitiesPage() {
                                   opp.isFeatured ? 'تم إلغاء التمييز' : 'تم تمييز الفرصة',
                                 )
                               }
-                              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+                              className={`w-8 h-8 rounded-lg border flex items-center justify-center ${
                                 opp.isFeatured
                                   ? 'bg-amber-50 border-amber-300 text-amber-600'
                                   : 'border-slate-200 hover:bg-slate-100 text-slate-400'
                               }`}
                             >
-                              <Star className="w-4 h-4" />
+                              <Star className="w-3.5 h-3.5" />
                             </button>
 
                             <button
                               type="button"
-                              title={opp.isActive ? 'إخفاء مؤقت' : 'إظهار وتفعيل'}
+                              title={opp.isActive ? 'إخفاء' : 'إظهار'}
                               onClick={() =>
                                 patchQuick(
                                   opp,
@@ -426,22 +400,22 @@ export default function AdminOpportunitiesPage() {
                                   opp.isActive ? 'تم إخفاء الفرصة' : 'تم تفعيل الفرصة',
                                 )
                               }
-                              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+                              className={`w-8 h-8 rounded-lg border flex items-center justify-center ${
                                 opp.isActive
                                   ? 'border-slate-200 text-emerald-700 hover:bg-emerald-50'
                                   : 'bg-rose-50 border-rose-200 text-rose-600'
                               }`}
                             >
-                              <Power className="w-4 h-4" />
+                              <Power className="w-3.5 h-3.5" />
                             </button>
 
                             <button
                               type="button"
-                              title="حذف نهائي"
+                              title="حذف"
                               onClick={() => handleDelete(opp)}
-                              className="w-9 h-9 rounded-xl border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-rose-600 flex items-center justify-center transition-colors"
+                              className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-rose-600 flex items-center justify-center"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </td>
@@ -455,7 +429,6 @@ export default function AdminOpportunitiesPage() {
         )}
       </div>
 
-      {/* Unified Create / Edit Modal */}
       {editorTarget && (
         <OpportunityEditor
           role="admin"
@@ -479,7 +452,6 @@ export default function AdminOpportunitiesPage() {
         />
       )}
 
-      {/* Unified Applications Drawer */}
       {appsTarget && (
         <OpportunityApplicationsView
           opportunityId={appsTarget.id}
@@ -490,7 +462,6 @@ export default function AdminOpportunitiesPage() {
         />
       )}
 
-      {/* Instant Inline Preview Modal */}
       {previewTarget && (
         <OpportunityDossier
           opportunity={previewTarget}

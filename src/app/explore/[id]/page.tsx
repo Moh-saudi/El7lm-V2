@@ -65,8 +65,8 @@ export default function OpportunityPublicDetailPage() {
 
   return (
     <WebsiteShell title={opportunity?.title || 'تفاصيل الفرصة'}>
-      <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-screen bg-slate-50 pt-24 pb-20 px-4">
-        <div className="max-w-4xl mx-auto space-y-5">
+      <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-screen bg-slate-50 pt-4 pb-16 px-4">
+        <div className="max-w-4xl mx-auto space-y-3">
           <Link
             href="/explore"
             className="inline-flex items-center gap-2 text-xs font-extrabold text-slate-600 hover:text-emerald-700 transition-colors min-h-[40px]"
