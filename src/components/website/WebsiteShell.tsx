@@ -125,6 +125,12 @@ export function WebsiteShell({ children, title, className = '', contentClassName
             {t('n_svc', 'ما نقدمه')}
           </Link>
           <Link
+            href="/explore"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            {t('v1', 'الفرص والبطولات')}
+          </Link>
+          <Link
             href="/#nisr"
             onClick={() => setMobileMenuOpen(false)}
           >
@@ -250,7 +256,7 @@ export function WebsiteShell({ children, title, className = '', contentClassName
 
           <div>
             <h4>{t('ft_h1')}</h4>
-            <Link href="/#p/opps">{t('v1')}</Link>
+            <Link href="/explore">{t('v1')}</Link>
             <Link href="/#p/clubs">{t('v2')}</Link>
             <Link href="/#p/academies">{t('v3')}</Link>
             <Link href="/#p/coaches">{t('v4')}</Link>

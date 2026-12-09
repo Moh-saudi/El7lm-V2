@@ -40,21 +40,32 @@ export default function UnifiedNotificationsButton() {
   const [loading, setLoading] = useState(true);
 
   const senderCache = useRef<Map<string, SenderContext>>(new Map());
-  const fetchSenderInfo = async (senderId: string): Promise<SenderContext | null> => {
-    if (senderCache.current.has(senderId)) return senderCache.current.get(senderId)!;
+  const prefetchSendersBatch = async (senderIds: string[]) => {
+    const missing = [...new Set(senderIds.filter((id) => id && !senderCache.current.has(id)))];
+    if (missing.length === 0) return;
     try {
-      for (const col of ['users', 'players', 'clubs', 'academies', 'employees', 'admins']) {
-        const { data } = await supabase.from(col).select('*').eq('id', senderId).single();
-        if (data) {
-          const name = data.displayName || data.name || data.full_name || data.fullName;
-          const avatar = data.photoURL || data.avatar || data.image || data.logo;
-          const res = { senderId, senderName: name, senderAvatar: avatar };
-          senderCache.current.set(senderId, res);
-          return res;
+      const results = await Promise.all(
+        [
+          supabase.from('users').select('id, name, full_name, profile_image, avatar').in('id', missing),
+          supabase.from('clubs').select('id, name, logo, avatar').in('id', missing),
+          supabase.from('academies').select('id, name, logo, avatar').in('id', missing),
+          supabase.from('employees').select('id, name, avatar').in('id', missing),
+        ]
+      );
+      for (const { data } of results) {
+        for (const row of (data || []) as Record<string, any>[]) {
+          const sid = String(row.id);
+          if (senderCache.current.has(sid)) continue;
+          const name = row.name || row.full_name;
+          const avatar = row.profile_image || row.avatar || row.logo;
+          if (name || avatar) {
+            senderCache.current.set(sid, { senderId: sid, senderName: name, senderAvatar: avatar });
+          }
         }
       }
-    } catch (e) { console.error(e); }
-    return null;
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const isBroadcastSeen = (id: string) =>
@@ -69,8 +80,17 @@ export default function UnifiedNotificationsButton() {
     const NOTIF_LIMIT = 20;
 
     const [{ data: notifRows }, { data: broadcastRows }] = await Promise.all([
-      supabase.from('notifications').select('*').eq('userId', user.id).order('createdAt', { ascending: false }).limit(NOTIF_LIMIT),
-      supabase.from('broadcasts').select('*').order('createdAt', { ascending: false }).limit(10),
+      supabase
+        .from('notifications')
+        .select('id, title, message, isRead, read, createdAt, senderId, senderName, senderAvatar, type, actionUrl, link, metadata')
+        .eq('userId', user.id)
+        .order('createdAt', { ascending: false, nullsFirst: false })
+        .limit(NOTIF_LIMIT),
+      supabase
+        .from('broadcasts')
+        .select('id, organizerName, opportunityTitle, createdAt, actionUrl')
+        .order('createdAt', { ascending: false, nullsFirst: false })
+        .limit(10),
     ]);
 
     const broadcastItems = (broadcastRows || []).map((row: any) => ({
@@ -88,16 +108,26 @@ export default function UnifiedNotificationsButton() {
       actionUrl: row.actionUrl || '/dashboard/opportunities',
     }));
 
-    const rawItems = (notifRows || []).map((r: any) => ({ ...r, category: 'system' }));
+    const rawItems = (notifRows || []).map((r: any) => ({
+      ...r,
+      _parsedMeta: normalizeNotificationMetadata(r.metadata),
+    }));
 
-    const processed = await Promise.all(rawItems.map(async (item: any) => {
-      const metadata = normalizeNotificationMetadata(item.metadata);
-      let senderId = item.senderId || metadata?.senderId;
+    const neededSenders = rawItems
+      .filter((item: any) => !item.senderName || !item.senderAvatar)
+      .map((item: any) => String(item.senderId || item._parsedMeta?.senderId || ''))
+      .filter(Boolean);
+
+    await prefetchSendersBatch(neededSenders);
+
+    const processed = rawItems.map((item: any) => {
+      const metadata = item._parsedMeta;
+      const senderId = item.senderId || metadata?.senderId;
       let avatar = item.senderAvatar;
       let name = item.senderName;
 
       if (senderId && (!name || !avatar)) {
-        const info = await fetchSenderInfo(senderId);
+        const info = senderCache.current.get(String(senderId));
         if (info) {
           name = info.senderName || name;
           avatar = info.senderAvatar || avatar;
@@ -117,7 +147,7 @@ export default function UnifiedNotificationsButton() {
         category: 'system' as const,
         actionUrl: item.actionUrl || item.link || metadata?.link
       };
-    }));
+    });
 
     const combined = [...processed, ...broadcastItems];
     combined.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());

@@ -1,0 +1,239 @@
+import {
+  Compass,
+  FlaskConical,
+  GraduationCap,
+  FileSignature,
+  Briefcase,
+  Tent,
+  Radar,
+  Globe2,
+  type LucideIcon,
+} from 'lucide-react';
+import { Opportunity, OpportunityType } from '@/types/opportunities';
+
+export interface OpportunityTypeVisual {
+  icon: LucideIcon;
+  ar: string;
+  en: string;
+  fr: string;
+  es: string;
+  pt: string;
+  badgeBg: string;
+  badgeText: string;
+  badgeBorder: string;
+  accentHex: string;
+}
+
+export const OPPORTUNITY_TYPE_VISUALS: Record<OpportunityType, OpportunityTypeVisual> = {
+  trial: {
+    icon: Compass,
+    ar: 'معايشة رياضية',
+    en: 'Club Trial',
+    fr: 'Stage en club',
+    es: 'Prueba en club',
+    pt: 'Estágio em clube',
+    badgeBg: 'bg-emerald-50',
+    badgeText: 'text-emerald-800',
+    badgeBorder: 'border-emerald-200',
+    accentHex: '#0F723C',
+  },
+  tryout: {
+    icon: FlaskConical,
+    ar: 'جلسة اختبار',
+    en: 'Tryout Session',
+    fr: 'Session de détection',
+    es: 'Sesión de prueba',
+    pt: 'Sessão de avaliação',
+    badgeBg: 'bg-sky-50',
+    badgeText: 'text-sky-800',
+    badgeBorder: 'border-sky-200',
+    accentHex: '#0284C7',
+  },
+  training: {
+    icon: GraduationCap,
+    ar: 'برنامج تدريبي',
+    en: 'Training Program',
+    fr: 'Programme de formation',
+    es: 'Programa de entrenamiento',
+    pt: 'Programa de treino',
+    badgeBg: 'bg-indigo-50',
+    badgeText: 'text-indigo-800',
+    badgeBorder: 'border-indigo-200',
+    accentHex: '#4F46E5',
+  },
+  loan: {
+    icon: FileSignature,
+    ar: 'إعارة مؤقتة',
+    en: 'Club Loan',
+    fr: 'Prêt temporaire',
+    es: 'Cesión temporal',
+    pt: 'Empréstimo',
+    badgeBg: 'bg-amber-50',
+    badgeText: 'text-amber-900',
+    badgeBorder: 'border-amber-200',
+    accentHex: '#D97706',
+  },
+  job: {
+    icon: Briefcase,
+    ar: 'وظيفة رياضية',
+    en: 'Sports Role',
+    fr: 'Emploi sportif',
+    es: 'Empleo deportivo',
+    pt: 'Carreira desportiva',
+    badgeBg: 'bg-orange-50',
+    badgeText: 'text-orange-800',
+    badgeBorder: 'border-orange-200',
+    accentHex: '#EA580C',
+  },
+  camp: {
+    icon: Tent,
+    ar: 'معسكر تدريبي',
+    en: 'Training Camp',
+    fr: "Camp d'entraînement",
+    es: 'Campamento deportivo',
+    pt: 'Campo de treino',
+    badgeBg: 'bg-teal-50',
+    badgeText: 'text-teal-800',
+    badgeBorder: 'border-teal-200',
+    accentHex: '#0D9488',
+  },
+  scout: {
+    icon: Radar,
+    ar: 'كشف مواهب',
+    en: 'Talent Scouting',
+    fr: 'Détection de talents',
+    es: 'Captación de talentos',
+    pt: 'Prospeção de talentos',
+    badgeBg: 'bg-blue-50',
+    badgeText: 'text-blue-800',
+    badgeBorder: 'border-blue-200',
+    accentHex: '#2563EB',
+  },
+  intl: {
+    icon: Globe2,
+    ar: 'بطولة / فرصة دولية',
+    en: 'International Tournament',
+    fr: 'Tournoi international',
+    es: 'Torneo internacional',
+    pt: 'Torneio internacional',
+    badgeBg: 'bg-amber-50',
+    badgeText: 'text-amber-900',
+    badgeBorder: 'border-amber-300',
+    accentHex: '#DB9B2C',
+  },
+};
+
+export function getOpportunityTypeLabel(type: string, locale = 'ar'): string {
+  const visual = OPPORTUNITY_TYPE_VISUALS[type as OpportunityType] ?? OPPORTUNITY_TYPE_VISUALS.trial;
+  const code = locale.slice(0, 2).toLowerCase() as 'ar' | 'en' | 'fr' | 'es' | 'pt';
+  return visual[code] || visual.en || visual.ar;
+}
+
+export function normalizeOpportunityRecord(raw: Record<string, any>, locale = 'ar'): Opportunity {
+  const meta = (raw.metadata && typeof raw.metadata === 'object' ? raw.metadata : {}) as Record<string, any>;
+  const merged: Record<string, any> = { ...meta, ...raw };
+
+  const langCode = locale.slice(0, 2).toLowerCase();
+  const translations = merged.translations || meta.translations;
+  if (langCode !== 'ar' && translations && typeof translations === 'object') {
+    const tr = translations[langCode] || translations.en;
+    if (tr) {
+      if (tr.title && !/QUERY LENGTH LIMIT/i.test(tr.title)) merged.title = tr.title;
+      if (tr.description && !/QUERY LENGTH LIMIT/i.test(tr.description)) merged.description = tr.description;
+      if (tr.requirements && !/QUERY LENGTH LIMIT/i.test(tr.requirements)) merged.requirements = tr.requirements;
+    }
+  }
+
+  const positions = Array.isArray(merged.targetPositions)
+    ? merged.targetPositions
+    : Array.isArray(merged.positions)
+      ? merged.positions
+      : [];
+
+  const deadline = String(merged.applicationDeadline || merged.deadline || meta.applicationDeadline || '');
+  const organizerFallback = langCode === 'ar' ? 'منصة الحلم' : 'El7lm Platform';
+
+  return {
+    ...merged,
+    id: String(merged.id || ''),
+    organizerId: String(merged.organizerId || ''),
+    organizerType: (merged.organizerType || 'club') as Opportunity['organizerType'],
+    organizerName: String(merged.organizerName || '').trim() || organizerFallback,
+    opportunityType: (merged.opportunityType in OPPORTUNITY_TYPE_VISUALS
+      ? merged.opportunityType
+      : 'trial') as OpportunityType,
+    title: String(merged.title || '').trim(),
+    description: String(merged.description || '').trim(),
+    startDate: String(merged.startDate || meta.startDate || ''),
+    endDate: String(merged.endDate || meta.endDate || ''),
+    durationDays: Number(merged.durationDays || meta.durationDays || 0),
+    applicationDeadline: deadline,
+    maxApplicants: Number(merged.maxApplicants || 0),
+    currentApplicants: Number(merged.currentApplicants || 0),
+    targetPositions: positions,
+    ageMin: merged.ageMin ? Number(merged.ageMin) : undefined,
+    ageMax: merged.ageMax ? Number(merged.ageMax) : undefined,
+    requirements: merged.requirements ? String(merged.requirements).trim() : undefined,
+    location: merged.location ? String(merged.location).trim() : undefined,
+    country: merged.country ? String(merged.country).trim() : undefined,
+    city: merged.city ? String(merged.city).trim() : undefined,
+    isPaid: Boolean(merged.isPaid ?? meta.isPaid),
+    fee: merged.fee !== undefined ? Number(merged.fee) : undefined,
+    currency: String(merged.currency || meta.currency || 'USD'),
+    providesAccommodation: Boolean(merged.providesAccommodation ?? meta.providesAccommodation),
+    providesMeals: Boolean(merged.providesMeals ?? meta.providesMeals),
+    providesTransport: Boolean(merged.providesTransport ?? meta.providesTransport),
+    compensation: merged.compensation ? String(merged.compensation) : undefined,
+    coverImage: merged.coverImage ? String(merged.coverImage) : undefined,
+    promoVideo: merged.promoVideo ? String(merged.promoVideo) : undefined,
+    status: (merged.status || 'active') as Opportunity['status'],
+    isActive: merged.isActive !== false,
+    isFeatured: Boolean(merged.isFeatured),
+    viewCount: Number(merged.viewCount || 0),
+    createdAt: String(merged.createdAt || ''),
+    updatedAt: String(merged.updatedAt || ''),
+    customFields: Array.isArray(merged.customFields) ? merged.customFields : undefined,
+  };
+}
+
+export function getDeadlineInfo(deadlineIso?: string): {
+  isExpired: boolean;
+  isUrgent: boolean;
+  daysLeft: number | null;
+} {
+  if (!deadlineIso) return { isExpired: false, isUrgent: false, daysLeft: null };
+  const parsed = new Date(deadlineIso);
+  if (Number.isNaN(parsed.getTime())) return { isExpired: false, isUrgent: false, daysLeft: null };
+
+  // Treat date-only strings (YYYY-MM-DD) as end of that day
+  const endOfDay = new Date(parsed);
+  if (deadlineIso.length <= 10) {
+    endOfDay.setHours(23, 59, 59, 999);
+  }
+  const diffMs = endOfDay.getTime() - Date.now();
+  const daysLeft = Math.ceil(diffMs / 86_400_000);
+  return {
+    isExpired: diffMs < 0,
+    isUrgent: diffMs >= 0 && daysLeft <= 7,
+    daysLeft,
+  };
+}
+
+export function formatShortDate(iso?: string, locale = 'ar'): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    const tag = locale.startsWith('ar') ? 'ar-EG' : locale;
+    return d.toLocaleDateString(tag, { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+export function getOpportunityPublicUrl(id: string): string {
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/explore/${id}`;
+  }
+  return `https://www.el7lm.com/explore/${id}`;
+}

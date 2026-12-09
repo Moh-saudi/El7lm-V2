@@ -190,7 +190,7 @@ class DataService {
       try {
         final rows = await client
             .from('notifications')
-            .select()
+            .select('id, title, message, body, type, isRead, read, createdAt, sentAt, actionUrl, link, priority')
             .inFilter('userId', ids)
             .order('createdAt', ascending: false, nullsFirst: false)
             .limit(50);
@@ -3259,10 +3259,10 @@ class DataService {
       final iso = since.toIso8601String();
       final rows = await client
           .from('notifications')
-          .select()
+          .select('id, title, message, body, type, createdAt')
           .or(ids.map((id) => 'userId.eq.$id').join(','))
           .gt('createdAt', iso)
-          .order('createdAt', ascending: false)
+          .order('createdAt', ascending: false, nullsFirst: false)
           .limit(10);
 
       return rows.map((r) => Map<String, dynamic>.from(r)).toList();

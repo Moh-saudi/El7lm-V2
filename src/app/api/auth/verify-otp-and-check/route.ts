@@ -8,7 +8,7 @@ import { verifyOTPInFirestore } from '@/lib/otp/firestore-otp-manager';
 import { verifyPlayReviewOTP } from '@/lib/otp/play-review-otp';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { cleanPhoneNumber, generatePhoneVariants } from '@/lib/validation/phone-validation';
-import { findAccountByPhone } from '@/lib/auth/phone-account-lookup';
+import { findAccountByPhone, resolveLegacyAuthUser } from '@/lib/auth/phone-account-lookup';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUUID = (v: unknown): v is string => typeof v === 'string' && UUID_REGEX.test(v);
@@ -121,22 +121,14 @@ export async function POST(request: NextRequest) {
     }
 
     if (!supabaseUserId) {
-      // البحث في Auth إذا لم نجد المعرف المخزن
-      try {
-        const { data: usersData } = await db.auth.admin.listUsers({ perPage: 1000 });
-        const allUsers = usersData?.users ?? [];
-        const foundUser = allUsers.find(u =>
-          (userEmail && u.email === userEmail) ||
-          (u.user_metadata?.firebase_uid === userId) ||
-          (u.user_metadata?.db_id === userId) ||
-          u.email === constructedEmail
-        );
-        if (foundUser) {
-          supabaseUserId = foundUser.id;
-          authEmail = foundUser.email || constructedEmail;
-        }
-      } catch (err) {
-        console.warn('[verify-otp-and-check] listUsers error:', err);
+      const legacyAuth = await resolveLegacyAuthUser({
+        profileEmail: userEmail,
+        constructedEmail,
+        legacyId: userId,
+      });
+      if (legacyAuth) {
+        supabaseUserId = legacyAuth.id;
+        authEmail = legacyAuth.email || constructedEmail;
       }
     }
 
@@ -147,7 +139,17 @@ export async function POST(request: NextRequest) {
         user_metadata: { accountType, phone: phoneNumber, firebase_uid: userId, db_id: userId },
       });
       if (createError) {
-        console.error('❌ [verify-otp-and-check] createUser error:', createError.message);
+        const retryAuth = await resolveLegacyAuthUser({
+          profileEmail: userEmail,
+          constructedEmail,
+          legacyId: userId,
+        });
+        if (retryAuth) {
+          supabaseUserId = retryAuth.id;
+          authEmail = retryAuth.email || constructedEmail;
+        } else {
+          console.error('❌ [verify-otp-and-check] createUser error:', createError.message);
+        }
       } else {
         supabaseUserId = newUser?.user?.id ?? null;
       }

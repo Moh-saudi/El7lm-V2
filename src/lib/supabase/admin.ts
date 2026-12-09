@@ -90,9 +90,21 @@ export const adminAuth = {
     return admin.auth.admin.getUserById(uid);
   },
 
-  // جلب مستخدم بالـ email
+  // جلب مستخدم بالـ email (باستخدام RPC السريع بدلاً من listUsers المكلف)
   getUserByEmail: async (email: string) => {
     const admin = getSupabaseAdmin();
+    try {
+      const { data: rpcRows, error: rpcErr } = await admin.rpc('resolve_legacy_auth_user', {
+        p_profile_email: email,
+        p_constructed_email: email,
+        p_legacy_id: '',
+      });
+      if (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0 && rpcRows[0]?.auth_user_id) {
+        return admin.auth.admin.getUserById(String(rpcRows[0].auth_user_id));
+      }
+    } catch {
+      // fallback below if RPC unavailable
+    }
     const { data, error } = await admin.auth.admin.listUsers({ perPage: 2000 });
     const user = ((data?.users ?? []) as any[]).find(u => u.email === email) ?? null;
     return { data: user ? { user } : null, error };

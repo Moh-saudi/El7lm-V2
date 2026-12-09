@@ -98,7 +98,8 @@ async function fetchUserData(userId: string, email: string, firebaseUid?: string
     supabase
       .from('users')
       .select('id,uid,email,accountType,full_name,name,phone,profile_image,isDeleted,isActive,employeeId,role,roleId')
-      .eq('id', userId)
+      .or(`id.eq.${userId},uid.eq.${userId}`)
+      .limit(1)
       .maybeSingle(),
     supabase
       .from('employees')
@@ -119,31 +120,19 @@ async function fetchUserData(userId: string, email: string, firebaseUid?: string
   if (userById) {
     const accountType = String(userById.accountType || '').toLowerCase();
     const accountTable = ROLE_TABLES[accountType];
+    const resolvedDocId = String(userById.id || userId);
 
     if (accountTable) {
-      const roleById = await supabase
+      const roleMatch = await supabase
         .from(accountTable)
         .select('*')
-        .eq('id', userId)
+        .or(`id.eq.${resolvedDocId},id.eq.${userId},uid.eq.${userId}`)
+        .limit(1)
         .maybeSingle();
 
-      if (roleById.data) {
+      if (roleMatch.data) {
         return {
-          data: roleById.data as Record<string, unknown>,
-          collection: accountTable,
-          accountType: accountType as UserRole,
-        };
-      }
-
-      const roleByUid = await supabase
-        .from(accountTable)
-        .select('*')
-        .eq('uid', userId)
-        .maybeSingle();
-
-      if (roleByUid.data) {
-        return {
-          data: roleByUid.data as Record<string, unknown>,
+          data: roleMatch.data as Record<string, unknown>,
           collection: accountTable,
           accountType: accountType as UserRole,
         };

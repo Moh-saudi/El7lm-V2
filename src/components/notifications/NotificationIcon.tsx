@@ -9,15 +9,14 @@ export default function NotificationIcon() {
   const [loading, setLoading] = useState(true);
 
   const fetchUnreadCount = async () => {
+    if (typeof document !== 'undefined' && document.hidden) return;
     try {
-      const { data } = await supabase
+      const { count } = await supabase
         .from('admin_notifications')
-        .select('*')
-        .eq('isRead', false)
-        .order('createdAt', { ascending: false })
-        .limit(50);
+        .select('id', { count: 'exact', head: true })
+        .eq('isRead', false);
 
-      setUnreadCount(data?.length ?? 0);
+      setUnreadCount(count ?? 0);
     } catch (error) {
       console.error('خطأ في جلب عدد الإشعارات:', error);
     } finally {
@@ -28,8 +27,8 @@ export default function NotificationIcon() {
   useEffect(() => {
     fetchUnreadCount();
 
-    // تحديث العدد كل 30 ثانية
-    const interval = setInterval(fetchUnreadCount, 30000);
+    // تحديث العدد كل 60 ثانية مع إيقاف الاستعلام عند إخفاء التبويب لتوفير Disk IO
+    const interval = setInterval(fetchUnreadCount, 60000);
 
     return () => clearInterval(interval);
   }, []);

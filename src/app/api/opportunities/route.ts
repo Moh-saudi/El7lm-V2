@@ -45,6 +45,7 @@ const PUBLIC_COLUMNS = [
   'id', 'organizerId', 'organizerName', 'organizerType', 'organizerAvatar',
   'title', 'description', 'opportunityType', 'country', 'city', 'salary',
   'contractDuration', 'requirements', 'positions', 'ageRange', 'deadline',
+  'ageMin', 'ageMax', 'applicationDeadline', 'durationDays',
   'status', 'isActive', 'isFeatured', 'viewCount', 'currentApplicants',
   'maxApplicants', 'tags', 'metadata', 'createdAt'
 ].join(',');
@@ -70,7 +71,17 @@ export async function GET(request: NextRequest) {
     let query = db.from('opportunities').select(PUBLIC_COLUMNS);
 
     if (id) {
-      query = query.eq('id', id).eq('status', 'active').eq('isActive', true) as typeof query;
+      let canPreviewInactive = false;
+      try {
+        const auth = await authorizeUser(request);
+        if (auth.ok) canPreviewInactive = true;
+      } catch {
+        // Public visitor
+      }
+      query = query.eq('id', id) as typeof query;
+      if (!canPreviewInactive) {
+        query = query.eq('status', 'active').eq('isActive', true) as typeof query;
+      }
     } else if (explore || !organizerId) {
       // Public explore: only active opportunities
       query = query.eq('status', 'active').eq('isActive', true) as typeof query;
@@ -99,7 +110,7 @@ export async function GET(request: NextRequest) {
 
     // Apply ordering and pagination limit
     const { data, error } = await query
-      .order('createdAt', { ascending: false })
+      .order('createdAt', { ascending: false, nullsFirst: false })
       .range(offset, offset + limit - 1);
 
     if (error) {
@@ -195,30 +206,53 @@ export async function PATCH(request: NextRequest) {
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
     const db = getSupabaseAdmin();
 
+    const { data: existingRow } = await db
+      .from('opportunities')
+      .select('organizerId, metadata, title, description, requirements')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!existingRow || existingRow.organizerId !== authorization.user.id) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const existingMeta =
+      existingRow.metadata && typeof existingRow.metadata === 'object'
+        ? (existingRow.metadata as Record<string, unknown>)
+        : {};
+
     // Auto-generate translations if title/description changed
     let translations = updates.metadata?.translations || updates.translations;
-    if (!translations && (updates.title || updates.description)) {
+    const textChanged =
+      ('title' in updates && updates.title !== existingRow.title) ||
+      ('description' in updates && updates.description !== existingRow.description) ||
+      ('requirements' in updates && updates.requirements !== existingRow.requirements);
+
+    if (!translations && textChanged) {
       try {
-        translations = await translateOpportunityFields(updates.title || '', updates.description, updates.requirements);
+        translations = await translateOpportunityFields(
+          String(updates.title ?? existingRow.title ?? ''),
+          String(updates.description ?? existingRow.description ?? ''),
+          String(updates.requirements ?? existingRow.requirements ?? ''),
+        );
       } catch (tErr) {
         console.warn('[/api/opportunities PATCH] auto-translate error:', tErr);
       }
     }
 
     const metadata = {
-      ...(updates.metadata || {}),
+      ...existingMeta,
+      ...(updates.metadata && typeof updates.metadata === 'object' ? updates.metadata : {}),
       ...(translations ? { translations } : {}),
     };
 
     const payload = buildPayload({ ...updates, metadata, updatedAt: new Date().toISOString() });
-    const { data, error } = await db
+    const { error } = await db
       .from('opportunities')
       .update(payload)
       .eq('id', id)
-      .eq('organizerId', authorization.user.id)
-      .select('id');
+      .eq('organizerId', authorization.user.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    if (!data?.length) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     return NextResponse.json({ ok: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

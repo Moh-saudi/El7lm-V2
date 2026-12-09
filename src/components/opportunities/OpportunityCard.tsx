@@ -1,0 +1,330 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import {
+  Calendar,
+  MapPin,
+  Users,
+  Bookmark,
+  BookmarkCheck,
+  CheckCircle2,
+  Clock,
+  Star,
+  BedDouble,
+  Utensils,
+  Bus,
+  ArrowUpLeft,
+  ArrowUpRight,
+} from 'lucide-react';
+import { Opportunity } from '@/types/opportunities';
+import {
+  OPPORTUNITY_TYPE_VISUALS,
+  getOpportunityTypeLabel,
+  getDeadlineInfo,
+  formatShortDate,
+} from './opportunity-utils';
+
+export interface OpportunityCardProps {
+  opportunity: Opportunity;
+  locale?: string;
+  isRTL?: boolean;
+  isApplied?: boolean;
+  applicationStatus?: string;
+  isSaved?: boolean;
+  onSelect: (opportunity: Opportunity) => void;
+  onQuickApply?: (opportunity: Opportunity) => void;
+  onToggleSave?: (opportunityId: string) => void;
+}
+
+const COPY = {
+  ar: {
+    featured: 'فرصة مميزة',
+    free: 'مجاناً',
+    age: 'العمر',
+    years: 'سنة',
+    allAges: 'جميع الأعمار',
+    deadline: 'آخر موعد',
+    daysLeft: 'متبقي {{n}} يوم',
+    closesToday: 'يغلق اليوم',
+    closed: 'انتهى التقديم',
+    open: 'متاح للتقديم',
+    applied: 'تم التقديم',
+    details: 'التفاصيل والتقديم',
+    housing: 'إقامة',
+    meals: 'إعاشة',
+    transport: 'انتقالات',
+    applicants: 'متقدم',
+  },
+  en: {
+    featured: 'Featured',
+    free: 'Free',
+    age: 'Age',
+    years: 'yrs',
+    allAges: 'All ages',
+    deadline: 'Deadline',
+    daysLeft: '{{n}}d left',
+    closesToday: 'Closes today',
+    closed: 'Closed',
+    open: 'Open',
+    applied: 'Applied',
+    details: 'View & Apply',
+    housing: 'Housing',
+    meals: 'Meals',
+    transport: 'Transport',
+    applicants: 'applicants',
+  },
+} as const;
+
+export function OpportunityCard({
+  opportunity,
+  locale = 'ar',
+  isRTL = true,
+  isApplied = false,
+  isSaved = false,
+  onSelect,
+  onToggleSave,
+}: OpportunityCardProps) {
+  const c = locale.startsWith('ar') ? COPY.ar : COPY.en;
+  const visual =
+    OPPORTUNITY_TYPE_VISUALS[opportunity.opportunityType] ?? OPPORTUNITY_TYPE_VISUALS.trial;
+  const TypeIcon = visual.icon;
+  const typeLabel = getOpportunityTypeLabel(opportunity.opportunityType, locale);
+  const deadlineInfo = getDeadlineInfo(opportunity.applicationDeadline);
+
+  const locationParts = [opportunity.city, opportunity.country].filter(Boolean);
+  const locationText = locationParts.join(' · ') || opportunity.location || '';
+
+  const ageText =
+    opportunity.ageMin && opportunity.ageMax
+      ? `${opportunity.ageMin}–${opportunity.ageMax} ${c.years}`
+      : opportunity.ageMin
+        ? `+${opportunity.ageMin} ${c.years}`
+        : opportunity.ageMax
+          ? `≤ ${opportunity.ageMax} ${c.years}`
+          : c.allAges;
+
+  const dateRangeText =
+    opportunity.startDate && opportunity.endDate
+      ? `${formatShortDate(opportunity.startDate, locale)} – ${formatShortDate(opportunity.endDate, locale)}`
+      : opportunity.startDate
+        ? formatShortDate(opportunity.startDate, locale)
+        : '';
+
+  const ArrowIcon = isRTL ? ArrowUpLeft : ArrowUpRight;
+
+  return (
+    <article
+      onClick={() => onSelect(opportunity)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(opportunity);
+        }
+      }}
+      className="group relative flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-emerald-500/50 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+    >
+      {/* Top Media / Athletic Scouting Banner */}
+      <div className="relative h-44 w-full overflow-hidden bg-slate-900">
+        {opportunity.coverImage ? (
+          <img
+            src={opportunity.coverImage}
+            alt={opportunity.title}
+            loading="lazy"
+            className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <div
+            className="h-full w-full flex items-center justify-center"
+            style={{
+              background: `linear-gradient(135deg, #0B1426 0%, ${visual.accentHex} 140%)`,
+            }}
+          >
+            <TypeIcon className="w-12 h-12 text-white/25" />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent" />
+
+        {/* Top Row Badges */}
+        <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border backdrop-blur-md bg-white/95 ${visual.badgeText} ${visual.badgeBorder}`}
+          >
+            <TypeIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>{typeLabel}</span>
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            {opportunity.isFeatured && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400 text-slate-950 shadow-sm">
+                <Star className="w-3 h-3 fill-slate-950" />
+                <span>{c.featured}</span>
+              </span>
+            )}
+            {onToggleSave && (
+              <button
+                type="button"
+                aria-label="Save opportunity"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleSave(opportunity.id);
+                }}
+                className="w-9 h-9 rounded-full bg-slate-900/65 hover:bg-slate-900 text-white flex items-center justify-center backdrop-blur-sm transition-colors"
+              >
+                {isSaved ? (
+                  <BookmarkCheck className="w-4 h-4 text-amber-400" />
+                ) : (
+                  <Bookmark className="w-4 h-4" />
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Overlay: Organizer + Fee */}
+        <div className="absolute bottom-3 inset-x-3 flex items-end justify-between gap-2 text-white">
+          <div className="min-w-0">
+            <p className="text-[11px] text-emerald-300 font-semibold truncate">
+              {opportunity.organizerName}
+            </p>
+            {locationText && (
+              <p className="text-xs text-slate-200 flex items-center gap-1 truncate mt-0.5">
+                <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">{locationText}</span>
+              </p>
+            )}
+          </div>
+
+          <span
+            className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-extrabold ${
+              opportunity.isPaid && opportunity.fee
+                ? 'bg-slate-900/85 text-amber-300 border border-amber-400/30'
+                : 'bg-emerald-600 text-white'
+            }`}
+          >
+            {opportunity.isPaid && opportunity.fee
+              ? `${opportunity.fee} ${opportunity.currency || 'USD'}`
+              : c.free}
+          </span>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 p-4 flex flex-col justify-between gap-3.5">
+        <div className="space-y-2">
+          <h3 className="text-base font-extrabold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors">
+            {opportunity.title}
+          </h3>
+
+          {opportunity.description && (
+            <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+              {opportunity.description}
+            </p>
+          )}
+        </div>
+
+        {/* Signature Scouting-Pass Spec Bar */}
+        <div className="space-y-2.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100">
+              <Users className="w-3.5 h-3.5 text-slate-500" />
+              <span>{ageText}</span>
+            </span>
+
+            {dateRangeText && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 truncate max-w-full">
+                <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <span className="truncate">{dateRangeText}</span>
+              </span>
+            )}
+
+            {opportunity.targetPositions && opportunity.targetPositions.length > 0 && (
+              <span className="inline-flex items-center px-2 py-1 rounded-md bg-emerald-50 text-emerald-800 font-mono text-[11px]">
+                {opportunity.targetPositions.slice(0, 3).join(' · ')}
+                {opportunity.targetPositions.length > 3
+                  ? ` +${opportunity.targetPositions.length - 3}`
+                  : ''}
+              </span>
+            )}
+          </div>
+
+          {/* Perks icons row (if any) */}
+          {(opportunity.providesAccommodation ||
+            opportunity.providesMeals ||
+            opportunity.providesTransport) && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+              {opportunity.providesAccommodation && (
+                <span className="inline-flex items-center gap-1">
+                  <BedDouble className="w-3.5 h-3.5 text-emerald-600" />
+                  {c.housing}
+                </span>
+              )}
+              {opportunity.providesMeals && (
+                <span className="inline-flex items-center gap-1">
+                  <Utensils className="w-3.5 h-3.5 text-emerald-600" />
+                  {c.meals}
+                </span>
+              )}
+              {opportunity.providesTransport && (
+                <span className="inline-flex items-center gap-1">
+                  <Bus className="w-3.5 h-3.5 text-emerald-600" />
+                  {c.transport}
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Footer Status & CTA */}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            {deadlineInfo.isExpired ? (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600">
+                <Clock className="w-3.5 h-3.5" />
+                <span>{c.closed}</span>
+              </span>
+            ) : deadlineInfo.daysLeft !== null ? (
+              <span
+                className={`inline-flex items-center gap-1 text-xs font-bold ${
+                  deadlineInfo.isUrgent ? 'text-amber-600' : 'text-emerald-700'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>
+                  {deadlineInfo.daysLeft === 0
+                    ? c.closesToday
+                    : c.daysLeft.replace('{{n}}', String(deadlineInfo.daysLeft))}
+                </span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                <Clock className="w-3.5 h-3.5" />
+                <span>{c.open}</span>
+              </span>
+            )}
+
+            {isApplied ? (
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{c.applied}</span>
+              </span>
+            ) : (
+              <Link
+                href={`/explore/${opportunity.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSelect(opportunity);
+                }}
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 group-hover:bg-emerald-700 text-white text-xs font-bold transition-colors min-h-[36px]"
+              >
+                <span>{c.details}</span>
+                <ArrowIcon className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}

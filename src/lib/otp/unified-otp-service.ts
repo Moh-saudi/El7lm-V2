@@ -12,15 +12,12 @@
 
 import { storeOTPInFirestore, hasActiveOTP, verifyOTPInFirestore, deleteOTPFromFirestore } from './otp-manager';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { normalizeCanonicalE164Phone } from '@/lib/validation/phone-validation';
 
-// تنسيق رقم الهاتف
+// تنسيق رقم الهاتف بصيغة E.164 دولية موحدة قبل الحفظ والإرسال
 const formatPhoneNumber = (phone: string): string => {
   if (!phone) return '';
-  let cleaned = phone.replace(/[^\d+]/g, '');
-  if (!cleaned.startsWith('+') && cleaned.startsWith('0')) {
-    cleaned = cleaned.substring(1);
-  }
-  return cleaned.trim();
+  return normalizeCanonicalE164Phone(phone);
 };
 
 export type OTPChannel = 'whatsapp' | 'sms' | 'firebase_phone' | 'auto';
@@ -59,14 +56,20 @@ function generateOTP(): string {
 }
 
 /**
- * جلب إعدادات ChatAman من Supabase system_configs
+ * جلب إعدادات ChatAman من Supabase system_configs (مع كاش 5 دقائق لتخفيف Disk IO)
  */
+let cachedChatAmanConfig: { data: { apiKey: string; baseUrl: string; isActive: boolean } | null; expiresAt: number } | null = null;
+
 async function getChatAmanConfig(): Promise<{ apiKey: string; baseUrl: string; isActive: boolean } | null> {
+  if (cachedChatAmanConfig && cachedChatAmanConfig.expiresAt > Date.now()) {
+    return cachedChatAmanConfig.data;
+  }
   try {
     const db = getSupabaseAdmin();
-    const { data } = await db.from('system_configs').select('*').eq('id', 'chataman_config').limit(1);
-    if (!data?.length) return null;
-    return data[0] as { apiKey: string; baseUrl: string; isActive: boolean };
+    const { data } = await db.from('system_configs').select('apiKey, baseUrl, isActive').eq('id', 'chataman_config').limit(1);
+    const cfg = data?.length ? (data[0] as { apiKey: string; baseUrl: string; isActive: boolean }) : null;
+    cachedChatAmanConfig = { data: cfg, expiresAt: Date.now() + 5 * 60 * 1000 };
+    return cfg;
   } catch {
     return null;
   }
@@ -90,14 +93,14 @@ async function sendOTPViaChatAman(
       };
     }
 
-    // تنسيق رقم الهاتف بصيغة دولية موحدة
-    let cleaned = phone.replace(/\D/g, '');
-    if (cleaned.length >= 7) {
-      if (cleaned.startsWith('01') && cleaned.length === 11) cleaned = `20${cleaned.substring(1)}`;
-      else if (cleaned.startsWith('05') && cleaned.length === 10) cleaned = `966${cleaned.substring(1)}`;
-      else if (cleaned.startsWith('0') && cleaned.length >= 9) cleaned = cleaned.substring(1);
+    const formattedPhone = normalizeCanonicalE164Phone(phone);
+    if (!formattedPhone || formattedPhone.length < 8) {
+      return {
+        success: false,
+        error: 'Invalid phone number format.',
+        code: 'OTP_DELIVERY_FAILED',
+      };
     }
-    const formattedPhone = `+${cleaned}`;
 
     const baseUrl = (config.baseUrl || 'https://chataman.com').trim().replace(/\/+$/, '');
 
@@ -338,8 +341,8 @@ export async function sendOTP(options: SendOTPOptions): Promise<SendOTPResult> {
         message: `تم إرسال رمز التحقق عبر ${selectedChannel === 'whatsapp' ? 'WhatsApp' : 'SMS'} بنجاح`
       };
     } else {
-      // إذا فشل الإرسال، احذف OTP من Firestore
-      // (يمكن الاحتفاظ به للتدقيق)
+      // إذا فشل الإرسال، احذف OTP من قاعدة البيانات حتى لا يُحظر المستخدم لمدة 30 ثانية
+      await deleteOTPFromFirestore(formattedPhone);
       return {
         success: false,
         error: sendResult.error || 'The verification message could not be delivered.',

@@ -53,7 +53,9 @@ export async function deleteOpportunity(id: string): Promise<void> {
 }
 
 export async function getOpportunityById(id: string): Promise<Opportunity | null> {
-  const res = await fetch(`/api/opportunities?id=${id}&single=true`);
+  const res = await authenticatedFetch(`/api/opportunities?id=${encodeURIComponent(id)}&single=true`, {
+    cache: 'no-store',
+  });
   if (!res.ok) return null;
   const { data } = await res.json();
   return data?.length ? (data[0] as Opportunity) : null;

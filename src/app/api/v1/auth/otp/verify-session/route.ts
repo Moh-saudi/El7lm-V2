@@ -3,7 +3,9 @@ import { verifyOTPInFirestore } from '@/lib/otp/firestore-otp-manager';
 import { verifyPlayReviewOTP } from '@/lib/otp/play-review-otp';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { cleanPhoneNumber, generatePhoneVariants } from '@/lib/validation/phone-validation';
-import { findAccountByPhone } from '@/lib/auth/phone-account-lookup';
+import { findAccountByPhone, resolveLegacyAuthUser } from '@/lib/auth/phone-account-lookup';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: NextRequest) {
   try {
@@ -115,10 +117,12 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Ensure Supabase Auth identity exists & retrieve session / tokens
-    let authUid = verifiedAuthUser?.id || cachedUid;
+    let authUid =
+      verifiedAuthUser?.id ||
+      (cachedUid && UUID_RE.test(cachedUid) ? cachedUid : null);
     const constructedEmail = userEmail || `${phone}@el7lm.com`;
 
-    if (!authUid) {
+    if (!authUid && UUID_RE.test(userId)) {
       try {
         const { data: existingUser } = await admin.auth.admin.getUserById(userId);
         if (existingUser?.user) {
@@ -127,20 +131,16 @@ export async function POST(request: NextRequest) {
       } catch (_) {}
     }
 
-    // If still no auth identity, locate or create user in Supabase Auth
+    // If still no auth identity, locate via O(1) Postgres RPC or create user in Supabase Auth
     if (!authUid) {
-      const { data: listData } = await admin.auth.admin.listUsers({ perPage: 1000 });
-      const found = (listData?.users || []).find(
-        (u) =>
-          u.phone === `+${phone}` ||
-          u.phone === phone ||
-          (userEmail && u.email === userEmail) ||
-          u.email === constructedEmail
-      );
-      if (found) {
-        authUid = found.id;
+      const legacyAuth = await resolveLegacyAuthUser({
+        profileEmail: userEmail,
+        constructedEmail,
+        legacyId: userId,
+      });
+      if (legacyAuth) {
+        authUid = legacyAuth.id;
       } else {
-        // Create auth user
         const { data: created, error: createError } = await admin.auth.admin.createUser({
           email: constructedEmail,
           phone: `+${phone}`,
@@ -150,11 +150,19 @@ export async function POST(request: NextRequest) {
             full_name: userName,
             accountType,
             db_id: userId,
+            firebase_uid: userId,
             created_by: 'v1_verify_session',
           },
         });
         if (!createError && created?.user) {
           authUid = created.user.id;
+        } else if (createError) {
+          const retryAuth = await resolveLegacyAuthUser({
+            profileEmail: userEmail,
+            constructedEmail,
+            legacyId: userId,
+          });
+          if (retryAuth) authUid = retryAuth.id;
         }
       }
     }

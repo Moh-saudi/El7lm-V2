@@ -4,6 +4,7 @@
  */
 
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { normalizeCanonicalE164Phone, normalizeWesternDigits } from '@/lib/validation/phone-validation';
 import crypto from 'crypto';
 
 const OTP_TABLE = 'otp_verifications';
@@ -12,11 +13,13 @@ const MAX_ATTEMPTS = 5;
 const RATE_LIMIT_SECONDS = 30;
 
 function hashOTP(otp: string): string {
-  return crypto.createHash('sha256').update(otp).digest('hex');
+  return crypto.createHash('sha256').update(normalizeWesternDigits(otp).trim()).digest('hex');
 }
 
 function getDocId(phoneNumber: string): string {
-  return `otp_${phoneNumber.replace(/[^0-9]/g, '')}`;
+  const canonical = normalizeCanonicalE164Phone(phoneNumber);
+  const digits = (canonical || phoneNumber).replace(/[^0-9]/g, '');
+  return `otp_${digits}`;
 }
 
 export async function storeOTPInFirestore(

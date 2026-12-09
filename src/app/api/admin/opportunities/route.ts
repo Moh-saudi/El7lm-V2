@@ -141,41 +141,64 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
 
-    // Auto-generate translations if text fields changed and translations not provided
+    const { data: existingRow } = await admin
+      .from('opportunities')
+      .select('metadata, title, description, requirements')
+      .eq('id', id)
+      .maybeSingle();
+
+    const existingMeta =
+      existingRow?.metadata && typeof existingRow.metadata === 'object'
+        ? (existingRow.metadata as Record<string, unknown>)
+        : {};
+
+    // Auto-generate translations only if text fields changed and explicit translations were not sent
     let translations = updates.metadata?.translations || updates.translations;
-    if (!translations && (updates.title || updates.description || updates.requirements)) {
+    const textChanged =
+      ('title' in updates && updates.title !== existingRow?.title) ||
+      ('description' in updates && updates.description !== existingRow?.description) ||
+      ('requirements' in updates && updates.requirements !== existingRow?.requirements);
+
+    if (!translations && textChanged) {
       try {
         translations = await translateOpportunityFields(
-          updates.title || '',
-          updates.description,
-          updates.requirements
+          String(updates.title ?? existingRow?.title ?? ''),
+          String(updates.description ?? existingRow?.description ?? ''),
+          String(updates.requirements ?? existingRow?.requirements ?? ''),
         );
       } catch (tErr) {
         console.warn('[/api/admin/opportunities PATCH] auto-translate error:', tErr);
       }
     }
 
-    if (translations) {
-      updates.translations = translations;
-      updates.metadata = {
-        ...(updates.metadata || {}),
-        translations,
-      };
-    }
+    const incomingMeta = {
+      ...existingMeta,
+      ...(updates.metadata && typeof updates.metadata === 'object' ? updates.metadata : {}),
+      ...(translations ? { translations } : {}),
+    };
 
-    const payload = preparePayload({ ...updates, updatedAt: new Date().toISOString() }, true);
+    const payload = preparePayload(
+      { ...updates, metadata: incomingMeta, updatedAt: new Date().toISOString() },
+      true,
+    );
 
-    const { error } = await admin
+    const { data: savedRow, error } = await admin
       .from('opportunities')
       .update(payload)
-      .eq('id', id);
+      .eq('id', id)
+      .select('*')
+      .maybeSingle();
 
     if (error) {
       console.error('❌ Admin API: update opportunity error:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, translations });
+    const mergedItem = savedRow
+      ? { ...(savedRow.metadata || {}), ...savedRow, translations: (savedRow.metadata as any)?.translations }
+      : null;
+
+    return NextResponse.json({ success: true, item: mergedItem, translations: (mergedItem as any)?.translations });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

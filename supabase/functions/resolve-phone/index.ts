@@ -118,6 +118,79 @@ Deno.serve(async (req) => {
       return errorResponse(req, 'accountLookupUnavailable', 400);
     }
 
+    // Fast path: 1 single server-side Postgres RPC instead of 28 table scans
+    try {
+      const { data: rpcRows, error: rpcError } = await supabase.rpc(
+        'resolve_account_by_phone_variants',
+        { p_variants: variants },
+      );
+      if (!rpcError && Array.isArray(rpcRows)) {
+        const active = rpcRows.find(
+          (r: any) =>
+            r.is_deleted !== true &&
+            r.is_active !== false &&
+            String(r.account_id ?? '').trim().length > 0,
+        );
+        if (active) {
+          const rawType = String(active.account_type ?? '').trim().toLowerCase();
+          const sourceTable = String(active.source_table ?? 'users') as (typeof ACCOUNT_TABLES)[number];
+          const accountType = rawType || TABLE_ACCOUNT_TYPE[sourceTable] || 'player';
+          return new Response(
+            JSON.stringify({
+              success: true,
+              found: true,
+              canLogin: true,
+              canRegister: false,
+              accountType,
+            }),
+            {
+              status: 200,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
+            },
+          );
+        }
+
+        const digits = phoneNumber.replace(/\D/g, '');
+        if (digits.length >= 8) {
+          const { data: legacyRows } = await supabase.rpc('resolve_legacy_auth_user', {
+            p_profile_email: '',
+            p_constructed_email: `${digits}@el7lm.com`,
+            p_legacy_id: '',
+          });
+          if (Array.isArray(legacyRows) && legacyRows.length > 0) {
+            return new Response(
+              JSON.stringify({
+                success: true,
+                found: true,
+                canLogin: true,
+                canRegister: false,
+                accountType: 'player',
+              }),
+              {
+                status: 200,
+                headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
+              },
+            );
+          }
+        }
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            found: false,
+            canLogin: false,
+            canRegister: true,
+          }),
+          {
+            status: 200,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
+          },
+        );
+      }
+    } catch (_) {
+      // Fallback below only if RPC is absent
+    }
+
     const queries: Promise<{
       table: (typeof ACCOUNT_TABLES)[number];
       data: any[] | null;

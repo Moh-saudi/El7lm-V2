@@ -8,7 +8,7 @@ import { verifyOTPInFirestore } from '@/lib/otp/firestore-otp-manager';
 import { verifyPlayReviewOTP } from '@/lib/otp/play-review-otp';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { cleanPhoneNumber, generatePhoneVariants } from '@/lib/validation/phone-validation';
-import { findAccountByPhone } from '@/lib/auth/phone-account-lookup';
+import { findAccountByPhone, resolveLegacyAuthUser } from '@/lib/auth/phone-account-lookup';
 import crypto from 'crypto';
 
 
@@ -127,25 +127,15 @@ export async function POST(request: NextRequest) {
     }
 
     if (!supabaseUserId) {
-      // نبحث في Auth عن طريق listUsers كـ Fallback أخير للأمان
-      try {
-        const { data: usersData, error: listError } = await db.auth.admin.listUsers({ perPage: 1000 });
-        if (listError) {
-          console.warn('[OTP Login] listUsers error (non-fatal):', listError.message);
-        } else {
-          const allUsers = usersData?.users ?? [];
-          const foundUser = allUsers.find(u =>
-            (userEmail && u.email === userEmail) ||
-            (u.user_metadata?.firebase_uid === userId) ||
-            (u.email === constructedEmail)
-          );
-          if (foundUser) {
-            supabaseUserId = foundUser.id;
-            authEmail = foundUser.email || constructedEmail;
-          }
-        }
-      } catch (listErr: any) {
-        console.warn('[OTP Login] listUsers threw (non-fatal):', listErr?.message);
+      // O(1) Postgres RPC lookup in auth.users (replaces listUsers({ perPage: 1000 }))
+      const legacyAuth = await resolveLegacyAuthUser({
+        profileEmail: userEmail,
+        constructedEmail,
+        legacyId: userId,
+      });
+      if (legacyAuth) {
+        supabaseUserId = legacyAuth.id;
+        authEmail = legacyAuth.email || constructedEmail;
       }
     }
 
@@ -157,17 +147,16 @@ export async function POST(request: NextRequest) {
         user_metadata: { accountType, phone: phoneNumber, full_name: userName, firebase_uid: userId },
       });
       if (createError) {
-        // إذا كان الإيميل موجوداً بالفعل، نحاول الحصول على المستخدم عبر طريقة بديلة
         if (createError.message?.includes('already registered') || createError.message?.includes('already been registered')) {
-          console.warn('[OTP Login] Email already exists, attempting to find via listUsers again...');
-          try {
-            const { data: usersData2 } = await db.auth.admin.listUsers({ perPage: 2000 });
-            const match = (usersData2?.users ?? []).find(u => u.email === constructedEmail || (userEmail && u.email === userEmail));
-            if (match) {
-              supabaseUserId = match.id;
-              authEmail = match.email || constructedEmail;
-            }
-          } catch { /* ignore */ }
+          const retryAuth = await resolveLegacyAuthUser({
+            profileEmail: userEmail,
+            constructedEmail,
+            legacyId: userId,
+          });
+          if (retryAuth) {
+            supabaseUserId = retryAuth.id;
+            authEmail = retryAuth.email || constructedEmail;
+          }
         }
         if (!supabaseUserId) {
           console.error('❌ [OTP Login] createUser error:', createError.message);

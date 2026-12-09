@@ -558,6 +558,12 @@ export default function HomePage() {
           >
             {t('n_svc', 'ما نقدمه')}
           </a>
+          <Link
+            href="/explore"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            {t('v1', 'الفرص والبطولات')}
+          </Link>
           <a
             href="#nisr"
             onClick={() => {
@@ -923,9 +929,14 @@ export default function HomePage() {
             <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap', alignItems: 'center' }}>
               {/* Contextual Action Link to Real Platform Features */}
               {subPageSlug === 'opps' && (
-                <Link href="/auth/register?role=player" className="pill g">
-                  {t('join_now')} ({t('c_qa')})
-                </Link>
+                <>
+                  <Link href="/explore" className="pill g">
+                    {t('v1', 'تصفح الفرص المتاحة')} →
+                  </Link>
+                  <Link href="/auth/register?role=player" className="pill" style={{ color: 'var(--ink)', borderColor: 'var(--ink)' }}>
+                    {t('join_now')} ({t('c_qa')})
+                  </Link>
+                </>
               )}
               {subPageSlug === 'clubs' && (
                 <Link href="/auth/register?role=club" className="pill g">
@@ -1043,7 +1054,7 @@ export default function HomePage() {
 
           <div>
             <h4>{t('ft_h1')}</h4>
-            <a href="#p/opps" onClick={() => { setSubPageSlug('opps'); setView('page'); }}>{t('v1')}</a>
+            <Link href="/explore">{t('v1')}</Link>
             <a href="#p/clubs" onClick={() => { setSubPageSlug('clubs'); setView('page'); }}>{t('v2')}</a>
             <a href="#p/academies" onClick={() => { setSubPageSlug('academies'); setView('page'); }}>{t('v3')}</a>
             <a href="#p/coaches" onClick={() => { setSubPageSlug('coaches'); setView('page'); }}>{t('v4')}</a>

@@ -1,10 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { authorizeUser } from '@/lib/api/user-auth';
+import { authorizeAdmin } from '@/lib/api/admin-auth';
+
+async function resolveCaller(request: NextRequest): Promise<{
+  ok: true;
+  userId: string;
+  isAdmin: boolean;
+} | {
+  ok: false;
+  response: NextResponse;
+}> {
+  const adminAuth = await authorizeAdmin(request);
+  if (adminAuth.ok) {
+    return { ok: true, userId: adminAuth.user.id, isAdmin: true };
+  }
+  const userAuth = await authorizeUser(request);
+  if (!userAuth.ok) return { ok: false, response: userAuth.response };
+  return { ok: true, userId: userAuth.user.id, isAdmin: false };
+}
 
 export async function GET(request: NextRequest) {
-  const authorization = await authorizeUser(request);
-  if (!authorization.ok) return authorization.response;
+  const caller = await resolveCaller(request);
+  if ('response' in caller) return caller.response;
+
   const { searchParams } = new URL(request.url);
   const opportunityId = searchParams.get('opportunityId');
   const playerId = searchParams.get('playerId');
@@ -12,20 +31,25 @@ export async function GET(request: NextRequest) {
 
   try {
     const db = getSupabaseAdmin();
-    let query = db.from('opportunity_applications').select('*');
+    let query = db
+      .from('opportunity_applications')
+      .select('*')
+      .order('appliedAt', { ascending: false });
 
     if (opportunityId) {
-      const { data: opportunity } = await db
-        .from('opportunities')
-        .select('organizerId')
-        .eq('id', opportunityId)
-        .maybeSingle();
-      if (opportunity?.organizerId !== authorization.user.id) {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      if (!caller.isAdmin) {
+        const { data: opportunity } = await db
+          .from('opportunities')
+          .select('organizerId')
+          .eq('id', opportunityId)
+          .maybeSingle();
+        if (opportunity?.organizerId !== caller.userId) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
       }
       query = query.eq('opportunityId', opportunityId) as typeof query;
     } else if (playerId) {
-      if (playerId !== authorization.user.id) {
+      if (!caller.isAdmin && playerId !== caller.userId) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
       query = query.eq('playerId', playerId) as typeof query;
@@ -44,32 +68,45 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const authorization = await authorizeUser(request);
-  if (!authorization.ok) return authorization.response;
+  const caller = await resolveCaller(request);
+  if ('response' in caller) return caller.response;
+
   try {
-    const { id, playerId: _ignoredPlayerId, opportunityId: _ignoredOpportunityId, ...updates } = await request.json();
+    const {
+      id,
+      playerId: _ignoredPlayerId,
+      opportunityId: _ignoredOpportunityId,
+      ...updates
+    } = await request.json();
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+
     const db = getSupabaseAdmin();
     const { data: application } = await db
       .from('opportunity_applications')
       .select('opportunityId')
       .eq('id', id)
       .maybeSingle();
+
     if (!application?.opportunityId) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 });
     }
-    const { data: opportunity } = await db
-      .from('opportunities')
-      .select('organizerId')
-      .eq('id', application.opportunityId)
-      .maybeSingle();
-    if (opportunity?.organizerId !== authorization.user.id) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+    if (!caller.isAdmin) {
+      const { data: opportunity } = await db
+        .from('opportunities')
+        .select('organizerId')
+        .eq('id', application.opportunityId)
+        .maybeSingle();
+      if (opportunity?.organizerId !== caller.userId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
+
     const { error } = await db
       .from('opportunity_applications')
       .update({ ...updates, updatedAt: new Date().toISOString() })
       .eq('id', id);
+
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   } catch (err: any) {

@@ -218,9 +218,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Ticker
 
   void _startUnreadTimer() {
     _unreadTimer?.cancel();
-    // فحص دوري سريع كل 8 ثوانٍ في المقدمة لضمان وصول الإشعارات والرسائل فوراً بنسبة 100%
+    // Realtime WebSockets تستقبل الإشعارات والرسائل لحظياً، لذا نكتفي بنبضة احتياطية كل 60 ثانية لحماية Disk IO في Supabase
     _unreadTimer = Timer.periodic(
-      const Duration(seconds: 8),
+      const Duration(seconds: 60),
       (_) {
         if (!mounted) return;
         _fetchUnreadCounts();

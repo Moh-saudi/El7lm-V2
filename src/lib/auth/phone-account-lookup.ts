@@ -221,6 +221,55 @@ const STATIC_DEMO_ACCOUNTS: Record<string, PhoneAccountRecord> = {
   },
 };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface ResolvedLegacyAuthUser {
+  id: string;
+  email: string;
+}
+
+/**
+ * Resolves an existing Supabase Auth user via O(1) Postgres RPC `resolve_legacy_auth_user`
+ * instead of scanning `auth.admin.listUsers({ perPage: 1000 })` (which burns Disk IO and
+ * misses accounts once auth.users exceeds 1,000 rows).
+ */
+export async function resolveLegacyAuthUser(params: {
+  profileEmail?: string | null;
+  constructedEmail?: string | null;
+  legacyId?: string | null;
+}): Promise<ResolvedLegacyAuthUser | null> {
+  const db = getSupabaseAdmin();
+  const p_profile_email = String(params.profileEmail ?? '').trim();
+  const p_constructed_email = String(params.constructedEmail ?? '').trim();
+  const p_legacy_id = String(params.legacyId ?? '').trim();
+
+  if (!p_profile_email && !p_constructed_email && !p_legacy_id) {
+    return null;
+  }
+
+  try {
+    const { data, error } = await db.rpc('resolve_legacy_auth_user', {
+      p_profile_email,
+      p_constructed_email,
+      p_legacy_id,
+    });
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const first = data[0] as { auth_user_id?: string; auth_email?: string };
+      if (first?.auth_user_id) {
+        return {
+          id: String(first.auth_user_id),
+          email: String(first.auth_email || p_profile_email || p_constructed_email),
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[resolveLegacyAuthUser] RPC fallback warning:', err);
+  }
+
+  return null;
+}
+
 export async function findAccountByPhone(
   phoneNumber: string,
 ): Promise<PhoneAccountLookup> {
@@ -254,14 +303,97 @@ export async function findAccountByPhone(
     for (const v of variants) {
       phoneLookupCache.set(v, { result: res, expiresAt });
     }
-    // Limit cache size to prevent memory leaks
     if (phoneLookupCache.size > 2000) {
       const oldestKeys = Array.from(phoneLookupCache.keys()).slice(0, 500);
       for (const k of oldestKeys) phoneLookupCache.delete(k);
     }
   };
 
-  // Helper to execute table queries with a timeout
+  // 2. Fast O(1) server-side Postgres RPC (replaces 28 separate table queries)
+  try {
+    const { data: rpcRows, error: rpcError } = await db.rpc(
+      'resolve_account_by_phone_variants',
+      { p_variants: variants },
+    );
+
+    if (!rpcError && Array.isArray(rpcRows)) {
+      successfulLookups += 1;
+      const activeRows = (rpcRows as Record<string, unknown>[]).filter(
+        (r) =>
+          r.is_deleted !== true &&
+          r.is_active !== false &&
+          String(r.account_id ?? '').trim().length > 0,
+      );
+
+      if (activeRows.length > 0) {
+        // Prefer row that already carries a valid Supabase UUID in auth_uid and comes from a role-specific table
+        activeRows.sort((a, b) => {
+          const aUuid = UUID_RE.test(String(a.auth_uid ?? '')) ? 1 : 0;
+          const bUuid = UUID_RE.test(String(b.auth_uid ?? '')) ? 1 : 0;
+          if (aUuid !== bUuid) return bUuid - aUuid;
+          const aSpecific = String(a.source_table) !== 'users' ? 1 : 0;
+          const bSpecific = String(b.source_table) !== 'users' ? 1 : 0;
+          return bSpecific - aSpecific;
+        });
+
+        const best = activeRows[0];
+        const rawTable = String(best.source_table ?? 'users') as (typeof ACCOUNT_TABLES)[number];
+        const table = (ACCOUNT_TABLES as readonly string[]).includes(rawTable)
+          ? rawTable
+          : 'users';
+        const rawType = String(best.account_type ?? '').trim().toLowerCase();
+        const accountType = SUPPORTED_ACCOUNT_TYPES.has(rawType)
+          ? rawType
+          : TABLE_ACCOUNT_TYPE[table];
+
+        // If another duplicate row for the same phone already has a UUID auth_uid, preserve it
+        const uuidCandidate = activeRows
+          .map((r) => String(r.auth_uid ?? '').trim())
+          .find((u) => UUID_RE.test(u));
+
+        const foundResult: PhoneAccountRecord = {
+          found: true,
+          table,
+          id: String(best.account_id).trim(),
+          uid: uuidCandidate || String(best.auth_uid ?? '').trim() || null,
+          email: String(best.email ?? '').trim(),
+          name: String(best.display_name ?? '').trim(),
+          accountType,
+        };
+        setInCache(foundResult);
+        return foundResult;
+      }
+
+      // RPC succeeded and confirmed no row exists in the 7 profile tables.
+      // Check legacy Auth email directly via RPC (zero listUsers scan).
+      if (cleanDigits.length >= 8) {
+        const legacyAuth = await resolveLegacyAuthUser({
+          constructedEmail: `${cleanDigits}@el7lm.com`,
+        });
+        if (legacyAuth) {
+          const authFoundResult: PhoneAccountRecord = {
+            found: true,
+            table: 'users',
+            id: legacyAuth.id,
+            uid: legacyAuth.id,
+            email: legacyAuth.email,
+            name: '',
+            accountType: 'player',
+          };
+          setInCache(authFoundResult);
+          return authFoundResult;
+        }
+      }
+
+      const notFoundResult: PhoneAccountLookup = { found: false };
+      setInCache(notFoundResult);
+      return notFoundResult;
+    }
+  } catch (rpcErr) {
+    console.warn('[phone-account-lookup] RPC unavailable, falling back to direct queries:', rpcErr);
+  }
+
+  // 3. Fallback (only if RPC is missing on a fresh unmigrated database)
   const runTableQueries = async (tables: readonly (typeof ACCOUNT_TABLES)[number][], timeoutMs = 3500) => {
     const queries: Promise<{
       table: (typeof ACCOUNT_TABLES)[number];
@@ -271,18 +403,19 @@ export async function findAccountByPhone(
 
     for (const table of tables) {
       const fields = TABLE_PHONE_FIELDS[table] ?? ['phone'];
-      for (const field of fields) {
-        queries.push(
-          (async () => {
-            const { data, error } = await db
-              .from(table)
-              .select('id, uid, email, name, full_name, displayName, accountType, isDeleted, isActive, deletedAt, deletedBy')
-              .in(field, variants)
-              .limit(3);
-            return { table, data, error };
-          })()
-        );
-      }
+      const orClause = fields
+        .map((field) => `${field}.in.(${variants.map((v) => `"${v}"`).join(',')})`)
+        .join(',');
+      queries.push(
+        (async () => {
+          const { data, error } = await db
+            .from(table)
+            .select('id, uid, email, name, full_name, displayName, accountType, isDeleted, isActive, deletedAt, deletedBy')
+            .or(orClause)
+            .limit(3);
+          return { table, data, error };
+        })()
+      );
     }
 
     const timeoutPromise = new Promise<{
@@ -294,13 +427,10 @@ export async function findAccountByPhone(
     return Promise.race([Promise.all(queries), timeoutPromise]);
   };
 
-  // Phase 1: Query primary tables ('users' and 'players') first
   const primaryResults = await runTableQueries(['users', 'players'] as const, 3500);
-
   for (const { table, data, error } of primaryResults) {
     if (error) continue;
     successfulLookups += 1;
-
     for (const rawRow of data ?? []) {
       const row = rawRow as Record<string, unknown>;
       if (isUnavailable(row)) continue;
@@ -312,9 +442,7 @@ export async function findAccountByPhone(
         id,
         uid: String(row.uid ?? '').trim() || null,
         email: String(row.email ?? '').trim(),
-        name: String(
-          row.full_name ?? row.displayName ?? row.name ?? '',
-        ).trim(),
+        name: String(row.full_name ?? row.displayName ?? row.name ?? '').trim(),
         accountType: normalizedAccountType(row, table),
       };
       setInCache(foundResult);
@@ -322,16 +450,13 @@ export async function findAccountByPhone(
     }
   }
 
-  // Phase 2: Only if not found in primary tables, query other tables
   const secondaryResults = await runTableQueries(
     ['clubs', 'academies', 'agents', 'trainers', 'marketers'] as const,
     3000
   );
-
   for (const { table, data, error } of secondaryResults) {
     if (error) continue;
     successfulLookups += 1;
-
     for (const rawRow of data ?? []) {
       const row = rawRow as Record<string, unknown>;
       if (isUnavailable(row)) continue;
@@ -343,65 +468,12 @@ export async function findAccountByPhone(
         id,
         uid: String(row.uid ?? '').trim() || null,
         email: String(row.email ?? '').trim(),
-        name: String(
-          row.full_name ?? row.displayName ?? row.name ?? '',
-        ).trim(),
+        name: String(row.full_name ?? row.displayName ?? row.name ?? '').trim(),
         accountType: normalizedAccountType(row, table),
       };
       setInCache(foundResult);
       return foundResult;
     }
-  }
-
-  // Some legacy accounts exist in Supabase Auth before their public profile
-  // row was migrated. Keep this server-side: admin credentials are never sent
-  // to the mobile client.
-  try {
-    const wanted = new Set(variants);
-    const { data, error } = await db.auth.admin.listUsers({
-      page: 1,
-      perPage: 1000,
-    });
-    if (!error && data?.users) {
-      successfulLookups += 1;
-      const users = data.users as any[];
-      const match = users.find((user: any) => {
-        const metadataPhone = String(
-          user.app_metadata?.phone ?? user.user_metadata?.phone ?? '',
-        );
-        return [user.phone ?? '', metadataPhone].some((candidate) =>
-          generatePhoneVariants(candidate).some((value) => wanted.has(value)),
-        );
-      });
-      if (match) {
-        const rawType = String(
-          match.app_metadata?.accountType ??
-            match.user_metadata?.accountType ??
-            'player',
-        )
-          .trim()
-          .toLowerCase();
-        const authFoundResult: PhoneAccountLookup = {
-          found: true,
-          table: 'users',
-          id: match.id,
-          uid: match.id,
-          email: match.email ?? '',
-          name: String(
-            match.user_metadata?.full_name ??
-              match.user_metadata?.name ??
-              '',
-          ).trim(),
-          accountType: SUPPORTED_ACCOUNT_TYPES.has(rawType)
-            ? rawType
-            : 'player',
-        };
-        setInCache(authFoundResult);
-        return authFoundResult;
-      }
-    }
-  } catch (error) {
-    console.warn('[phone-account-lookup] auth fallback failed', error);
   }
 
   if (successfulLookups === 0) {
