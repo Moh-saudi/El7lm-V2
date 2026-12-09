@@ -126,7 +126,7 @@ export function SkillsMatrix({
                         >
                             <Sparkles className={`w-3 h-3 ${analyzing ? 'animate-spin' : ''}`} />
                             <span>
-                                {analyzing ? 'جاري الفحص...' : aiLimitReached ? 'انتهى الحد اليومي' : !isAnalyzable ? 'غير متاح' : 'فحص AI ⚡'}
+                                {analyzing ? 'جاري الفحص...' : aiLimitReached ? 'انتهى الحد اليومي' : !isAnalyzable ? 'غير متاح' : 'فحص AI'}
                             </span>
                         </Button>
                     </div>
@@ -157,11 +157,11 @@ export function SkillsMatrix({
                             <div className="flex items-center gap-1 flex-wrap pt-0.5">
                                 <span className="text-[8.5px] text-slate-400 font-bold">اقتراحات:</span>
                                 {[
-                                    { label: 'حامل الكرة ⚽', val: 'اللاعب الذي يستحوذ على الكرة في بداية المقطع' },
-                                    { label: 'حارس المرمى 🧤', val: 'حارس المرمى المتواجد داخل منطقة الجزاء' },
-                                    { label: 'تيشيرت أسود ⚫', val: 'اللاعب بالتيشيرت الأسود' },
-                                    { label: 'تيشيرت أبيض ⚪', val: 'اللاعب بالتيشيرت الأبيض' },
-                                    { label: 'حذاء فسفوري/ملون 👟', val: 'اللاعب الذي يرتدي حذاءً ملوناً' },
+                                    { label: 'حامل الكرة', val: 'اللاعب الذي يستحوذ على الكرة في بداية المقطع' },
+                                    { label: 'حارس المرمى', val: 'حارس المرمى المتواجد داخل منطقة الجزاء' },
+                                    { label: 'تيشيرت أسود', val: 'اللاعب بالتيشيرت الأسود' },
+                                    { label: 'تيشيرت أبيض', val: 'اللاعب بالتيشيرت الأبيض' },
+                                    { label: 'حذاء ملون', val: 'اللاعب الذي يرتدي حذاءً ملوناً' },
                                 ].map((tag) => (
                                     <button
                                         key={tag.label}
@@ -215,7 +215,7 @@ export function SkillsMatrix({
                             <div className="flex items-start gap-2 bg-indigo-50 border border-indigo-200 rounded-lg p-2.5">
                                 <UserCheck className="w-4 h-4 text-indigo-600 flex-shrink-0 mt-0.5" />
                                 <div>
-                                    <p className="text-[10px] font-black text-indigo-900">🧑‍⚖️ يُوصى بالتقييم البشري المباشر</p>
+                                    <p className="text-[10px] font-black text-indigo-900">يُوصى بالتقييم البشري المباشر</p>
                                     <p className="text-[9px] text-indigo-700 mt-0.5 leading-snug">
                                         افتح الرابط الخارجي وشاهد الفيديو يدوياً، ثم أدخل درجات المهارات أدناه بناءً على ملاحظتك.
                                     </p>
@@ -276,7 +276,7 @@ export function SkillsMatrix({
                             {!aiLimitReached ? (
                                 <p className="text-[9px] text-cyan-600 font-bold">متبقي {aiRemaining} فحص اليوم</p>
                             ) : (
-                                <p className="text-[9px] text-rose-600 font-bold">⚠️ انتهى الحد اليومي ({aiDailyLimit} فحص)</p>
+                                <p className="text-[9px] text-rose-600 font-bold">انتهى الحد اليومي ({aiDailyLimit} فحص)</p>
                             )}
                         </div>
                     )}
@@ -319,7 +319,7 @@ export function SkillsMatrix({
                         <div className="min-w-0">
                             <p className="font-black text-slate-900 text-xs truncate">{item.userName}</p>
                             <p className="text-[10px] text-slate-600 font-bold truncate">
-                                {isGK ? '🧤 حارس' : (item.position || 'لاعب')} • {item.age ? `${item.age}ي` : inferredCategory}
+                                {isGK ? 'حارس مرمى' : (item.position || 'لاعب')} • {item.age ? `${item.age} سنة` : inferredCategory}
                             </p>
                             <p className="text-[9px] text-slate-400 truncate">
                                 {item.organization || item.country || 'لاعب حر'}

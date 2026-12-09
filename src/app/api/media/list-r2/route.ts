@@ -85,6 +85,70 @@ function parseKey(key: string): { userId: string; filename: string } | null {
 const filenameToTitle = (filename: string) =>
     filename.replace(/^\d+_?/, '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
 
+function isRawMachineFilename(raw: string): boolean {
+    const clean = raw.trim();
+    if (!clean) return true;
+    // Matches UUID segments, pure hex hashes (>= 10 chars), or bare long numbers
+    if (/[0-9a-f]{8}[\s_-][0-9a-f]{4}/i.test(clean)) return true;
+    if (/^[0-9a-f\s_-]{12,}$/i.test(clean)) return true;
+    if (/^\d{6,}$/.test(clean)) return true;
+    return false;
+}
+
+function computeAgeFromBirthDate(birthDate?: unknown): number | undefined {
+    if (!birthDate) return undefined;
+    const d = new Date(String(birthDate));
+    if (Number.isNaN(d.getTime())) return undefined;
+    const diff = Date.now() - d.getTime();
+    const age = Math.floor(diff / (365.25 * 86_400_000));
+    return age >= 5 && age <= 55 ? age : undefined;
+}
+
+function extractPlayerSkills(p: Record<string, any>): {
+    pace: number;
+    shooting: number;
+    passing: number;
+    dribbling: number;
+    defending: number;
+    physical: number;
+} | undefined {
+    const keys = [
+        'stats_pace',
+        'stats_shooting',
+        'stats_passing',
+        'stats_dribbling',
+        'stats_defending',
+        'stats_physical',
+    ];
+    const hasAny = keys.some((k) => typeof p[k] === 'number' && Number.isFinite(p[k]));
+    if (!hasAny) return undefined;
+    const norm = (val: unknown) =>
+        typeof val === 'number' && Number.isFinite(val) ? Math.min(99, Math.max(1, Math.round(val))) : 60;
+    return {
+        pace: norm(p.stats_pace),
+        shooting: norm(p.stats_shooting),
+        passing: norm(p.stats_passing),
+        dribbling: norm(p.stats_dribbling),
+        defending: norm(p.stats_defending),
+        physical: norm(p.stats_physical),
+    };
+}
+
+function normalizeOvrScore(
+    skills?: { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number },
+    rawAiRating?: unknown,
+): number | undefined {
+    if (skills) {
+        return Math.round(
+            (skills.pace + skills.shooting + skills.passing + skills.dribbling + skills.defending + skills.physical) / 6,
+        );
+    }
+    if (typeof rawAiRating === 'number' && Number.isFinite(rawAiRating) && rawAiRating > 0) {
+        return rawAiRating <= 10 ? Math.round(rawAiRating * 10) : Math.round(rawAiRating);
+    }
+    return undefined;
+}
+
 // ─── External Video Helpers ───────────────────────────────────
 function cleanExternalVideoUrl(raw: unknown): string | null {
     if (typeof raw !== 'string') return null;
@@ -199,16 +263,55 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
     type PlayerLight = {
         id: string;
         uid?: string;
+        user_id?: string;
         name: string;
         email: string;
         phone: string;
         image: string;
         country: string;
         position: string;
+        age?: number;
+        dominantFoot?: string;
+        skills?: {
+            pace: number;
+            shooting: number;
+            passing: number;
+            dribbling: number;
+            defending: number;
+            physical: number;
+        };
     };
     const playerMap = new Map<string, PlayerLight>();
     const moderationMap = new Map<string, any>();
+    const r2TitleMap = new Map<string, string>();
     const externalVideosList: Array<{ player: PlayerLight; video: any; index: number; cleanUrl: string }> = [];
+
+    const buildPlayerLight = (p: Record<string, any>): PlayerLight => {
+        const emailHandle = p.email ? String(p.email).split('@')[0] : '';
+        return {
+            id: p.id,
+            uid: p.uid || undefined,
+            user_id: p.user_id || undefined,
+            name: String(p.full_name || '').trim() || String(p.name || '').trim() || emailHandle || 'لاعب مسجل',
+            email: p.email || '',
+            phone: p.phone || p.phoneNumber || '',
+            image: fixReceiptUrl(p.profile_image_url || p.profile_image) || '',
+            country: p.country || p.nationality || '',
+            position: p.position || p.primary_position || 'لاعب',
+            age: computeAgeFromBirthDate(p.birthDate || p.birth_date),
+            dominantFoot: p.preferred_foot || p.foot || undefined,
+            skills: extractPlayerSkills(p),
+        };
+    };
+
+    const registerPlayerLight = (info: PlayerLight) => {
+        playerMap.set(info.id, info);
+        if (info.uid) playerMap.set(info.uid, info);
+        if (info.user_id) playerMap.set(info.user_id, info);
+    };
+
+    const PLAYER_SELECT_COLS =
+        'id, uid, user_id, full_name, name, email, phone, phoneNumber, profile_image_url, profile_image, country, nationality, position, primary_position, birthDate, birth_date, stats_pace, stats_shooting, stats_passing, stats_dribbling, stats_defending, stats_physical, preferred_foot, foot';
 
     try {
         const db = getSupabaseAdmin();
@@ -218,33 +321,27 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
             try {
                 const { data: playersWithVids, error: errVids } = await db
                     .from('players')
-                    .select('id, uid, full_name, name, email, phone, phoneNumber, profile_image_url, profile_image, country, nationality, position, primary_position, videos')
+                    .select(`${PLAYER_SELECT_COLS}, videos`)
                     .not('videos', 'is', null)
                     .limit(1000);
 
                 if (!errVids && playersWithVids) {
                     for (const p of playersWithVids) {
-                        const info: PlayerLight = {
-                            id: p.id,
-                            uid: p.uid,
-                            name: p.full_name || p.name || 'لاعب مسجل',
-                            email: p.email || '',
-                            phone: p.phone || p.phoneNumber || '',
-                            image: fixReceiptUrl(p.profile_image_url || p.profile_image) || '',
-                            country: p.country || p.nationality || '',
-                            position: p.position || p.primary_position || 'لاعب',
-                        };
-                        playerMap.set(p.id, info);
-                        if (p.uid) playerMap.set(p.uid, info);
+                        const info = buildPlayerLight(p);
+                        registerPlayerLight(info);
 
                         if (Array.isArray(p.videos)) {
                             p.videos.forEach((v: any, idx: number) => {
                                 const clean = cleanExternalVideoUrl(v?.url);
                                 if (!clean) return;
 
-                                // منع تكرار فيديوهات التخزين السحابي المحملة مباشرة
+                                // حفظ عنوان الفيديو إذا كان مطابقاً لملف في التخزين السحابي R2
                                 const lower = clean.toLowerCase();
+                                const videoTitle = String(v?.title || v?.desc || '').trim();
                                 if (r2KeysSet.has(lower) || Array.from(r2KeysSet).some(k => lower.includes(k))) {
+                                    if (videoTitle && !isRawMachineFilename(videoTitle)) {
+                                        r2TitleMap.set(lower, videoTitle);
+                                    }
                                     return;
                                 }
 
@@ -281,23 +378,12 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
             try {
                 const { data: playersById, error: errById } = await db
                     .from('players')
-                    .select('id, uid, full_name, name, email, phone, phoneNumber, profile_image_url, profile_image, country, nationality, position, primary_position')
+                    .select(PLAYER_SELECT_COLS)
                     .in('id', remainingUids);
 
                 if (!errById && playersById) {
                     for (const p of playersById) {
-                        const info: PlayerLight = {
-                            id: p.id,
-                            uid: p.uid,
-                            name: p.full_name || p.name || 'لاعب مسجل',
-                            email: p.email || '',
-                            phone: p.phone || p.phoneNumber || '',
-                            image: fixReceiptUrl(p.profile_image_url || p.profile_image) || '',
-                            country: p.country || p.nationality || '',
-                            position: p.position || p.primary_position || 'لاعب',
-                        };
-                        playerMap.set(p.id, info);
-                        if (p.uid) playerMap.set(p.uid, info);
+                        registerPlayerLight(buildPlayerLight(p));
                     }
                 }
 
@@ -305,23 +391,26 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
                 if (stillRemaining.length > 0) {
                     const { data: playersByUid } = await db
                         .from('players')
-                        .select('id, uid, full_name, name, email, phone, phoneNumber, profile_image_url, profile_image, country, nationality, position, primary_position')
+                        .select(PLAYER_SELECT_COLS)
                         .in('uid', stillRemaining);
 
                     if (playersByUid) {
                         for (const p of playersByUid) {
-                            const info: PlayerLight = {
-                                id: p.id,
-                                uid: p.uid,
-                                name: p.full_name || p.name || 'لاعب مسجل',
-                                email: p.email || '',
-                                phone: p.phone || p.phoneNumber || '',
-                                image: fixReceiptUrl(p.profile_image_url || p.profile_image) || '',
-                                country: p.country || p.nationality || '',
-                                position: p.position || p.primary_position || 'لاعب',
-                            };
-                            playerMap.set(p.id, info);
-                            if (p.uid) playerMap.set(p.uid, info);
+                            registerPlayerLight(buildPlayerLight(p));
+                        }
+                    }
+                }
+
+                const stillRemainingAfterUid = remainingUids.filter(u => !playerMap.has(u));
+                if (stillRemainingAfterUid.length > 0) {
+                    const { data: playersByUserId } = await db
+                        .from('players')
+                        .select(PLAYER_SELECT_COLS)
+                        .in('user_id', stillRemainingAfterUid);
+
+                    if (playersByUserId) {
+                        for (const p of playersByUserId) {
+                            registerPlayerLight(buildPlayerLight(p));
                         }
                     }
                 }
@@ -384,12 +473,18 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
         const player = playerMap.get(userId);
         const mod = moderationMap.get(obj.key);
         const url = `${PUBLIC_URL}/${obj.key}`;
+        const rawDecodedTitle = filenameToTitle(filename);
+        const mappedTitle = r2TitleMap.get(url.toLowerCase());
+        const cleanTitle = mappedTitle
+            || (!isRawMachineFilename(rawDecodedTitle) ? rawDecodedTitle : '')
+            || (player?.name ? `فيديو مهارات — ${player.name}` : `فيديو مهارات #${idx + 1}`);
+        const overallScore = normalizeOvrScore(player?.skills, mod?.ai_rating);
 
         allItems.push({
             id: `r2_${Buffer.from(obj.key).toString('base64url')}`,
             r2Key: obj.key,
             type: 'video',
-            title: filenameToTitle(filename) || `فيديو المنصة ${idx + 1}`,
+            title: cleanTitle,
             description: '',
             url,
             thumbnailUrl: undefined,
@@ -399,6 +494,9 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
             aiAnalysis: mod?.ai_analysis || undefined,
             aiRating: mod?.ai_rating || undefined,
             aiAnalyzedAt: mod?.ai_analyzed_at || undefined,
+            skills: player?.skills,
+            overallScore,
+            dominantFoot: player?.dominantFoot,
             userId: player?.id || userId,
             userName: player?.name || `مستخدم (${userId.substring(0, 8)})`,
             userEmail: player?.email || '',
@@ -407,6 +505,7 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
             accountType: 'player',
             country: player?.country || '',
             position: player?.position || 'لاعب',
+            age: player?.age,
             views: 0,
             likes: 0,
             sourceType: 'r2',
@@ -452,13 +551,16 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
         }
 
         let title = (video.title || video.desc || '').trim();
-        if (!title || title.length > 80) {
+        if (!title || title.length > 80 || isRawMachineFilename(title)) {
             title = isYouTube
                 ? `فيديو YouTube (${player.name})`
                 : isTikTok
                 ? `فيديو TikTok (${player.name})`
-                : `فيديو خارجي (${player.name}) ${vidIdx + 1}`;
+                : `فيديو مهارات — ${player.name}`;
         }
+
+        const rawRating = mod?.ai_rating || video.aiRating;
+        const overallScore = normalizeOvrScore(player.skills, rawRating);
 
         allItems.push({
             id: `ext_${player.id}_${vidIdx}`,
@@ -472,8 +574,11 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
             status,
             notes: mod?.notes || video.notes || undefined,
             aiAnalysis: mod?.ai_analysis || video.aiAnalysis || undefined,
-            aiRating: mod?.ai_rating || video.aiRating || undefined,
+            aiRating: rawRating || undefined,
             aiAnalyzedAt: mod?.ai_analyzed_at || video.aiAnalyzedAt || undefined,
+            skills: player.skills,
+            overallScore,
+            dominantFoot: player.dominantFoot,
             userId: player.id,
             userName: player.name,
             userEmail: player.email,
@@ -482,6 +587,7 @@ async function fetchMediaData(): Promise<{ items: any[]; total: number }> {
             accountType: 'player',
             country: player.country,
             position: player.position,
+            age: player.age,
             views: typeof video.views === 'number' ? video.views : 0,
             likes: typeof video.likes === 'number' ? video.likes : 0,
             sourceType: 'external',

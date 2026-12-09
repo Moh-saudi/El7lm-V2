@@ -179,11 +179,19 @@ export function useMediaData() {
         analysis: string,
         rating: number | null
     ) => {
-        setItems(prev => prev.map(i =>
-            i.id === itemId
-                ? { ...i, aiAnalysis: analysis, aiRating: rating ?? undefined, aiAnalyzedAt: new Date() }
-                : i
-        ));
+        setItems(prev => prev.map(i => {
+            if (i.id !== itemId) return i;
+            const normalizedOvr = rating !== null
+                ? (rating <= 10 ? Math.round(rating * 10) : Math.round(rating))
+                : i.overallScore;
+            return {
+                ...i,
+                aiAnalysis: analysis,
+                aiRating: rating ?? undefined,
+                overallScore: normalizedOvr,
+                aiAnalyzedAt: new Date(),
+            };
+        }));
 
         setItems(prev => {
             const item = prev.find(i => i.id === itemId);

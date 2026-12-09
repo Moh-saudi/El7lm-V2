@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { MediaItem, MediaStatus, detectMediaSource } from '../types';
 import { CountryFlag } from './CountryFlag';
+import { normalizeCanonicalE164Phone } from '@/lib/validation/phone-validation';
 
 interface Props {
     items: MediaItem[];
@@ -100,10 +101,13 @@ export function MediaTable({
                             const StatusIcon = status.icon;
 
                             // WhatsApp URL
-                            const cleanPhone = (item.userPhone || '').replace(/\D/g, '');
+                            const normalizedPhone = normalizeCanonicalE164Phone(String(item.userPhone || ''));
+                            const cleanPhone = normalizedPhone.replace(/\D/g, '');
                             const waUrl = cleanPhone.length >= 8
-                                ? `https://wa.me/${cleanPhone.startsWith('0') ? '2' + cleanPhone : cleanPhone}?text=${encodeURIComponent(`مرحباً ${item.userName}، بخصوص مقطعك في منصة الحلم (${item.title}): `)}`
+                                ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(`مرحباً ${item.userName}، بخصوص مقطعك في منصة الحلم (${item.title}): `)}`
                                 : null;
+                            const effectiveOvr = item.overallScore
+                                ?? (item.aiRating ? (item.aiRating <= 10 ? Math.round(item.aiRating * 10) : Math.round(item.aiRating)) : 0);
 
                             return (
                                 <tr
@@ -133,6 +137,14 @@ export function MediaTable({
                                                         alt={item.title}
                                                         className="w-full h-full object-cover transition-transform duration-300 group-hover/vid:scale-105"
                                                         onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                                                    />
+                                                ) : source === 'direct' && item.url ? (
+                                                    <video
+                                                        src={`${item.url}#t=0.5`}
+                                                        preload="metadata"
+                                                        muted
+                                                        playsInline
+                                                        className="w-full h-full object-cover pointer-events-none"
                                                     />
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-900 to-emerald-950">
@@ -224,10 +236,10 @@ export function MediaTable({
 
                                     {/* NISR AI Evaluation */}
                                     <td className="py-3 px-3 text-center">
-                                        {item.aiRating || item.overallScore ? (
+                                        {effectiveOvr > 0 ? (
                                             <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-300 text-emerald-800 font-black text-xs shadow-2xs">
-                                                <Sparkles className="w-3 h-3 text-emerald-600 animate-pulse" />
-                                                <span>{item.overallScore || item.aiRating} OVR</span>
+                                                <Sparkles className="w-3 h-3 text-emerald-600" />
+                                                <span>{effectiveOvr} OVR</span>
                                             </div>
                                         ) : (
                                             <button

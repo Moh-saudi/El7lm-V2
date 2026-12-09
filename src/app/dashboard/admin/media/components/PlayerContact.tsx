@@ -7,6 +7,7 @@ import { MediaItem } from '../types';
 import { User, Phone, Mail, Send, Trash2, MessageSquareText, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
+import { normalizeCanonicalE164Phone } from '@/lib/validation/phone-validation';
 
 interface Props {
     item: MediaItem;
@@ -24,7 +25,8 @@ export function PlayerContact({ item, userId, onDelete, onClose }: Props) {
 
     // ── فتح محادثة واتساب المباشرة مع اللاعب ──
     const handleOpenWhatsAppDirect = () => {
-        const cleanPhone = (targetPhone || item.userPhone || '').trim().replace(/\D/g, '');
+        const normalizedPhone = normalizeCanonicalE164Phone(String(targetPhone || item.userPhone || ''));
+        const cleanPhone = normalizedPhone.replace(/\D/g, '');
         if (!cleanPhone || cleanPhone.length < 8) {
             toast.error('يرجى التأكد من كتابة رقم هاتف صحيح مع مفتاح الدولة');
             return;
@@ -36,7 +38,7 @@ export function PlayerContact({ item, userId, onDelete, onClose }: Props) {
 
         const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(textToSend)}`;
         window.open(url, '_blank');
-        toast.success(`تم فتح تطبيق واتساب مع (${cleanPhone}) بنجاح`);
+        toast.success(`تم فتح تطبيق واتساب مع (${normalizedPhone}) بنجاح`);
     };
 
     // ── إرسال إشعار فوري داخل التطبيق ──
@@ -105,7 +107,7 @@ export function PlayerContact({ item, userId, onDelete, onClose }: Props) {
                         <h4 className="text-xs font-black text-slate-900">قنوات التواصل المباشر مع اللاعب</h4>
                     </div>
                     <span className="text-[10px] text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        محادثة واتساب مباشرة 💬
+                        محادثة واتساب مباشرة
                     </span>
                 </div>
 
@@ -168,7 +170,7 @@ export function PlayerContact({ item, userId, onDelete, onClose }: Props) {
                         className="bg-emerald-600 hover:bg-emerald-700 text-white font-black h-9.5 text-xs gap-2 cursor-pointer shadow-xs active:scale-98 transition-all"
                     >
                         <MessageSquareText className="w-4 h-4" />
-                        <span>مراسلة عبر واتساب (فتح المحادثة) 💬</span>
+                        <span>مراسلة عبر واتساب (فتح المحادثة)</span>
                     </Button>
 
                     <Button

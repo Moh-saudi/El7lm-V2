@@ -25,6 +25,16 @@ const STATUS_ORDER: Record<string, number> = {
     pending: 0, flagged: 1, approved: 2, rejected: 3,
 };
 
+function getEffectiveOvr(item: MediaItem): number {
+    if (typeof item.overallScore === 'number' && item.overallScore > 0) {
+        return Math.round(item.overallScore);
+    }
+    if (typeof item.aiRating === 'number' && item.aiRating > 0) {
+        return item.aiRating <= 10 ? Math.round(item.aiRating * 10) : Math.round(item.aiRating);
+    }
+    return 0;
+}
+
 function sortItems(items: MediaItem[], key: MediaSortKey): MediaItem[] {
     const arr = [...items];
     switch (key) {
@@ -32,7 +42,7 @@ function sortItems(items: MediaItem[], key: MediaSortKey): MediaItem[] {
         case 'date_asc':  return arr.sort((a, b) => a.uploadDate.getTime() - b.uploadDate.getTime());
         case 'name_asc':  return arr.sort((a, b) => a.userName.localeCompare(b.userName, 'ar'));
         case 'status':    return arr.sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9));
-        case 'size_desc': return arr.sort((a, b) => (b.overallScore ?? b.aiRating ?? 0) - (a.overallScore ?? a.aiRating ?? 0));
+        case 'size_desc': return arr.sort((a, b) => getEffectiveOvr(b) - getEffectiveOvr(a));
         default:          return arr;
     }
 }
@@ -169,7 +179,7 @@ export default function MediaPage() {
             if (!matchesTacticalPosition(m.position, positionFilter)) return false;
 
             // فلتر تقييم نسر الذكي OVR
-            const effectiveScore = m.overallScore ?? m.aiRating ?? 0;
+            const effectiveScore = getEffectiveOvr(m);
             if (!matchesAiOvr(effectiveScore, aiOvrFilter)) return false;
 
             // فلتر الدولة
@@ -313,7 +323,7 @@ export default function MediaPage() {
     ) => {
         try {
             await approveAndSyncSkills(item, skills, overallScore, dominantFoot, analystNotes, analysisText);
-            toast.success(`🌟 تم اعتماد مهارات "${item.userName}" (${overallScore} OVR) وتحديث بروفايله بنجاح!`);
+            toast.success(`تم اعتماد مهارات "${item.userName}" (${overallScore} OVR) وتحديث بروفايله بنجاح`);
             const idx  = filtered.findIndex(i => i.id === item.id);
             const next = filtered[idx + 1] || filtered[idx - 1] || null;
             setSelected(next);
@@ -414,7 +424,7 @@ export default function MediaPage() {
         <div className="min-h-screen bg-slate-50/70 text-slate-900 flex flex-col selection:bg-emerald-500 selection:text-white" dir="rtl">
 
             {/* ── Main Container ── */}
-            <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 space-y-5">
+            <div className="flex-1 max-w-7xl mx-auto w-full px-3 sm:px-6 pt-3 pb-24 lg:pb-8 space-y-4">
 
                 {/* ── 1. Advanced Scouting Football Filter Hub ── */}
                 <ScoutingFilterHub
@@ -493,7 +503,7 @@ export default function MediaPage() {
 
             {/* ── 4. Floating Bulk Action Bar ── */}
             {selectedIds.size > 0 && (
-                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2
+                <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[95vw] overflow-x-auto flex items-center gap-2
                     bg-white text-slate-900 rounded-2xl shadow-2xl px-4 py-3 border border-slate-300 ring-1 ring-slate-900/5 animate-in fade-in slide-in-from-bottom-4 duration-200"
                     dir="rtl"
                 >

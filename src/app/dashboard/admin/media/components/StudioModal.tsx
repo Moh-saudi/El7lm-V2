@@ -214,7 +214,7 @@ export function StudioModal({
                     className={`fixed z-50 outline-none flex flex-col bg-white text-slate-900 border border-slate-200 shadow-2xl overflow-hidden duration-200 animate-in fade-in zoom-in-95 ${
                         isFullscreen
                             ? 'inset-0 rounded-none'
-                            : 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[98vw] max-w-[1550px] h-[94vh] rounded-2xl md:rounded-3xl'
+                            : 'inset-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-[96vw] sm:max-w-[1440px] sm:h-[92vh] sm:rounded-2xl'
                     }`}
                     dir="rtl"
                 >
@@ -226,9 +226,9 @@ export function StudioModal({
                     </DialogPrimitive.Description>
 
                     {/* ═══ TOP DAYLIGHT BAR ═══ */}
-                    <div className="bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between gap-3 flex-shrink-0 z-30">
+                    <div className="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3 flex-shrink-0 z-30">
                         {/* Player Identity */}
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                             <div className="relative flex-shrink-0">
                                 <MediaAvatar src={item.userImage} alt={item.userName} size="md" />
                                 <span className="absolute -bottom-1 -right-1 bg-emerald-600 border border-white text-[9px] font-black text-white px-1.5 py-0.2 rounded-full shadow-xs">
@@ -236,13 +236,13 @@ export function StudioModal({
                                 </span>
                             </div>
                             <div className="min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <h2 className="font-black text-slate-900 text-sm truncate">{item.userName}</h2>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    <h2 className="font-black text-slate-900 text-xs sm:text-sm truncate">{item.userName}</h2>
                                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${STATUS_COLOR[item.status]}`}>
                                         {STATUS_LABEL[item.status]}
                                     </span>
                                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md border bg-slate-100 text-slate-800 border-slate-200">
-                                        {isGK ? '🧤 حارس مرمى' : (item.position || 'لاعب')}
+                                        {isGK ? 'حارس مرمى' : (item.position || 'لاعب')}
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5 truncate">
@@ -257,18 +257,19 @@ export function StudioModal({
                             </div>
                         </div>
 
-                        {/* Queue Navigator */}
-                        <div className="hidden md:flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1">
+                        {/* Queue Navigator (visible on mobile and desktop) */}
+                        <div className="flex items-center gap-1 sm:gap-2 bg-slate-50 border border-slate-200 rounded-xl px-1.5 sm:px-3 py-1 shrink-0">
                             <Button
                                 variant="ghost" size="sm"
                                 onClick={onPrev}
                                 disabled={!hasPrev}
-                                className="h-7 px-2 text-xs font-bold text-slate-600 hover:text-slate-900 disabled:opacity-30 gap-1 cursor-pointer"
+                                className="h-7 px-1.5 sm:px-2 text-xs font-bold text-slate-600 hover:text-slate-900 disabled:opacity-30 gap-1 cursor-pointer"
+                                title="السابق"
                             >
-                                <ChevronRight className="w-3.5 h-3.5" /><span>السابق</span>
+                                <ChevronRight className="w-3.5 h-3.5" /><span className="hidden md:inline">السابق</span>
                             </Button>
                             {totalCount > 0 && (
-                                <span className="text-xs font-mono font-bold text-slate-800 px-2 border-x border-slate-200">
+                                <span className="text-[11px] sm:text-xs font-mono font-bold text-slate-800 px-1.5 sm:px-2 border-x border-slate-200">
                                     {currentIndex} / {totalCount}
                                 </span>
                             )}
@@ -276,9 +277,10 @@ export function StudioModal({
                                 variant="ghost" size="sm"
                                 onClick={onNext}
                                 disabled={!hasNext}
-                                className="h-7 px-2 text-xs font-bold text-slate-600 hover:text-slate-900 disabled:opacity-30 gap-1 cursor-pointer"
+                                className="h-7 px-1.5 sm:px-2 text-xs font-bold text-slate-600 hover:text-slate-900 disabled:opacity-30 gap-1 cursor-pointer"
+                                title="التالي"
                             >
-                                <span>التالي</span><ChevronLeft className="w-3.5 h-3.5" />
+                                <span className="hidden md:inline">التالي</span><ChevronLeft className="w-3.5 h-3.5" />
                             </Button>
                         </div>
 
@@ -310,15 +312,15 @@ export function StudioModal({
                     </div>
 
                     {/* ═══ SPLIT SCREEN ═══ */}
-                    <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden bg-slate-100">
+                    <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 overflow-hidden bg-slate-100">
 
-                        {/* COL 1: Video Player (7 cols) */}
-                        <div className="lg:col-span-7 xl:col-span-7 flex flex-col min-h-0 border-b lg:border-b-0 lg:border-l border-slate-200 bg-black">
+                        {/* COL 1: Video Player (7 cols on desktop, compact 32vh player on mobile) */}
+                        <div className="h-[32vh] min-h-[200px] lg:h-full lg:col-span-7 flex flex-col shrink-0 lg:min-h-0 border-b lg:border-b-0 lg:border-l border-slate-200 bg-black">
                             <VideoPlayer item={item} />
                         </div>
 
                         {/* COL 2: Scouting Console (5 cols) */}
-                        <div className="lg:col-span-5 xl:col-span-5 flex flex-col min-h-0 bg-white border-r border-slate-200">
+                        <div className="flex-1 min-h-0 lg:col-span-5 flex flex-col bg-white lg:border-r border-slate-200">
 
                             {/* Tab Switcher */}
                             <div className="p-3 border-b border-slate-200 bg-slate-50/80 flex-shrink-0">
@@ -393,7 +395,7 @@ export function StudioModal({
                                     className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black h-11 text-sm gap-2 shadow-sm shadow-emerald-600/20 active:scale-98 transition-all cursor-pointer"
                                 >
                                     <ShieldCheck className={`w-5 h-5 ${syncing ? 'animate-spin' : ''}`} />
-                                    <span>{syncing ? 'جاري الاعتماد والمزامنة...' : `🌟 اعتماد التقييم ومزامنة البروفايل (${calculatedOverall} OVR)`}</span>
+                                    <span>{syncing ? 'جاري الاعتماد والمزامنة...' : `اعتماد التقييم ومزامنة البروفايل (${calculatedOverall} OVR)`}</span>
                                 </Button>
 
                                 {/* 2, 3, 4: Monitor, Flag, Reject */}
@@ -406,7 +408,7 @@ export function StudioModal({
                                         title="وضع اللاعب تحت الملاحظة ومتابعة التطور"
                                     >
                                         <Eye className="w-3.5 h-3.5 text-cyan-600" />
-                                        <span>مراقبة 👁️</span>
+                                        <span>مراقبة</span>
                                     </Button>
 
                                     <Button
@@ -417,7 +419,7 @@ export function StudioModal({
                                         title="طلب إعادة تصوير أو تحسين الجودة"
                                     >
                                         <Flag className="w-3.5 h-3.5 text-amber-600" />
-                                        <span>طلب تحسين ⚠️</span>
+                                        <span>طلب تحسين</span>
                                     </Button>
 
                                     <Button
@@ -428,7 +430,7 @@ export function StudioModal({
                                         title="رفض الفيديو"
                                     >
                                         <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                                        <span>رفض ❌</span>
+                                        <span>رفض</span>
                                     </Button>
                                 </div>
                             </div>
