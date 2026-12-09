@@ -135,17 +135,23 @@ export function MediaTable({
                                                     <img
                                                         src={item.thumbnailUrl}
                                                         alt={item.title}
+                                                        loading="lazy"
                                                         className="w-full h-full object-cover transition-transform duration-300 group-hover/vid:scale-105"
                                                         onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
                                                     />
-                                                ) : source === 'direct' && item.url ? (
-                                                    <video
-                                                        src={`${item.url}#t=0.5`}
-                                                        preload="metadata"
-                                                        muted
-                                                        playsInline
-                                                        className="w-full h-full object-cover pointer-events-none"
-                                                    />
+                                                ) : item.userImage ? (
+                                                    <div className="relative w-full h-full bg-slate-900">
+                                                        <img
+                                                            src={item.userImage}
+                                                            alt={item.userName}
+                                                            loading="lazy"
+                                                            className="w-full h-full object-cover opacity-55"
+                                                            onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                                                        />
+                                                        <div className="absolute inset-0 bg-slate-950/35 flex items-center justify-center">
+                                                            <Play className="w-4 h-4 text-white/90 fill-white/90" />
+                                                        </div>
+                                                    </div>
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-900 to-emerald-950">
                                                         <Film className="w-5 h-5 text-emerald-400" />

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Play,
   CheckCircle2,
@@ -92,6 +92,50 @@ function buildScoutWhatsAppUrl(item: MediaItem): string | null {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
+// Limit concurrent metadata range requests against Cloudflare R2 to prevent browser ERR_CONNECTION_RESET
+const MAX_CONCURRENT_VIDEO_PREVIEWS = 3;
+let activeVideoPreviewLoads = 0;
+const videoPreviewWaiters: Array<() => void> = [];
+
+function pumpVideoPreviewQueue() {
+  while (activeVideoPreviewLoads < MAX_CONCURRENT_VIDEO_PREVIEWS && videoPreviewWaiters.length > 0) {
+    const next = videoPreviewWaiters.shift();
+    if (next) {
+      activeVideoPreviewLoads += 1;
+      next();
+    }
+  }
+}
+
+function enqueueVideoPreview(onGrant: () => void): () => void {
+  let granted = false;
+  let released = false;
+
+  const grant = () => {
+    granted = true;
+    onGrant();
+  };
+
+  if (activeVideoPreviewLoads < MAX_CONCURRENT_VIDEO_PREVIEWS) {
+    activeVideoPreviewLoads += 1;
+    grant();
+  } else {
+    videoPreviewWaiters.push(grant);
+  }
+
+  return () => {
+    if (released) return;
+    released = true;
+    if (granted) {
+      activeVideoPreviewLoads = Math.max(0, activeVideoPreviewLoads - 1);
+      pumpVideoPreviewQueue();
+    } else {
+      const idx = videoPreviewWaiters.indexOf(grant);
+      if (idx !== -1) videoPreviewWaiters.splice(idx, 1);
+    }
+  };
+}
+
 function CardMediaStage({
   item,
   source,
@@ -99,8 +143,68 @@ function CardMediaStage({
   item: MediaItem;
   source: DetectedSource;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [thumbFailed, setThumbFailed] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [isNearViewport, setIsNearViewport] = useState(false);
+  const [canMountVideo, setCanMountVideo] = useState(false);
+  const releaseSlotRef = useRef<(() => void) | null>(null);
+
+  const shouldUseVideoPreview =
+    item.type === 'video' && source === 'direct' && Boolean(item.url) && !item.thumbnailUrl;
+
+  // 1. Observe viewport visibility before requesting any video bytes
+  useEffect(() => {
+    if (!shouldUseVideoPreview) return;
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsNearViewport(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '80px', threshold: 0.05 },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldUseVideoPreview, item.id]);
+
+  // 2. Acquire one of the 3 concurrent preview slots once visible
+  useEffect(() => {
+    if (!shouldUseVideoPreview || !isNearViewport || videoFailed) return;
+
+    let cancelled = false;
+    const cancelOrRelease = enqueueVideoPreview(() => {
+      if (cancelled) return;
+      setCanMountVideo(true);
+    });
+    releaseSlotRef.current = cancelOrRelease;
+
+    // Safety fallback timer in case browser stalls metadata fetch
+    const safetyTimer = setTimeout(() => {
+      releaseSlotRef.current?.();
+      releaseSlotRef.current = null;
+    }, 4000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(safetyTimer);
+      releaseSlotRef.current?.();
+      releaseSlotRef.current = null;
+    };
+  }, [shouldUseVideoPreview, isNearViewport, videoFailed, item.id]);
+
+  const releaseSlot = () => {
+    releaseSlotRef.current?.();
+    releaseSlotRef.current = null;
+  };
 
   if (item.thumbnailUrl && !thumbFailed) {
     return (
@@ -114,16 +218,22 @@ function CardMediaStage({
     );
   }
 
-  if (item.type === 'video' && source === 'direct' && item.url && !videoFailed) {
+  if (shouldUseVideoPreview && !videoFailed && canMountVideo) {
     return (
-      <video
-        src={`${item.url}#t=0.5`}
-        preload="metadata"
-        muted
-        playsInline
-        onError={() => setVideoFailed(true)}
-        className="w-full h-full object-cover pointer-events-none"
-      />
+      <div ref={containerRef} className="w-full h-full">
+        <video
+          src={`${item.url}#t=0.5`}
+          preload="metadata"
+          muted
+          playsInline
+          onLoadedData={releaseSlot}
+          onError={() => {
+            releaseSlot();
+            setVideoFailed(true);
+          }}
+          className="w-full h-full object-cover pointer-events-none"
+        />
+      </div>
     );
   }
 
@@ -140,8 +250,20 @@ function CardMediaStage({
   }
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#0B1426] via-slate-900 to-emerald-950 text-slate-400">
-      <Film className="w-9 h-9 text-emerald-400/50" />
+    <div
+      ref={containerRef}
+      className="relative w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#0B1426] via-slate-900 to-emerald-950 text-slate-400 overflow-hidden"
+    >
+      {item.userImage && !thumbFailed && (
+        <img
+          src={item.userImage}
+          alt={item.userName}
+          loading="lazy"
+          onError={() => setThumbFailed(true)}
+          className="absolute inset-0 w-full h-full object-cover opacity-25 blur-[1px] scale-105 pointer-events-none"
+        />
+      )}
+      <Film className="relative z-10 w-9 h-9 text-emerald-400/60" />
     </div>
   );
 }

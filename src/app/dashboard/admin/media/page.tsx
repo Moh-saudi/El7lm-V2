@@ -99,6 +99,8 @@ function matchesSkillTag(item: MediaItem, filter?: SkillTagFilter): boolean {
     return true;
 }
 
+const PAGE_SIZE = 24;
+
 export default function MediaPage() {
     const { user } = useAuth();
     const { can } = usePermissions();
@@ -137,13 +139,15 @@ export default function MediaPage() {
 
     // ─── Modal & Deep Review ──────────────────────────────────
     const [selected, setSelected] = useState<MediaItem | null>(null);
+    const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
     // ─── Load on mount ────────────────────────────────────────
     useEffect(() => { fetchAll(); }, [fetchAll]);
 
-    // إعادة ضبط التحديد عند تغيير أي فلتر
+    // إعادة ضبط التحديد وعدد العناصر المعروضة عند تغيير أي فلتر
     useEffect(() => {
         setSelectedIds(new Set());
+        setVisibleCount(PAGE_SIZE);
     }, [searchTerm, statusFilter, positionFilter, aiOvrFilter, countryFilter, skillFilter, sourceFilter]);
 
     // ─── Unique Countries ─────────────────────────────────────
@@ -203,6 +207,11 @@ export default function MediaPage() {
 
         return sortItems(base, sortKey);
     }, [items, sourceFilter, statusFilter, positionFilter, aiOvrFilter, countryFilter, skillFilter, searchTerm, sortKey]);
+
+    const visibleItems = useMemo(
+        () => filtered.slice(0, visibleCount),
+        [filtered, visibleCount],
+    );
 
     // ─── Reset All Filters ────────────────────────────────────
     const handleResetFilters = useCallback(() => {
@@ -458,7 +467,7 @@ export default function MediaPage() {
                 {/* ── 2. Primary Views: Wyscout Canvas vs Table ── */}
                 {viewMode === 'canvas' ? (
                     <ScoutingCanvasGrid
-                        items={filtered}
+                        items={visibleItems}
                         selectedIds={selectedIds}
                         onToggleSelect={handleToggleSelect}
                         onItemClick={setSelected}
@@ -468,7 +477,7 @@ export default function MediaPage() {
                     />
                 ) : (
                     <MediaTable
-                        items={filtered}
+                        items={visibleItems}
                         selectedIds={selectedIds}
                         onToggleSelect={handleToggleSelect}
                         onSelectAll={handleSelectAll}
@@ -477,6 +486,18 @@ export default function MediaPage() {
                         onQuickDelete={handleQuickDelete}
                         isDeleting={isDeleting}
                     />
+                )}
+
+                {filtered.length > visibleItems.length && (
+                    <div className="flex justify-center pt-2">
+                        <button
+                            type="button"
+                            onClick={() => setVisibleCount(prev => prev + PAGE_SIZE)}
+                            className="h-10 px-6 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs sm:text-sm font-extrabold shadow-2xs transition-colors cursor-pointer"
+                        >
+                            عرض المزيد (متبقي {filtered.length - visibleItems.length} مقطع)
+                        </button>
+                    </div>
                 )}
 
             </div>
