@@ -470,15 +470,16 @@ class _ChatMessage {
   final bool isUser;
   final String text;
   final NisrReply? reply;
-  final Uint8List? audioBytes;
+  Uint8List? audioBytes;
   final DateTime time;
+  bool isLoadingAudio = false;
   bool isPlaying = false;
 
   Map<String, dynamic> toJson() => {
     'isUser': isUser,
     'text': text,
     'time': time.toIso8601String(),
-    'audioBase64': audioBytes != null ? base64Encode(audioBytes!) : null,
+    'audioBase64': isUser && audioBytes != null ? base64Encode(audioBytes!) : null,
   };
 
   factory _ChatMessage.fromJson(Map<String, dynamic> json) => _ChatMessage(
@@ -487,7 +488,7 @@ class _ChatMessage {
     time: json['time'] != null
         ? (DateTime.tryParse(json['time'] as String) ?? DateTime.now())
         : DateTime.now(),
-    audioBytes: json['audioBase64'] != null
+    audioBytes: json['isUser'] == true && json['audioBase64'] != null
         ? base64Decode(json['audioBase64'] as String)
         : null,
   );
@@ -566,6 +567,7 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
   bool _stopping = false;
   final List<_ChatMessage> _messages = [];
   _ChatMessage? _currentPlayingMessage;
+  int _audioSelection = 0;
   List<_ChatSession> _savedSessions = [];
 
   static const _activeChatKey = 'nisr_active_chat_v1';
@@ -682,7 +684,9 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
       return;
     }
 
-    await _audioPlayer.stop();
+    _audioSelection++;
+    await _stopReplyPlayback();
+    if (!mounted || _messages.isEmpty) return;
 
     final firstUserMsg = _messages.firstWhere(
       (m) => m.isUser,
@@ -719,7 +723,8 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
   }
 
   void _loadSession(_ChatSession session) {
-    _audioPlayer.stop();
+    _audioSelection++;
+    unawaited(_stopReplyPlayback());
     setState(() {
       _messages.clear();
       _messages.addAll(session.messages);
@@ -1034,6 +1039,7 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
   }
 
   Future<void> _toggleAudioPlay(_ChatMessage msg, Uint8List wavBytes) async {
+    final selection = _audioSelection;
     try {
       if (_currentPlayingMessage == msg && msg.isPlaying) {
         await _audioPlayer.pause();
@@ -1047,8 +1053,9 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
       }
 
       await _audioPlayer.setVolume(1.0);
+      if (!mounted || _audioSelection != selection || _phase == NisrPhase.listening) return;
       await _audioPlayer.play(BytesSource(wavBytes));
-      if (mounted) {
+      if (mounted && _audioSelection == selection) {
         setState(() {
           msg.isPlaying = true;
           _currentPlayingMessage = msg;
@@ -1061,6 +1068,47 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
           const SnackBar(content: Text('تعذر تشغيل الصوت')),
         );
       }
+    }
+  }
+
+  Future<void> _stopReplyPlayback() async {
+    final previous = _currentPlayingMessage;
+    _currentPlayingMessage = null;
+    if (previous != null && mounted) {
+      setState(() => previous.isPlaying = false);
+    }
+    try {
+      await _audioPlayer.stop();
+    } catch (error) {
+      debugPrint('Unable to stop NISR audio: $error');
+    }
+  }
+
+  Future<void> _listenToReply(_ChatMessage message) async {
+    if (!mounted || message.isLoadingAudio || _phase == NisrPhase.listening) return;
+    final selection = ++_audioSelection;
+    final cachedAudio = message.audioBytes;
+    if (cachedAudio != null) {
+      await _toggleAudioPlay(message, cachedAudio);
+      return;
+    }
+
+    setState(() => message.isLoadingAudio = true);
+    try {
+      final audio = await _svc.synthesizeSpeech(message.text);
+      if (!mounted) return;
+      message.audioBytes = audio;
+      if (_audioSelection == selection && _messages.contains(message)) {
+        await _toggleAudioPlay(message, audio);
+      }
+    } catch (error) {
+      if (mounted && _audioSelection == selection && _messages.contains(message)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.errorText(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => message.isLoadingAudio = false);
     }
   }
 
@@ -1077,14 +1125,17 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
       userWav = _pcmToWav(rawPcmAudio, sampleRate: 16000, channels: 1);
     }
 
+    _audioSelection++;
+    unawaited(_stopReplyPlayback());
     final userDisplayTxt = txt.isNotEmpty ? txt : '🎤 رسالة صوتية (${_secs}s)';
+    final userMessage = _ChatMessage(
+      isUser: true,
+      text: userDisplayTxt,
+      audioBytes: userWav,
+      time: DateTime.now(),
+    );
     setState(() {
-      _messages.add(_ChatMessage(
-        isUser: true,
-        text: userDisplayTxt,
-        audioBytes: userWav,
-        time: DateTime.now(),
-      ));
+      _messages.add(userMessage);
       _phase = NisrPhase.thinking;
     });
     _msgCtrl.clear();
@@ -1096,22 +1147,13 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
         locale: context.languageCode,
         message: txt,
         audioBytes: rawPcmAudio,
-        wantAudio: hasAudio,
       );
-      if (!mounted) return;
-
-      Uint8List? coachAudioWav;
-      if (r.audioBase64 != null && r.audioBase64!.isNotEmpty) {
-        try {
-          coachAudioWav = base64Decode(r.audioBase64!);
-        } catch (_) {}
-      }
+      if (!mounted || !_messages.contains(userMessage)) return;
 
       final assistantMsg = _ChatMessage(
         isUser: false,
         text: r.answer,
         reply: r,
-        audioBytes: coachAudioWav,
         time: DateTime.now(),
       );
 
@@ -1122,12 +1164,9 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
       _saveActiveChat();
       _scrollToBottom();
 
-      // Automatically play voice answer if speech was synthesized
-      if (coachAudioWav != null && coachAudioWav.isNotEmpty) {
-        _toggleAudioPlay(assistantMsg, coachAudioWav);
-      }
+      if (hasAudio) unawaited(_listenToReply(assistantMsg));
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || !_messages.contains(userMessage)) return;
       setState(() => _phase = NisrPhase.error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1155,6 +1194,9 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
     }
 
     try {
+      _audioSelection++;
+      await _stopReplyPlayback();
+      if (!mounted) return;
       _buf.clear();
       final stream = await _recorder.startStream(
         const RecordConfig(
@@ -1278,10 +1320,14 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
                           if (i == _messages.length) {
                             return _ThinkingBubble(strings: strings);
                           }
+                          final message = _messages[i];
                           return _MessageItem(
-                            message: _messages[i],
-                            onPlayAudio: (bytes) =>
-                                _toggleAudioPlay(_messages[i], bytes),
+                            message: message,
+                            onPlayAudio: (bytes) {
+                              _audioSelection++;
+                              unawaited(_toggleAudioPlay(message, bytes));
+                            },
+                            onListenToReply: () => _listenToReply(message),
                             strings: strings,
                           );
                         },
@@ -1716,11 +1762,13 @@ class _MessageItem extends StatelessWidget {
   const _MessageItem({
     required this.message,
     required this.onPlayAudio,
+    required this.onListenToReply,
     required this.strings,
   });
 
   final _ChatMessage message;
   final ValueChanged<Uint8List> onPlayAudio;
+  final VoidCallback onListenToReply;
   final _NisrL10n strings;
 
   void _copy(BuildContext context, String text) {
@@ -1833,7 +1881,7 @@ class _MessageItem extends StatelessWidget {
     }
 
     // Assistant reply
-    final hasCoachVoice = message.audioBytes != null && message.audioBytes!.isNotEmpty;
+    final canListen = message.text.trim().isNotEmpty;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -1872,20 +1920,6 @@ class _MessageItem extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (hasCoachVoice) ...[
-                  IconButton(
-                    onPressed: () => onPlayAudio(message.audioBytes!),
-                    icon: Icon(
-                      message.isPlaying
-                          ? Icons.pause_circle_filled_rounded
-                          : Icons.volume_up_rounded,
-                      color: _primary,
-                      size: 22,
-                    ),
-                    tooltip: message.isPlaying ? strings.stopUserVoice : strings.listenCoachVoice,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
                 IconButton(
                   onPressed: () => _copy(context, message.text),
                   icon: const Icon(
@@ -1898,10 +1932,10 @@ class _MessageItem extends StatelessWidget {
                 ),
               ],
             ),
-            if (hasCoachVoice) ...[
+            if (canListen) ...[
               const SizedBox(height: 6),
               InkWell(
-                onTap: () => onPlayAudio(message.audioBytes!),
+                onTap: message.isLoadingAudio ? null : onListenToReply,
                 borderRadius: BorderRadius.circular(8),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
@@ -1926,13 +1960,20 @@ class _MessageItem extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        message.isPlaying
-                            ? Icons.pause_circle_filled_rounded
-                            : Icons.play_circle_fill_rounded,
-                        color: _primary,
-                        size: 19,
-                      ),
+                      if (message.isLoadingAudio)
+                        const SizedBox(
+                          width: 17,
+                          height: 17,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        Icon(
+                          message.isPlaying
+                              ? Icons.pause_circle_filled_rounded
+                              : Icons.play_circle_fill_rounded,
+                          color: _primary,
+                          size: 19,
+                        ),
                       const SizedBox(width: 6),
                       Text(
                         message.isPlaying ? strings.coachSpeaking : strings.listenCoachVoice,

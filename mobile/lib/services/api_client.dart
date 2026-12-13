@@ -2,6 +2,7 @@ import '../l10n/locale_controller.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -44,6 +45,7 @@ class ApiClient {
     return _request(
       () => _http.get(_uri(path, query), headers: _headers(accessToken)),
       const Duration(seconds: 25),
+      _decode,
     );
   }
 
@@ -60,15 +62,41 @@ class ApiClient {
         body: jsonEncode(body ?? const <String, dynamic>{}),
       ),
       timeout ?? const Duration(seconds: 45),
+      _decode,
     );
   }
 
-  Future<Map<String, dynamic>> _request(
+  Future<Uint8List> postAudio(
+    String path, {
+    required Map<String, dynamic> body,
+    required String? accessToken,
+  }) {
+    return _request(
+      () => _http.post(
+        _uri(path),
+        headers: {..._headers(accessToken), HttpHeaders.acceptHeader: 'audio/wav'},
+        body: jsonEncode(body),
+      ),
+      const Duration(seconds: 65),
+      (response) {
+        if (response.statusCode == 200 &&
+            response.headers['content-type']?.startsWith('audio/wav') == true &&
+            response.bodyBytes.isNotEmpty) {
+          return response.bodyBytes;
+        }
+        if (response.statusCode >= 400) _decode(response);
+        throw const ApiException('Could not read the audio response.');
+      },
+    );
+  }
+
+  Future<T> _request<T>(
     Future<http.Response> Function() send,
     Duration timeout,
+    T Function(http.Response) decode,
   ) async {
     try {
-      return _decode(await send().timeout(timeout));
+      return decode(await send().timeout(timeout));
     } on ApiException {
       rethrow;
     } on TimeoutException {

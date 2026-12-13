@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'api_client.dart';
@@ -69,6 +70,14 @@ class NisrService {
       accessToken: _auth.accessToken,
     );
     return NisrContext.fromJson(response);
+  }
+
+  Future<Uint8List> synthesizeSpeech(String text) {
+    return _api.postAudio(
+      '/api/nisr/speech',
+      accessToken: _auth.accessToken,
+      body: {'text': text},
+    );
   }
 
   Future<NisrReply> ask({

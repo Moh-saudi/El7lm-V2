@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authorizeUser } from '@/lib/api/user-auth';
 import { loadNisrPlayerContext, NisrContextError } from '@/lib/nisr/player-context';
 import { generateNvidiaReply, NvidiaHttpError } from '@/lib/nisr/nvidia-chat';
+import { pcmToWavBuffer, synthesizeNisrSpeech } from '@/lib/nisr/speech';
 import { buildSystemInstruction, extractAnswer, type NisrLocale as Locale } from '@/lib/nisr/text-prompt';
 import { rateLimiter } from '@/lib/security/rate-limit';
 
@@ -25,24 +26,6 @@ function cleanText(value: unknown): string {
   return typeof value === 'string'
     ? value.replace(/[\u0000-\u001F\u007F]/g, ' ').trim()
     : '';
-}
-
-function pcmToWavBuffer(pcmBuf: Buffer, sampleRate = 16000, channels = 1): Buffer {
-  const header = Buffer.alloc(44);
-  header.write('RIFF', 0);
-  header.writeUInt32LE(36 + pcmBuf.length, 4);
-  header.write('WAVE', 8);
-  header.write('fmt ', 12);
-  header.writeUInt32LE(16, 16);
-  header.writeUInt16LE(1, 20); // PCM format
-  header.writeUInt16LE(channels, 22); // Channels (mono)
-  header.writeUInt32LE(sampleRate, 24); // Sample rate (16kHz)
-  header.writeUInt32LE(sampleRate * channels * 2, 28); // Byte rate
-  header.writeUInt16LE(channels * 2, 32); // Block align
-  header.writeUInt16LE(16, 34); // Bits per sample
-  header.write('data', 36);
-  header.writeUInt32LE(pcmBuf.length, 40);
-  return Buffer.concat([header, pcmBuf]);
 }
 
 function formatPlayerSummary(ctx: import('@/lib/nisr/player-context').NisrPlayerContext): string {
@@ -443,88 +426,20 @@ export async function POST(request: NextRequest) {
 
     let audioBase64Reply: string | undefined;
     let ttsDurationMs = 0;
-    // Generate voice speech whenever user sends voice OR explicitly requests audio
-    if (apiKey && !request.signal.aborted && (hasAudio || body.wantAudio === true)) {
-      const ttsStartTime = performance.now();
-      try {
-        // Extract natural, punchy speech: first complete thought/sentence(s) (up to ~260 chars)
-        let spokenText = answer.replace(/[*_#`"\n]+/g, ' ').replace(/\s+/g, ' ').trim();
-        const sliceZone = spokenText.slice(0, 260);
-        const bestCut = Math.max(
-          sliceZone.lastIndexOf('.'),
-          sliceZone.lastIndexOf('!'),
-          sliceZone.lastIndexOf('؟')
-        );
-        if (bestCut > 60) {
-          spokenText = spokenText.slice(0, bestCut + 1).trim();
-        } else {
-          spokenText = spokenText.slice(0, 220).trim();
+    // Older clients can still receive audio with the chat response.
+    if (apiKey && !request.signal.aborted && (body.wantAudio === true || (hasAudio && body.wantAudio !== false))) {
+      const start = performance.now();
+      const budgetMs = Math.floor(totalStartTime + 27_000 - start);
+      if (budgetMs > 0) {
+        try {
+          const wav = await synthesizeNisrSpeech(answer, apiKey, request.signal, budgetMs);
+          // Keep the legacy JSON response below Vercel's 4.5 MB response limit.
+          if (wav && wav.length <= 3_200_000) audioBase64Reply = wav.toString('base64');
+        } catch (error) {
+          console.warn('[nisr] TTS error:', error instanceof Error ? error.name : 'unknown');
         }
-
-        const ttsModels = [
-          'gemini-3.8-flash-lite-tts',
-          'gemini-3.1-flash-tts-preview',
-          'gemini-2.5-flash-preview-tts',
-          'gemini-3.8-flash-tts',
-        ];
-
-        for (const ttsModel of ttsModels) {
-          const ttsController = new AbortController();
-          const ttsTimeout = setTimeout(() => ttsController.abort(), 3_500);
-          try {
-            const ttsRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${ttsModel}:generateContent?key=${apiKey}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: spokenText }] }],
-                generationConfig: {
-                  responseModalities: ['AUDIO'],
-                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } },
-                },
-              }),
-              signal: ttsController.signal,
-            });
-            clearTimeout(ttsTimeout);
-
-            if (ttsRes.ok) {
-              const ttsData = await ttsRes.json();
-              const inlineAudio = ttsData.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-              if (inlineAudio?.data) {
-                if (inlineAudio.mimeType && inlineAudio.mimeType.toLowerCase().includes('wav')) {
-                  audioBase64Reply = inlineAudio.data;
-                } else {
-                  const pcmBuf = Buffer.from(inlineAudio.data, 'base64');
-                  const header = Buffer.alloc(44);
-                  header.write('RIFF', 0);
-                  header.writeUInt32LE(36 + pcmBuf.length, 4);
-                  header.write('WAVE', 8);
-                  header.write('fmt ', 12);
-                  header.writeUInt32LE(16, 16);
-                  header.writeUInt16LE(1, 20); // PCM
-                  header.writeUInt16LE(1, 22); // mono
-                  header.writeUInt32LE(24000, 24); // 24kHz
-                  header.writeUInt32LE(48000, 28); // byte rate (24000 * 1 * 2)
-                  header.writeUInt16LE(2, 32); // block align
-                  header.writeUInt16LE(16, 34); // bits per sample
-                  header.write('data', 36);
-                  header.writeUInt32LE(pcmBuf.length, 40);
-                  audioBase64Reply = Buffer.concat([header, pcmBuf]).toString('base64');
-                }
-                break;
-              }
-            } else {
-              console.warn(`[nisr] TTS model ${ttsModel} returned status:`, ttsRes.status);
-            }
-          } catch (innerErr) {
-            console.warn(`[nisr] TTS model ${ttsModel} failed:`, innerErr instanceof Error ? innerErr.message : innerErr);
-          } finally {
-            clearTimeout(ttsTimeout);
-          }
-        }
-      } catch (e) {
-        console.warn('[nisr] TTS generation non-critical error:', e instanceof Error ? e.message : e);
       }
-      ttsDurationMs = Math.round(performance.now() - ttsStartTime);
+      ttsDurationMs = Math.round(performance.now() - start);
     }
 
     const totalDurationMs = Math.round(performance.now() - totalStartTime);
