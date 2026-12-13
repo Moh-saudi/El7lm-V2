@@ -1,4 +1,5 @@
 const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
+const BOLT_MODEL = 'nvidia/nemotron-3.5-bolt-e4b';
 
 export class NvidiaHttpError extends Error {
   constructor(readonly status: number, readonly validationDetail?: string) {
@@ -14,20 +15,35 @@ export async function generateNvidiaReply(options: {
   signal: AbortSignal;
   includeValidationDetail?: boolean;
 }): Promise<string> {
+  const isBolt = options.model === BOLT_MODEL;
+  const generation = isBolt
+    ? {
+      messages: [{ role: 'user', content: `${options.systemInstruction}\n\n${options.prompt}` }],
+      temperature: 1,
+      top_p: 0.95,
+      seed: 42,
+      stream: true,
+      parallel_tool_calls: true,
+      chat_template_kwargs: { enable_thinking: true },
+    }
+    : {
+      messages: [
+        { role: 'system', content: options.systemInstruction },
+        { role: 'user', content: options.prompt },
+      ],
+      temperature: 0.7,
+    };
   const response = await fetch(NVIDIA_CHAT_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${options.apiKey}`,
+      Accept: isBolt ? 'text/event-stream' : 'application/json',
     },
     body: JSON.stringify({
       model: options.model,
-      messages: [
-        { role: 'system', content: options.systemInstruction },
-        { role: 'user', content: options.prompt },
-      ],
       max_tokens: 1024,
-      temperature: 0.7,
+      ...generation,
     }),
     signal: options.signal,
   });
@@ -51,7 +67,44 @@ export async function generateNvidiaReply(options: {
     throw new NvidiaHttpError(response.status, validationDetail);
   }
 
+  if (isBolt && response.headers.get('content-type')?.includes('text/event-stream')) {
+    return readStreamedReply(response);
+  }
+
   const data = await response.json();
   const answer = data?.choices?.[0]?.message?.content;
   return typeof answer === 'string' ? answer.trim() : '';
+}
+
+async function readStreamedReply(response: Response): Promise<string> {
+  if (!response.body) return '';
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = '';
+  let answer = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      const events = (pending + (value ?? '')).split(/\r?\n\r?\n/);
+      pending = done ? '' : events.pop() ?? '';
+
+      for (const event of events) {
+        const data = event.split(/\r?\n/)
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trimStart())
+          .join('\n');
+        if (!data) continue;
+        if (data.trim() === '[DONE]') return answer.trim();
+
+        const payload = JSON.parse(data);
+        if (payload?.error) throw new Error('NVIDIA stream failed');
+        const content = payload?.choices?.[0]?.delta?.content;
+        if (typeof content === 'string') answer += content;
+      }
+      if (done) return answer.trim();
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
 }
