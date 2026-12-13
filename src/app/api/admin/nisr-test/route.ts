@@ -79,7 +79,13 @@ export async function POST(request: NextRequest) {
         return { provider, model, durationMs, error: 'انتهت مهلة الاختبار (10 ثوانٍ).' };
       }
       if (error instanceof ProviderHttpError || error instanceof NvidiaHttpError) {
-        return { provider, model, durationMs, error: `خطأ من المزود (HTTP ${error.status}).` };
+        return {
+          provider,
+          model,
+          durationMs,
+          error: `خطأ من المزود (HTTP ${error.status}).`,
+          detail: error instanceof NvidiaHttpError ? error.validationDetail : undefined,
+        };
       }
       return { provider, model, durationMs, error: 'تعذر الاتصال بالمزود.' };
     }
@@ -87,7 +93,9 @@ export async function POST(request: NextRequest) {
 
   const results = await Promise.all([
     measure('NVIDIA', nvidiaModel, nvidiaKey && nvidiaModel
-      ? (signal) => generateNvidiaReply({ apiKey: nvidiaKey, model: nvidiaModel, systemInstruction, prompt, signal })
+      ? (signal) => generateNvidiaReply({
+        apiKey: nvidiaKey, model: nvidiaModel, systemInstruction, prompt, signal, includeValidationDetail: true,
+      })
       : undefined),
     measure('Gemini', geminiModel, geminiKey ? async (signal) => {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`, {

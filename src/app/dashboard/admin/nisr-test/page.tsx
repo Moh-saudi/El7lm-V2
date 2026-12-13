@@ -15,6 +15,7 @@ type ComparisonResult = {
   durationMs?: number;
   answer?: string;
   error?: string;
+  detail?: string;
 };
 
 export default function NisrTestPage() {
@@ -104,9 +105,12 @@ export default function NisrTestPage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {result.durationMs !== undefined && (
-                    <p className="text-sm text-muted-foreground">زمن اكتمال الرد {result.durationMs.toLocaleString('ar')} مللي ثانية</p>
+                    <p className="text-sm text-muted-foreground">
+                      {result.error ? 'زمن ظهور الخطأ' : 'زمن اكتمال الرد'} {result.durationMs.toLocaleString('ar')} مللي ثانية
+                    </p>
                   )}
                   {result.error && <p className="text-sm text-destructive">{result.error}</p>}
+                  {result.detail && <p dir="auto" className="break-words text-sm text-muted-foreground">{result.detail}</p>}
                   {result.answer && <p dir="auto" className="whitespace-pre-wrap break-words leading-relaxed">{result.answer}</p>}
                 </CardContent>
               </Card>
