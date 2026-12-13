@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { withPrivateResponseHeaders } from '@/lib/api/admin-auth';
-import { generateNvidiaReply, NvidiaHttpError } from '@/lib/nisr/nvidia-chat';
+import { generateNvidiaReply, NvidiaEmptyReplyError, NvidiaHttpError } from '@/lib/nisr/nvidia-chat';
 import { buildSystemInstruction, extractAnswer } from '@/lib/nisr/text-prompt';
 import { rateLimiter } from '@/lib/security/rate-limit';
 
@@ -77,6 +77,14 @@ export async function POST(request: NextRequest) {
       const durationMs = Math.round(performance.now() - start);
       if (timeout.aborted) {
         return { provider, model, durationMs, error: 'انتهت مهلة الاختبار (10 ثوانٍ).' };
+      }
+      if (error instanceof NvidiaEmptyReplyError) {
+        const details = {
+          'token-limit': 'وصل النموذج إلى حد التوليد قبل كتابة الإجابة.',
+          'reasoning-only': 'أعاد النموذج بيانات التفكير فقط، من دون إجابة.',
+          empty: 'انتهى الطلب بدون نص في حقل الإجابة.',
+        };
+        return { provider, model, durationMs, error: 'المزود لم يرجع ردًا نصيًا صالحًا.', detail: details[error.outcome] };
       }
       if (error instanceof ProviderHttpError || error instanceof NvidiaHttpError) {
         return {

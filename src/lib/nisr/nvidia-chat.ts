@@ -1,9 +1,16 @@
 const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const BOLT_MODEL = 'nvidia/nemotron-3.5-bolt-e4b';
+const LIGHTNING_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
 
 export class NvidiaHttpError extends Error {
   constructor(readonly status: number, readonly validationDetail?: string) {
     super(`NVIDIA returned HTTP ${status}`);
+  }
+}
+
+export class NvidiaEmptyReplyError extends Error {
+  constructor(readonly outcome: 'token-limit' | 'reasoning-only' | 'empty') {
+    super('NVIDIA returned no answer text');
   }
 }
 
@@ -32,6 +39,10 @@ export async function generateNvidiaReply(options: {
         { role: 'user', content: options.prompt },
       ],
       temperature: 0.7,
+      ...(options.model === LIGHTNING_MODEL && {
+        stream: false,
+        chat_template_kwargs: { enable_thinking: false },
+      }),
     };
   const response = await fetch(NVIDIA_CHAT_URL, {
     method: 'POST',
@@ -72,8 +83,12 @@ export async function generateNvidiaReply(options: {
   }
 
   const data = await response.json();
-  const answer = data?.choices?.[0]?.message?.content;
-  return typeof answer === 'string' ? answer.trim() : '';
+  const choice = data?.choices?.[0];
+  const answer = choice?.message?.content;
+  if (typeof answer === 'string' && answer.trim()) return answer.trim();
+  if (choice?.finish_reason === 'length') throw new NvidiaEmptyReplyError('token-limit');
+  if (choice?.message?.reasoning_content) throw new NvidiaEmptyReplyError('reasoning-only');
+  throw new NvidiaEmptyReplyError('empty');
 }
 
 async function readStreamedReply(response: Response): Promise<string> {
