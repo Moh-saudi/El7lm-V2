@@ -1,5 +1,11 @@
 const NVIDIA_CHAT_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 
+export class NvidiaHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`NVIDIA returned HTTP ${status}`);
+  }
+}
+
 export async function generateNvidiaReply(options: {
   apiKey: string;
   model: string;
@@ -26,8 +32,7 @@ export async function generateNvidiaReply(options: {
   });
 
   if (!response.ok) {
-    console.warn('[nisr] NVIDIA returned HTTP', response.status);
-    return '';
+    throw new NvidiaHttpError(response.status);
   }
 
   const data = await response.json();

@@ -11,6 +11,7 @@ import {
   BookOpen,
   Calendar,
   FileText,
+  FlaskConical,
   Megaphone,
   Plus,
   Settings,
@@ -135,6 +136,14 @@ export default function AdminDashboardPage() {
       href: "/dashboard/admin/reports",
       color: "bg-purple-500",
       badge: "التقارير"
+    },
+    {
+      title: "اختبار ردود الكابتن نسر",
+      description: "مقارنة ردود NVIDIA وGemini وزمن اكتمالها",
+      icon: FlaskConical,
+      href: "/dashboard/admin/nisr-test",
+      color: "bg-teal-600",
+      badge: "اختبار النماذج"
     },
     {
       title: "إعدادات النظام",
