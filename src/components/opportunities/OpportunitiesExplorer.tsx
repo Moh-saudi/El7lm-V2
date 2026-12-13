@@ -31,6 +31,7 @@ import { getCountryDisplayName, resolveCountryIso } from './countries';
 import { OpportunityCountryFlag } from './OpportunityCountryFlag';
 import { OpportunityCard } from './OpportunityCard';
 import { OpportunityDossier } from './OpportunityModals';
+import { OpportunitiesAuthGate } from './OpportunitiesAuthGate';
 
 export interface OpportunitiesExplorerProps {
   variant?: 'public' | 'dashboard';
@@ -126,6 +127,7 @@ export function OpportunitiesExplorer({
   const [selectedOpp, setSelectedOpp] = useState<Opportunity | null>(null);
   const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [gateLocked, setGateLocked] = useState(false);
 
   const syncUrlParams = (nextCountry: string, nextType: OpportunityType | 'all') => {
     const params = new URLSearchParams(searchParams.toString());
@@ -324,7 +326,20 @@ export function OpportunitiesExplorer({
       dir={isRTL ? 'rtl' : 'ltr'}
       className={`min-h-screen bg-slate-50 ${variant === 'public' ? 'pt-3 pb-14' : 'py-3 pb-14'}`}
     >
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 space-y-3">
+      {variant === 'public' && (
+        <OpportunitiesAuthGate
+          active={true}
+          locale={locale}
+          isRTL={isRTL}
+          onUnlockStateChange={setGateLocked}
+        />
+      )}
+
+      <div
+        className={`max-w-7xl mx-auto px-3 sm:px-5 space-y-3 transition-all duration-300 ${
+          variant === 'public' && gateLocked ? 'blur-[3px] pointer-events-none select-none' : ''
+        }`}
+      >
         {/* Single Compact Toolbar — Zero wasted vertical space */}
         <div className="bg-white rounded-xl border border-slate-200/90 px-3 py-2 flex flex-wrap items-center gap-2 shadow-2xs">
           {/* Compact Title + Count */}

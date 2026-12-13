@@ -12,6 +12,7 @@ import {
   normalizeOpportunityRecord,
 } from '@/components/opportunities/opportunity-utils';
 import { OpportunityDossier } from '@/components/opportunities/OpportunityModals';
+import { OpportunitiesAuthGate } from '@/components/opportunities/OpportunitiesAuthGate';
 
 const BACK_COPY: Record<string, { back: string }> = {
   ar: { back: 'العودة إلى جميع الفرص' },
@@ -30,6 +31,7 @@ export function OpportunityDetailClient({ initialOpportunity }: OpportunityDetai
   const { user, userData } = useAuth();
   const [isApplied, setIsApplied] = useState(false);
   const [autoOpenApply, setAutoOpenApply] = useState(false);
+  const [gateLocked, setGateLocked] = useState(false);
 
   const opportunity = normalizeOpportunityRecord(initialOpportunity, locale);
 
@@ -65,7 +67,19 @@ export function OpportunityDetailClient({ initialOpportunity }: OpportunityDetai
 
   return (
     <WebsiteShell title={opportunity.title || 'El7lm'}>
-      <div dir={isRTL ? 'rtl' : 'ltr'} className="bg-slate-50 py-3 pb-12 px-3 sm:px-4">
+      <OpportunitiesAuthGate
+        active={true}
+        locale={locale}
+        isRTL={isRTL}
+        onUnlockStateChange={setGateLocked}
+      />
+
+      <div
+        dir={isRTL ? 'rtl' : 'ltr'}
+        className={`bg-slate-50 py-3 pb-12 px-3 sm:px-4 transition-all duration-300 ${
+          gateLocked ? 'blur-[3px] pointer-events-none select-none' : ''
+        }`}
+      >
         <div className="max-w-3xl mx-auto space-y-2.5">
           <Link
             href="/explore"
