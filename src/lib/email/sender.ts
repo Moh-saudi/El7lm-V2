@@ -2,9 +2,7 @@ import { Resend } from 'resend';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { EmailType, EmailLog } from '@/types/email';
 
-// Initialize Resend with API Key
-// Initialize Resend with API Key (use fallback to prevent build errors)
-const resend = new Resend(process.env.RESEND_API_KEY || 're_123_build_fix');
+const DEFAULT_EMAIL_FROM = process.env.EMAIL_FROM || 'El7lm <noreply@el7lm.com>';
 
 export type { EmailType, EmailLog }; // Re-export for convenience if needed
 
@@ -20,17 +18,36 @@ export interface SendEmailOptions {
 }
 
 /**
- * Sends an email using Resend and logs the activity to Firestore.
+ * Sends an email using Resend and logs the activity.
  */
 export async function sendEmail(options: SendEmailOptions): Promise<{ success: boolean; id?: string; error?: any }> {
     const { to, subject, html, text, type, userId, userName, metadata } = options;
 
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+        const missingErr = 'RESEND_API_KEY is not configured';
+        console.error('❌ [EmailService]', missingErr);
+        await logEmail({
+            to,
+            subject,
+            type,
+            status: 'failed',
+            error: missingErr,
+            userId,
+            userName,
+            metadata
+        });
+        return { success: false, error: { message: missingErr } };
+    }
+
+    const resend = new Resend(apiKey);
     console.log(`📧 [EmailService] Preparing to send '${type}' email to ${to}`);
 
     try {
-        // 1. Send via Resend
+        // 1. Send via Resend using verified domain
         const { data, error } = await resend.emails.send({
-            from: 'منصة الحلم <onboarding@resend.dev>', // استخدام نطاق الاختبار المضمون
+            from: DEFAULT_EMAIL_FROM,
+            replyTo: 'info@el7lm.com',
             to,
             subject,
             html,

@@ -7,7 +7,7 @@ import { isRecordOwner } from '@/lib/api/record-ownership';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const resend = new Resend(process.env.RESEND_API_KEY || 're_123_build_fix');
+const DEFAULT_EMAIL_FROM = process.env.EMAIL_FROM || 'El7lm <noreply@el7lm.com>';
 
 const TABLES = [
   'invoices', 'geidea_payments', 'bulkPayments', 'bulk_payments',
@@ -224,13 +224,19 @@ export async function POST(
       return NextResponse.json({ error: 'Forbidden email recipient' }, { status: 403 });
     }
 
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json({ error: 'RESEND_API_KEY is not configured' }, { status: 500 });
+    }
+    const resend = new Resend(apiKey);
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://el7lm.com';
     const invoiceUrl = `${baseUrl}/invoice/${invoiceId}`;
     const html = buildInvoiceHTML(rec, invoiceUrl);
 
     const { data, error } = await resend.emails.send({
-      from: 'منصة الحلم <noreply@el7lm.com>',
+      from: DEFAULT_EMAIL_FROM,
       to: targetEmail,
+      replyTo: 'info@el7lm.com',
       subject: `فاتورة رقم ${rec.invoiceNumber} - منصة الحلم`,
       html,
     });

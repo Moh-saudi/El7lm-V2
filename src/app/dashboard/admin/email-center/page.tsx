@@ -52,7 +52,7 @@ export default async function EmailCenterPage() {
     const stats = await getEmailStats();
 
     const config = {
-        sender: 'onboarding@resend.dev',
+        sender: process.env.EMAIL_FROM || 'El7lm <noreply@el7lm.com>',
         provider: 'Resend',
         isConnected: !!process.env.RESEND_API_KEY,
         environment: process.env.NODE_ENV,
