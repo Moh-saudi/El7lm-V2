@@ -75,7 +75,7 @@ class NisrService {
     required String locale,
     String? message,
     List<int>? audioBytes,
-    bool wantAudio = true,
+    bool wantAudio = false,
   }) async {
     try {
       final response = await _api.post(

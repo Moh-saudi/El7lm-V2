@@ -1096,6 +1096,7 @@ class _NisrHomeScreenState extends State<NisrHomeScreen>
         locale: context.languageCode,
         message: txt,
         audioBytes: rawPcmAudio,
+        wantAudio: hasAudio,
       );
       if (!mounted) return;
 

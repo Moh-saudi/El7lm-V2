@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeUser } from '@/lib/api/user-auth';
 import { loadNisrPlayerContext, NisrContextError } from '@/lib/nisr/player-context';
+import { generateNvidiaReply } from '@/lib/nisr/nvidia-chat';
 import { rateLimiter } from '@/lib/security/rate-limit';
 
 export const runtime = 'nodejs';
@@ -325,7 +326,11 @@ export async function POST(request: NextRequest) {
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return failure('NISR_NOT_CONFIGURED', 503);
+  const nvidiaKey = process.env.NVIDIA_API_KEY?.trim();
+  const nvidiaModel = process.env.NVIDIA_NISR_MODEL?.trim();
+  const searchEnabled = process.env.GEMINI_ENABLE_SEARCH === 'true';
+  const useNvidia = !hasAudio && body.wantAudio !== true && !searchEnabled && Boolean(nvidiaKey && nvidiaModel);
+  if (!apiKey && !useNvidia) return failure('NISR_NOT_CONFIGURED', 503);
 
   try {
     let playerContext: import('@/lib/nisr/player-context').NisrPlayerContext;
@@ -423,12 +428,40 @@ export async function POST(request: NextRequest) {
     let answer = '';
     let successfulModel: string | null = null;
     let failedAttempts = 0;
+    let nvidiaDurationMs = 0;
+    const trialDeadline = totalStartTime + 22_000;
+    if (useNvidia && nvidiaKey && nvidiaModel) {
+      const started = performance.now();
+      const timeoutMs = Math.min(4_000, Math.floor(trialDeadline - started));
+      if (timeoutMs > 0) {
+        const coachingContext = [
+          playerContext.position && `Primary position: ${playerContext.position}`,
+          playerContext.secondaryPosition && `Secondary position: ${playerContext.secondaryPosition}`,
+          playerContext.preferredFoot && `Preferred foot: ${playerContext.preferredFoot}`,
+        ].filter(Boolean).join('\n');
+        try {
+          answer = await generateNvidiaReply({
+            apiKey: nvidiaKey,
+            model: nvidiaModel,
+            systemInstruction: sysInstruction,
+            prompt: `${currentDateContext}[Player Question/Request]:\n${message}\n\n[Coaching context]:\n${coachingContext}`,
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
+          });
+          if (answer) successfulModel = `nvidia:${nvidiaModel}`;
+        } catch (error) {
+          console.warn('[nisr] NVIDIA request failed:', error instanceof Error ? error.name : 'unknown');
+        }
+        if (!answer) failedAttempts++;
+        nvidiaDurationMs = Math.round(performance.now() - started);
+      }
+    }
     const geminiStartTime = performance.now();
 
-    for (const candModel of candidateModels) {
+    for (const candModel of apiKey && !answer ? candidateModels : []) {
+      if (request.signal.aborted) break;
       // 1. Google Search Grounding is strictly opt-in (requires a paid billing account)
       // When false/unset, Nisr runs 100% free with lightning-fast native football intelligence
-      if (!hasAudio && process.env.GEMINI_ENABLE_SEARCH === 'true') {
+      if (!hasAudio && searchEnabled) {
         const searchController = new AbortController();
         const searchTimeout = setTimeout(() => searchController.abort(), 4_000);
         try {
@@ -466,7 +499,10 @@ export async function POST(request: NextRequest) {
       }
 
       const maxOutputTokens = hasAudio ? 320 : 1024;
-      const modelTimeoutMs = hasAudio ? 5_000 : 7_000;
+      const modelTimeoutMs = useNvidia
+        ? Math.min(7_000, Math.floor(trialDeadline - performance.now()))
+        : hasAudio ? 5_000 : 7_000;
+      if (modelTimeoutMs <= 0) break;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), modelTimeoutMs);
       try {
@@ -517,7 +553,7 @@ export async function POST(request: NextRequest) {
     let audioBase64Reply: string | undefined;
     let ttsDurationMs = 0;
     // Generate voice speech whenever user sends voice OR explicitly requests audio
-    if (hasAudio || body.wantAudio === true) {
+    if (apiKey && !request.signal.aborted && (hasAudio || body.wantAudio === true)) {
       const ttsStartTime = performance.now();
       try {
         // Extract natural, punchy speech: first complete thought/sentence(s) (up to ~260 chars)
@@ -604,7 +640,7 @@ export async function POST(request: NextRequest) {
 
     // Logging timing metrics to console without affecting behavior or response
     console.log(
-      `[nisr-timing] total=${totalDurationMs}ms | auth=${authDurationMs}ms | playerContext=${contextDurationMs}ms | gemini=${geminiDurationMs}ms (model=${successfulModel ?? 'none'}, failedAttempts=${failedAttempts}, localFallback=${usedLocalFallback}) | tts=${ttsDurationMs}ms`
+      `[nisr-timing] total=${totalDurationMs}ms | auth=${authDurationMs}ms | playerContext=${contextDurationMs}ms | nvidia=${nvidiaDurationMs}ms | gemini=${geminiDurationMs}ms (model=${successfulModel ?? 'none'}, failedAttempts=${failedAttempts}, localFallback=${usedLocalFallback}) | tts=${ttsDurationMs}ms`
     );
 
     return NextResponse.json(
