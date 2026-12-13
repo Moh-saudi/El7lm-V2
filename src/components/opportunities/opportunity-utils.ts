@@ -9,12 +9,48 @@ import {
   Globe2,
   type LucideIcon,
 } from 'lucide-react';
-import { Opportunity, OpportunityType } from '@/types/opportunities';
+import {
+  OPPORTUNITY_TYPE_VALUES,
+  Opportunity,
+  OpportunityFeeBasis,
+  OpportunityFeeStatus,
+  OpportunityType,
+} from '@/types/opportunities';
 import { normalizeCanonicalE164Phone } from '@/lib/validation/phone-validation';
+import { resolveCountryIso } from './countries';
 
 export const EL7LM_PLAY_STORE_URL =
   'https://play.google.com/store/apps/details?id=com.el7lm.el7lm_mobile&pcampaignid=web_share';
 export const GUEST_APPLIED_STORAGE_KEY = 'el7lm_guest_applied_opps';
+
+export const OPPORTUNITY_CURRENCIES = [
+  'EUR',
+  'USD',
+  'GBP',
+  'NOK',
+  'SEK',
+  'DKK',
+  'CHF',
+  'SAR',
+  'AED',
+  'QAR',
+  'EGP',
+  'KWD',
+  'MAD',
+] as const;
+
+export const OPPORTUNITY_FEE_BASES: OpportunityFeeBasis[] = [
+  'per_player',
+  'per_team',
+  'per_person',
+];
+
+export function isValidOpportunityType(val: unknown): val is OpportunityType {
+  return (
+    typeof val === 'string' &&
+    (OPPORTUNITY_TYPE_VALUES as readonly string[]).includes(val)
+  );
+}
 
 export interface OpportunityTypeVisual {
   icon: LucideIcon;
@@ -134,6 +170,145 @@ export function getOpportunityTypeLabel(type: string, locale = 'ar'): string {
   return visual[code] || visual.en || visual.ar;
 }
 
+const FEE_TRANSLATIONS: Record<
+  string,
+  {
+    free: string;
+    unknown: string;
+    from: string;
+    per_player: string;
+    per_team: string;
+    per_person: string;
+  }
+> = {
+  ar: {
+    free: 'مجانية (Free)',
+    unknown: 'الرسوم تحددها الجهة المنظمة',
+    from: 'تبدأ من',
+    per_player: 'لكل لاعب',
+    per_team: 'لكل فريق',
+    per_person: 'لكل شخص',
+  },
+  en: {
+    free: 'Free',
+    unknown: 'Fees set by organizer',
+    from: 'From',
+    per_player: 'per player',
+    per_team: 'per team',
+    per_person: 'per person',
+  },
+  fr: {
+    free: 'Gratuit',
+    unknown: "Frais fixés par l'organisateur",
+    from: 'À partir de',
+    per_player: 'par joueur',
+    per_team: 'par équipe',
+    per_person: 'par personne',
+  },
+  es: {
+    free: 'Gratis',
+    unknown: 'Tarifas fijadas por el organizador',
+    from: 'Desde',
+    per_player: 'por jugador',
+    per_team: 'por equipo',
+    per_person: 'por persona',
+  },
+  pt: {
+    free: 'Grátis',
+    unknown: 'Taxas definidas pelo organizador',
+    from: 'A partir de',
+    per_player: 'por jogador',
+    per_team: 'por equipa',
+    per_person: 'por pessoa',
+  },
+};
+
+export function getFeeBasisLabel(basis: OpportunityFeeBasis | undefined, locale = 'ar'): string {
+  if (!basis) return '';
+  const t = FEE_TRANSLATIONS[locale.slice(0, 2).toLowerCase()] || FEE_TRANSLATIONS.en;
+  return t[basis] || '';
+}
+
+export interface ResolvedFeeInfo {
+  status: OpportunityFeeStatus;
+  amount?: number;
+  currency: string;
+  basis?: OpportunityFeeBasis;
+  isFrom: boolean;
+}
+
+export function resolveFeeInfo(raw: Partial<Opportunity> & Record<string, any>): ResolvedFeeInfo {
+  const rawAmount: unknown = raw.feeAmount ?? raw.fee;
+  const parsedAmount =
+    rawAmount !== null && rawAmount !== undefined && String(rawAmount).trim() !== ''
+      ? Number(rawAmount)
+      : NaN;
+  const hasPositiveAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const currency = String(raw.feeCurrency || raw.currency || 'EUR').trim().toUpperCase() || 'EUR';
+  const basisRaw = String(raw.feeBasis || '').trim();
+  const basis: OpportunityFeeBasis | undefined =
+    basisRaw === 'per_team' || basisRaw === 'per_person' || basisRaw === 'per_player'
+      ? basisRaw
+      : undefined;
+  const isFrom = Boolean(raw.isFrom);
+
+  if (raw.feeStatus === 'free') {
+    return { status: 'free', currency, isFrom: false };
+  }
+  if (raw.feeStatus === 'paid' && hasPositiveAmount) {
+    return { status: 'paid', amount: parsedAmount, currency, basis, isFrom };
+  }
+  if (!raw.feeStatus && raw.isPaid === true && hasPositiveAmount) {
+    return { status: 'paid', amount: parsedAmount, currency, basis, isFrom };
+  }
+  return { status: 'unknown', currency, isFrom: false };
+}
+
+export function formatFeeBadge(
+  opp: Partial<Opportunity> & Record<string, any>,
+  locale = 'ar',
+): {
+  status: OpportunityFeeStatus;
+  text: string;
+  shortText: string;
+  badgeCls: string;
+} {
+  const code = locale.slice(0, 2).toLowerCase();
+  const t = FEE_TRANSLATIONS[code] || FEE_TRANSLATIONS.en;
+  const info = resolveFeeInfo(opp);
+
+  if (info.status === 'free') {
+    return {
+      status: 'free',
+      text: code === 'ar' ? 'Free · مجانية' : t.free,
+      shortText: code === 'ar' ? 'مجانية' : t.free,
+      badgeCls: 'bg-emerald-600 text-white border border-emerald-500',
+    };
+  }
+
+  if (info.status === 'paid' && info.amount) {
+    const formattedAmount = Number.isInteger(info.amount)
+      ? info.amount.toLocaleString('en-US')
+      : String(info.amount);
+    const core = `${formattedAmount} ${info.currency}`;
+    const withPrefix = info.isFrom ? `${t.from} ${core}` : core;
+    const basisText = info.basis ? ` · ${t[info.basis]}` : '';
+    return {
+      status: 'paid',
+      text: `${withPrefix}${basisText}`,
+      shortText: withPrefix,
+      badgeCls: 'bg-slate-900/90 text-amber-300 border border-amber-400/40',
+    };
+  }
+
+  return {
+    status: 'unknown',
+    text: t.unknown,
+    shortText: t.unknown,
+    badgeCls: 'bg-slate-800/90 text-slate-100 border border-slate-600/60',
+  };
+}
+
 export function normalizeOpportunityRecord(raw: Record<string, any>, locale = 'ar'): Opportunity {
   const meta = (raw.metadata && typeof raw.metadata === 'object' ? raw.metadata : {}) as Record<string, any>;
   const merged: Record<string, any> = { ...meta, ...raw };
@@ -157,6 +332,8 @@ export function normalizeOpportunityRecord(raw: Record<string, any>, locale = 'a
 
   const deadline = String(merged.applicationDeadline || merged.deadline || meta.applicationDeadline || '');
   const organizerFallback = langCode === 'ar' ? 'منصة الحلم' : 'El7lm Platform';
+  const resolvedIso = resolveCountryIso(merged.countryCode || merged.country);
+  const feeInfo = resolveFeeInfo(merged);
 
   return {
     ...merged,
@@ -168,7 +345,7 @@ export function normalizeOpportunityRecord(raw: Record<string, any>, locale = 'a
       ? String(merged.organizerSocialUrl).trim()
       : undefined,
     organizerLogo: merged.organizerLogo ? String(merged.organizerLogo).trim() : undefined,
-    opportunityType: (merged.opportunityType in OPPORTUNITY_TYPE_VISUALS
+    opportunityType: (isValidOpportunityType(merged.opportunityType)
       ? merged.opportunityType
       : 'trial') as OpportunityType,
     title: String(merged.title || '').trim(),
@@ -184,11 +361,17 @@ export function normalizeOpportunityRecord(raw: Record<string, any>, locale = 'a
     ageMax: merged.ageMax ? Number(merged.ageMax) : undefined,
     requirements: merged.requirements ? String(merged.requirements).trim() : undefined,
     location: merged.location ? String(merged.location).trim() : undefined,
-    country: merged.country ? String(merged.country).trim() : undefined,
+    country: resolvedIso || (merged.country ? String(merged.country).trim() : undefined),
+    countryCode: resolvedIso || undefined,
     city: merged.city ? String(merged.city).trim() : undefined,
-    isPaid: Boolean(merged.isPaid ?? meta.isPaid),
-    fee: merged.fee !== undefined ? Number(merged.fee) : undefined,
-    currency: String(merged.currency || meta.currency || 'USD'),
+    feeStatus: feeInfo.status,
+    feeAmount: feeInfo.amount,
+    feeCurrency: feeInfo.currency,
+    feeBasis: feeInfo.basis,
+    isFrom: feeInfo.isFrom,
+    isPaid: feeInfo.status === 'paid',
+    fee: feeInfo.amount,
+    currency: feeInfo.currency,
     providesAccommodation: Boolean(merged.providesAccommodation ?? meta.providesAccommodation),
     providesMeals: Boolean(merged.providesMeals ?? meta.providesMeals),
     providesTransport: Boolean(merged.providesTransport ?? meta.providesTransport),

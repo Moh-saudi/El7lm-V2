@@ -5,6 +5,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { authorizeUser } from '@/lib/api/user-auth';
 import { translateOpportunityFields } from '@/lib/services/translation-service';
+import { getCountryMatchVariants } from '@/components/opportunities/countries';
+import {
+  OpportunityValidationError,
+  isValidOpportunityTypeValue,
+  sanitizeOpportunityPayload,
+} from '@/lib/opportunities/sanitize';
 
 // الأعمدة الموجودة فعلاً في الجدول
 const DB_COLUMNS = new Set([
@@ -71,17 +77,8 @@ export async function GET(request: NextRequest) {
     let query = db.from('opportunities').select(PUBLIC_COLUMNS);
 
     if (id) {
-      let canPreviewInactive = false;
-      try {
-        const auth = await authorizeUser(request);
-        if (auth.ok) canPreviewInactive = true;
-      } catch {
-        // Public visitor
-      }
-      query = query.eq('id', id) as typeof query;
-      if (!canPreviewInactive) {
-        query = query.eq('status', 'active').eq('isActive', true) as typeof query;
-      }
+      // Public detail lookup: strictly active + published only (draft/hidden NEVER returned)
+      query = query.eq('id', id).eq('status', 'active').eq('isActive', true) as typeof query;
     } else if (explore || !organizerId) {
       // Public explore: only active opportunities
       query = query.eq('status', 'active').eq('isActive', true) as typeof query;
@@ -105,8 +102,23 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    if (type) query = query.eq('opportunityType', type) as typeof query;
-    if (country) query = query.eq('country', country) as typeof query;
+    if (type) {
+      if (!isValidOpportunityTypeValue(type)) {
+        return NextResponse.json(
+          { error: 'Invalid opportunityType', data: [] },
+          { status: 400 },
+        );
+      }
+      query = query.eq('opportunityType', type) as typeof query;
+    }
+    if (country) {
+      const variants = getCountryMatchVariants(country);
+      if (variants.length > 0) {
+        query = query.in('country', variants) as typeof query;
+      } else {
+        query = query.eq('country', country) as typeof query;
+      }
+    }
 
     // Apply ordering and pagination limit
     const { data, error } = await query
@@ -115,7 +127,7 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       console.error('[/api/opportunities GET] error:', error);
-      if (explore) {
+      if (explore && !id) {
         return NextResponse.json({ data: [] });
       }
       return NextResponse.json({ error: error.message, code: error.code }, { status: 500 });
@@ -135,9 +147,18 @@ export async function GET(request: NextRequest) {
       return item;
     });
 
-    const cacheHeaders = explore
-      ? { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120' }
-      : { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30' };
+    if (id && merged.length === 0) {
+      return NextResponse.json(
+        { error: 'Opportunity not found', data: [] },
+        { status: 404, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+
+    const cacheHeaders = id
+      ? { 'Cache-Control': 'no-store' }
+      : explore
+        ? { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120' }
+        : { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=30' };
 
     return NextResponse.json(
       { data: merged, pagination: { limit, offset, count: merged.length } },
@@ -156,23 +177,28 @@ export async function POST(request: NextRequest) {
   const authorization = await authorizeUser(request);
   if (!authorization.ok) return authorization.response;
   try {
-    const body = await request.json();
+    const rawBody = await request.json();
+    const body = sanitizeOpportunityPayload(rawBody, { isPatch: false });
     const db = getSupabaseAdmin();
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
 
     // Auto-generate translations for non-Arabic locales
-    let translations = body.metadata?.translations || body.translations;
+    let translations = (body.metadata as any)?.translations || body.translations;
     if (!translations && body.title) {
       try {
-        translations = await translateOpportunityFields(body.title, body.description, body.requirements);
+        translations = await translateOpportunityFields(
+          String(body.title),
+          body.description ? String(body.description) : undefined,
+          body.requirements ? String(body.requirements) : undefined,
+        );
       } catch (tErr) {
         console.warn('[/api/opportunities POST] auto-translate error:', tErr);
       }
     }
 
     const metadata = {
-      ...(body.metadata || {}),
+      ...((body.metadata as Record<string, unknown>) || {}),
       ...(translations ? { translations } : {}),
     };
 
@@ -194,7 +220,8 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ id });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const status = err instanceof OpportunityValidationError ? err.status : 500;
+    return NextResponse.json({ error: err.message }, { status });
   }
 }
 
@@ -202,8 +229,9 @@ export async function PATCH(request: NextRequest) {
   const authorization = await authorizeUser(request);
   if (!authorization.ok) return authorization.response;
   try {
-    const { id, organizerId: _ignoredOrganizerId, ...updates } = await request.json();
+    const { id, organizerId: _ignoredOrganizerId, ...rawUpdates } = await request.json();
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+    const updates = sanitizeOpportunityPayload(rawUpdates, { isPatch: true });
     const db = getSupabaseAdmin();
 
     const { data: existingRow } = await db
@@ -222,7 +250,7 @@ export async function PATCH(request: NextRequest) {
         : {};
 
     // Auto-generate translations if title/description changed
-    let translations = updates.metadata?.translations || updates.translations;
+    let translations = (updates.metadata as any)?.translations || updates.translations;
     const textChanged =
       ('title' in updates && updates.title !== existingRow.title) ||
       ('description' in updates && updates.description !== existingRow.description) ||
@@ -242,7 +270,7 @@ export async function PATCH(request: NextRequest) {
 
     const metadata = {
       ...existingMeta,
-      ...(updates.metadata && typeof updates.metadata === 'object' ? updates.metadata : {}),
+      ...(updates.metadata && typeof updates.metadata === 'object' ? (updates.metadata as Record<string, unknown>) : {}),
       ...(translations ? { translations } : {}),
     };
 
@@ -255,7 +283,8 @@ export async function PATCH(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const status = err instanceof OpportunityValidationError ? err.status : 500;
+    return NextResponse.json({ error: err.message }, { status });
   }
 }
 

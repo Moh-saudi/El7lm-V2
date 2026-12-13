@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { authorizeAdmin } from '@/lib/api/admin-auth';
 import { translateOpportunityFields } from '@/lib/services/translation-service';
+import {
+  OpportunityValidationError,
+  sanitizeOpportunityPayload,
+} from '@/lib/opportunities/sanitize';
 
 const DB_COLUMNS = [
   'id', 'organizerId', 'organizerName', 'organizerType', 'organizerAvatar', 
@@ -77,23 +81,28 @@ export async function POST(req: NextRequest) {
   if (!authorization.ok) return authorization.response;
   try {
     const admin = getSupabaseAdmin();
-    const body = await req.json();
+    const rawBody = await req.json();
+    const body = sanitizeOpportunityPayload(rawBody, { isPatch: false });
     
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
 
     // Auto-generate translations for 5 languages (ar + en, fr, es, pt)
-    let translations = body.metadata?.translations || body.translations;
+    let translations = (body.metadata as any)?.translations || body.translations;
     if (!translations && body.title) {
       try {
-        translations = await translateOpportunityFields(body.title, body.description, body.requirements);
+        translations = await translateOpportunityFields(
+          String(body.title),
+          body.description ? String(body.description) : undefined,
+          body.requirements ? String(body.requirements) : undefined,
+        );
       } catch (tErr) {
         console.warn('[/api/admin/opportunities POST] auto-translate error:', tErr);
       }
     }
     
     const metadata = {
-      ...(body.metadata || {}),
+      ...((body.metadata as Record<string, unknown>) || {}),
       ...(translations ? { translations } : {}),
     };
     
@@ -125,7 +134,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ item, id });
   } catch (err: any) {
     console.error('❌ Admin API: create error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const status = err instanceof OpportunityValidationError ? err.status : 500;
+    return NextResponse.json({ error: err.message }, { status });
   }
 }
 
@@ -134,12 +144,14 @@ export async function PATCH(req: NextRequest) {
   if (!authorization.ok) return authorization.response;
   try {
     const admin = getSupabaseAdmin();
-    const body = await req.json();
-    const { id, ...updates } = body;
+    const rawBody = await req.json();
+    const { id, ...rawUpdates } = rawBody;
 
     if (!id) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
+
+    const updates = sanitizeOpportunityPayload(rawUpdates, { isPatch: true });
 
     const { data: existingRow } = await admin
       .from('opportunities')
@@ -153,7 +165,7 @@ export async function PATCH(req: NextRequest) {
         : {};
 
     // Auto-generate translations only if text fields changed and explicit translations were not sent
-    let translations = updates.metadata?.translations || updates.translations;
+    let translations = (updates.metadata as any)?.translations || updates.translations;
     const textChanged =
       ('title' in updates && updates.title !== existingRow?.title) ||
       ('description' in updates && updates.description !== existingRow?.description) ||
@@ -173,7 +185,7 @@ export async function PATCH(req: NextRequest) {
 
     const incomingMeta = {
       ...existingMeta,
-      ...(updates.metadata && typeof updates.metadata === 'object' ? updates.metadata : {}),
+      ...(updates.metadata && typeof updates.metadata === 'object' ? (updates.metadata as Record<string, unknown>) : {}),
       ...(translations ? { translations } : {}),
     };
 
@@ -200,7 +212,8 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ success: true, item: mergedItem, translations: (mergedItem as any)?.translations });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const status = err instanceof OpportunityValidationError ? err.status : 500;
+    return NextResponse.json({ error: err.message }, { status });
   }
 }
 

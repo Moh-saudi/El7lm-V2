@@ -14,16 +14,29 @@ import {
   Star,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Opportunity, OpportunityType, OrganizerType } from '@/types/opportunities';
+import {
+  OPPORTUNITY_TYPE_VALUES,
+  Opportunity,
+  OpportunityFeeBasis,
+  OpportunityFeeStatus,
+  OpportunityType,
+  OrganizerType,
+} from '@/types/opportunities';
 import { FOOTBALL_POSITIONS } from '@/lib/opportunities/config';
 import { storageManager } from '@/lib/storage';
 import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
 import { broadcastNewOpportunity } from '@/lib/opportunities/notifications';
 import {
-  OPPORTUNITY_TYPE_VISUALS,
+  OPPORTUNITY_CURRENCIES,
+  OPPORTUNITY_FEE_BASES,
+  formatFeeBadge,
+  getFeeBasisLabel,
   getOpportunityTypeLabel,
   normalizeOpportunityRecord,
+  resolveFeeInfo,
 } from './opportunity-utils';
+import { OPPORTUNITY_COUNTRIES, resolveCountryIso } from './countries';
+import { OpportunityCountryFlag } from './OpportunityCountryFlag';
 
 export interface OpportunityEditorProps {
   role: 'admin' | 'organizer';
@@ -38,17 +51,12 @@ export interface OpportunityEditorProps {
   onCancel?: () => void;
 }
 
-const CURRENCIES = ['USD', 'EUR', 'SAR', 'EGP', 'AED', 'QAR', 'KWD'];
 const LANG_TABS = [
   { code: 'en', label: 'English' },
   { code: 'fr', label: 'Français' },
   { code: 'es', label: 'Español' },
   { code: 'pt', label: 'Português' },
 ] as const;
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function compressImage(file: File, maxWidth = 1280, quality = 0.84): Promise<File> {
   return new Promise((resolve) => {
@@ -100,6 +108,10 @@ export function OpportunityEditor({
     (initialOpportunity as any)?.metadata?.translations ||
     {};
 
+  const initialFee = initialOpportunity
+    ? resolveFeeInfo(initialOpportunity)
+    : { status: 'unknown' as OpportunityFeeStatus, currency: 'EUR', isFrom: false };
+
   const [form, setForm] = useState({
     title: initialOpportunity?.title || '',
     opportunityType: (initialOpportunity?.opportunityType || 'intl') as OpportunityType,
@@ -117,13 +129,14 @@ export function OpportunityEditor({
     requirements: initialOpportunity?.requirements || '',
     coverImage: initialOpportunity?.coverImage || '',
     promoVideo: initialOpportunity?.promoVideo || '',
-    country: initialOpportunity?.country || '',
+    country: resolveCountryIso(initialOpportunity?.countryCode || initialOpportunity?.country) || '',
     city: initialOpportunity?.city || '',
     location: initialOpportunity?.location || '',
-    startDate: initialOpportunity?.startDate?.slice(0, 10) || todayIso(),
-    endDate: initialOpportunity?.endDate?.slice(0, 10) || todayIso(),
-    applicationDeadline:
-      initialOpportunity?.applicationDeadline?.slice(0, 10) || todayIso(),
+    startDate: initialOpportunity?.startDate ? initialOpportunity.startDate.slice(0, 10) : '',
+    endDate: initialOpportunity?.endDate ? initialOpportunity.endDate.slice(0, 10) : '',
+    applicationDeadline: initialOpportunity?.applicationDeadline
+      ? initialOpportunity.applicationDeadline.slice(0, 10)
+      : '',
     maxApplicants: initialOpportunity?.maxApplicants || 50,
     ageMin: initialOpportunity?.ageMin ? String(initialOpportunity.ageMin) : '',
     ageMax: initialOpportunity?.ageMax ? String(initialOpportunity.ageMax) : '',
@@ -132,9 +145,11 @@ export function OpportunityEditor({
     providesAccommodation: Boolean(initialOpportunity?.providesAccommodation),
     providesMeals: Boolean(initialOpportunity?.providesMeals),
     providesTransport: Boolean(initialOpportunity?.providesTransport),
-    isPaid: Boolean(initialOpportunity?.isPaid),
-    fee: initialOpportunity?.fee !== undefined ? String(initialOpportunity.fee) : '',
-    currency: initialOpportunity?.currency || 'USD',
+    feeStatus: initialFee.status as OpportunityFeeStatus,
+    feeAmount: initialFee.amount !== undefined ? String(initialFee.amount) : '',
+    feeCurrency: initialFee.currency || 'EUR',
+    feeBasis: (initialFee.basis || 'per_player') as OpportunityFeeBasis,
+    isFrom: Boolean(initialFee.isFrom),
     status: (initialOpportunity?.status || 'active') as Opportunity['status'],
     isActive: initialOpportunity ? initialOpportunity.isActive !== false : true,
     isFeatured: Boolean(initialOpportunity?.isFeatured),
@@ -217,7 +232,11 @@ export function OpportunityEditor({
       return;
     }
     if (!form.country.trim()) {
-      toast.error('يرجى إدخال الدولة');
+      toast.error('يرجى اختيار الدولة');
+      return;
+    }
+    if (form.feeStatus === 'paid' && (!form.feeAmount || Number(form.feeAmount) <= 0)) {
+      toast.error('يرجى إدخال قيمة رسوم أكبر من صفر أو اختيار مجانية / تحددها الجهة المنظمة');
       return;
     }
 
@@ -232,7 +251,11 @@ export function OpportunityEditor({
                   86_400_000,
               ) + 1,
             )
-          : 1;
+          : 0;
+
+      const isPaid = form.feeStatus === 'paid';
+      const numericFee = isPaid ? Number(form.feeAmount) : null;
+      const deadlineClean = form.applicationDeadline.trim() || null;
 
       const payload: Record<string, any> = {
         ...(isEditing ? { id: initialOpportunity!.id } : {}),
@@ -247,12 +270,14 @@ export function OpportunityEditor({
         description: form.description.trim(),
         requirements: form.requirements.trim(),
         country: form.country.trim(),
+        countryCode: form.country.trim(),
         city: form.city.trim(),
         location: form.location.trim(),
-        startDate: form.startDate,
-        endDate: form.endDate,
+        startDate: form.startDate.trim() || null,
+        endDate: form.endDate.trim() || null,
         durationDays,
-        applicationDeadline: form.applicationDeadline,
+        applicationDeadline: deadlineClean,
+        deadline: deadlineClean,
         maxApplicants: Math.max(1, Number(form.maxApplicants) || 50),
         ageMin: form.ageMin ? Number(form.ageMin) : null,
         ageMax: form.ageMax ? Number(form.ageMax) : null,
@@ -261,9 +286,14 @@ export function OpportunityEditor({
         providesAccommodation: form.providesAccommodation,
         providesMeals: form.providesMeals,
         providesTransport: form.providesTransport,
-        isPaid: form.isPaid,
-        fee: form.isPaid && form.fee !== '' ? Number(form.fee) : null,
-        currency: form.currency,
+        feeStatus: form.feeStatus,
+        feeAmount: numericFee,
+        feeCurrency: isPaid ? form.feeCurrency : null,
+        feeBasis: isPaid ? form.feeBasis : null,
+        isFrom: isPaid ? Boolean(form.isFrom) : false,
+        isPaid,
+        fee: numericFee,
+        currency: isPaid ? form.feeCurrency : null,
         coverImage: form.coverImage.trim() || null,
         promoVideo: form.promoVideo.trim() || null,
         status: form.status,
@@ -370,7 +400,7 @@ export function OpportunityEditor({
               onChange={(e) => setField('opportunityType', e.target.value as OpportunityType)}
               className={inputCls}
             >
-              {(Object.keys(OPPORTUNITY_TYPE_VISUALS) as OpportunityType[]).map((k) => (
+              {OPPORTUNITY_TYPE_VALUES.map((k) => (
                 <option key={k} value={k}>
                   {getOpportunityTypeLabel(k, 'ar')}
                 </option>
@@ -509,18 +539,30 @@ export function OpportunityEditor({
           )}
         </div>
 
-        {/* 3. Location & Dates */}
+        {/* 3. Location (ISO Country + Auto Flag) & Nullable Dates */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 block">الدولة *</label>
-            <input
-              type="text"
-              required
-              value={form.country}
-              onChange={(e) => setField('country', e.target.value)}
-              placeholder="مثال: إسبانيا / مصر / الإمارات"
-              className={inputCls}
-            />
+            <label className="text-xs font-bold text-slate-700 block">الدولة (ISO) *</label>
+            <div className="flex items-center gap-2">
+              {form.country && (
+                <div className="h-11 px-2.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0">
+                  <OpportunityCountryFlag country={form.country} locale="ar" size="md" />
+                </div>
+              )}
+              <select
+                required
+                value={form.country}
+                onChange={(e) => setField('country', e.target.value)}
+                className={inputCls}
+              >
+                <option value="">اختر الدولة...</option>
+                {OPPORTUNITY_COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.ar} ({c.code})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-700 block">المدينة</label>
@@ -546,7 +588,7 @@ export function OpportunityEditor({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 block">تاريخ البداية</label>
+            <label className="text-xs font-bold text-slate-700 block">تاريخ البداية (اختياري)</label>
             <input
               type="date"
               value={form.startDate}
@@ -555,7 +597,7 @@ export function OpportunityEditor({
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 block">تاريخ النهاية</label>
+            <label className="text-xs font-bold text-slate-700 block">تاريخ النهاية (اختياري)</label>
             <input
               type="date"
               value={form.endDate}
@@ -564,9 +606,21 @@ export function OpportunityEditor({
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-amber-800 block">
-              آخر موعد للتسجيل
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-amber-800 block">
+                آخر موعد للتسجيل (اختياري)
+              </label>
+              {form.applicationDeadline && (
+                <button
+                  type="button"
+                  onClick={() => setField('applicationDeadline', '')}
+                  className="text-[11px] font-bold text-rose-600 hover:underline inline-flex items-center gap-0.5"
+                >
+                  <X className="w-3 h-3" />
+                  <span>مسح</span>
+                </button>
+              )}
+            </div>
             <input
               type="date"
               value={form.applicationDeadline}
@@ -692,18 +746,6 @@ export function OpportunityEditor({
             <span>تشمل انتقالات</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setField('isPaid', !form.isPaid)}
-            className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition-colors ${
-              form.isPaid
-                ? 'bg-slate-900 text-amber-300 border-slate-900'
-                : 'bg-white text-slate-700 border-slate-200'
-            }`}
-          >
-            <span>{form.isPaid ? 'برسوم اشتراك' : 'مجانية بدون رسوم'}</span>
-          </button>
-
           {role === 'admin' && (
             <button
               type="button"
@@ -720,35 +762,135 @@ export function OpportunityEditor({
           )}
         </div>
 
-        {form.isPaid && (
-          <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 block">قيمة الرسوم</label>
-              <input
-                type="number"
-                min={0}
-                value={form.fee}
-                onChange={(e) => setField('fee', e.target.value)}
-                placeholder="0"
-                className={inputCls}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 block">العملة</label>
-              <select
-                value={form.currency}
-                onChange={(e) => setField('currency', e.target.value)}
-                className={inputCls}
-              >
-                {CURRENCIES.map((cur) => (
-                  <option key={cur} value={cur}>
-                    {cur}
-                  </option>
-                ))}
-              </select>
+        {/* Structured Fee & Live Badge Preview */}
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs font-extrabold text-slate-800">حالة الرسوم</label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { key: 'unknown', label: 'تحددها الجهة المنظمة' },
+                  { key: 'free', label: 'مجانية (Free)' },
+                  { key: 'paid', label: 'مدفوعة (برسوم)' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setField('feeStatus', opt.key)}
+                  className={`h-9 px-3 rounded-xl text-xs font-bold border transition-colors ${
+                    form.feeStatus === opt.key
+                      ? opt.key === 'free'
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : opt.key === 'paid'
+                          ? 'bg-slate-900 text-amber-300 border-slate-900'
+                          : 'bg-slate-800 text-white border-slate-800'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
-        )}
+
+          {form.feeStatus === 'paid' && (
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 block">قيمة الرسوم *</label>
+                <input
+                  type="number"
+                  min={1}
+                  step="any"
+                  value={form.feeAmount}
+                  onChange={(e) => setField('feeAmount', e.target.value)}
+                  placeholder="مثال: 250"
+                  className={inputCls}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 block">العملة</label>
+                <select
+                  value={form.feeCurrency}
+                  onChange={(e) => setField('feeCurrency', e.target.value)}
+                  className={inputCls}
+                >
+                  {OPPORTUNITY_CURRENCIES.map((cur) => (
+                    <option key={cur} value={cur}>
+                      {cur}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 block">نطاق الرسوم</label>
+                <select
+                  value={form.feeBasis}
+                  onChange={(e) => setField('feeBasis', e.target.value as OpportunityFeeBasis)}
+                  className={inputCls}
+                >
+                  {OPPORTUNITY_FEE_BASES.map((basis) => (
+                    <option key={basis} value={basis}>
+                      {getFeeBasisLabel(basis, 'ar')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={() => setField('isFrom', !form.isFrom)}
+                  className={`w-full h-11 px-3 rounded-xl text-xs font-bold border transition-colors ${
+                    form.isFrom
+                      ? 'bg-amber-400 text-slate-950 border-amber-400'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {form.isFrom ? 'مفعل: تبدأ من' : 'تبدأ من (اختياري)'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Live Pre-Publish Badge Preview */}
+          {(() => {
+            const feeInput = {
+              feeStatus: form.feeStatus,
+              feeAmount: form.feeAmount ? Number(form.feeAmount) : undefined,
+              feeCurrency: form.feeCurrency,
+              feeBasis: form.feeBasis,
+              isFrom: form.isFrom,
+            };
+            const arPreview = formatFeeBadge(feeInput, 'ar');
+            const enPreview = formatFeeBadge(feeInput, 'en');
+            return (
+              <div className="pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-slate-500">
+                  معاينة الشارة قبل النشر:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {form.country && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800">
+                      <OpportunityCountryFlag country={form.country} locale="ar" showName size="xs" />
+                    </span>
+                  )}
+                  <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold ${arPreview.badgeCls}`}>
+                    {arPreview.text}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold ${enPreview.badgeCls}`}
+                  >
+                    {enPreview.text}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
 
         {/* 6. Description & Requirements */}
         <div className="space-y-1.5">

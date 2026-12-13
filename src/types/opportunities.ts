@@ -1,7 +1,20 @@
-export type OpportunityType = 'trial' | 'tryout' | 'training' | 'loan' | 'job' | 'camp' | 'scout' | 'intl';
+export const OPPORTUNITY_TYPE_VALUES = [
+  'trial',
+  'tryout',
+  'training',
+  'loan',
+  'job',
+  'camp',
+  'scout',
+  'intl',
+] as const;
+
+export type OpportunityType = (typeof OPPORTUNITY_TYPE_VALUES)[number];
 export type OrganizerType = 'club' | 'academy' | 'agent' | 'trainer' | 'marketer';
 export type OpportunityStatus = 'draft' | 'active' | 'closed' | 'cancelled';
 export type ApplicationStatus = 'pending' | 'reviewed' | 'accepted' | 'rejected' | 'waitlisted';
+export type OpportunityFeeStatus = 'free' | 'paid' | 'unknown';
+export type OpportunityFeeBasis = 'per_team' | 'per_person' | 'per_player';
 
 export interface CustomField {
   id: string;
@@ -36,10 +49,16 @@ export interface Opportunity {
   requirements?: string;
   location?: string;
   country?: string;
+  countryCode?: string;
   city?: string;
   isPaid: boolean;
   fee?: number;
   currency?: string;
+  feeStatus?: OpportunityFeeStatus;
+  feeAmount?: number;
+  feeCurrency?: string;
+  feeBasis?: OpportunityFeeBasis;
+  isFrom?: boolean;
   providesAccommodation: boolean;
   providesMeals: boolean;
   providesTransport: boolean;

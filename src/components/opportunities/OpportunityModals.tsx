@@ -36,6 +36,7 @@ import {
   OPPORTUNITY_TYPE_VISUALS,
   EL7LM_PLAY_STORE_URL,
   GUEST_APPLIED_STORAGE_KEY,
+  formatFeeBadge,
   getOpportunityTypeLabel,
   getDeadlineInfo,
   formatShortDate,
@@ -43,6 +44,8 @@ import {
   normalizeExternalUrl,
   getSocialPlatformLabel,
 } from './opportunity-utils';
+import { getCountryDisplayName } from './countries';
+import { OpportunityCountryFlag } from './OpportunityCountryFlag';
 
 const MODAL_COPY: Record<string, Record<string, string>> = {
   ar: {
@@ -377,8 +380,9 @@ export function OpportunityDossier({
   const socialUrl = normalizeExternalUrl(opportunity.organizerSocialUrl);
   const socialLabel = socialUrl ? getSocialPlatformLabel(socialUrl, locale) : '';
 
+  const countryName = getCountryDisplayName(opportunity.countryCode || opportunity.country, locale);
   const locationText =
-    [opportunity.location, opportunity.city, opportunity.country].filter(Boolean).join(' · ') || '—';
+    [opportunity.location, opportunity.city, countryName].filter(Boolean).join(' · ') || '—';
 
   const ageText =
     opportunity.ageMin && opportunity.ageMax
@@ -396,10 +400,7 @@ export function OpportunityDossier({
         ? formatShortDate(opportunity.startDate, locale)
         : '—';
 
-  const feeText =
-    opportunity.isPaid && opportunity.fee
-      ? `${opportunity.fee} ${opportunity.currency || 'USD'}`
-      : c.free;
+  const feeBadge = formatFeeBadge(opportunity, locale);
 
   const handleCopyLink = () => {
     const link = getOpportunityPublicUrl(opportunity.id);
@@ -582,8 +583,8 @@ export function OpportunityDossier({
                 <TypeIcon className="w-3 h-3" />
                 <span>{typeLabel}</span>
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold">
-                {feeText}
+              <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold ${feeBadge.badgeCls}`}>
+                {feeBadge.shortText}
               </span>
             </>
           )}
@@ -600,6 +601,17 @@ export function OpportunityDossier({
             )}
             <span>{opportunity.organizerName}</span>
           </span>
+
+          {(opportunity.countryCode || opportunity.country) && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-white">
+              <OpportunityCountryFlag
+                country={opportunity.countryCode || opportunity.country}
+                locale={locale}
+                showName
+                size="xs"
+              />
+            </span>
+          )}
 
           {socialUrl && (
             <a
@@ -661,8 +673,8 @@ export function OpportunityDossier({
             </span>
 
             <div className="pointer-events-auto flex items-center gap-1.5">
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold shadow-sm">
-                {feeText}
+              <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold shadow-sm ${feeBadge.badgeCls}`}>
+                {feeBadge.shortText}
               </span>
               <a
                 href={opportunity.coverImage}
@@ -753,14 +765,33 @@ export function OpportunityDossier({
           </div>
 
           <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
-            <div className="text-[11px] text-slate-400 font-semibold">
-              <MapPin className="w-3 h-3 inline text-emerald-600 me-0.5" />
-              {opportunity.country || '—'}
+            <div className="text-[11px] text-slate-500 font-semibold flex items-center gap-1.5">
+              {opportunity.countryCode || opportunity.country ? (
+                <OpportunityCountryFlag
+                  country={opportunity.countryCode || opportunity.country}
+                  locale={locale}
+                  showName
+                  size="xs"
+                />
+              ) : (
+                <>
+                  <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
+                  <span>—</span>
+                </>
+              )}
             </div>
             <div className="text-xs font-bold text-slate-900 mt-0.5 truncate">
               {locationText}
             </div>
           </div>
+        </div>
+
+        {/* Full Fee Clarity Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+          <span className="text-xs font-bold text-slate-500">{c.fee}</span>
+          <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold ${feeBadge.badgeCls}`}>
+            {feeBadge.text}
+          </span>
         </div>
 
         {/* Inline Pills: Positions + Perks + Share Actions */}

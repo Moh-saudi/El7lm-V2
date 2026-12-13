@@ -22,12 +22,15 @@ import {
 import { Opportunity } from '@/types/opportunities';
 import {
   OPPORTUNITY_TYPE_VISUALS,
+  formatFeeBadge,
   getOpportunityTypeLabel,
   getDeadlineInfo,
   formatShortDate,
   normalizeExternalUrl,
   getSocialPlatformLabel,
 } from './opportunity-utils';
+import { OpportunityCountryFlag } from './OpportunityCountryFlag';
+import { getCountryDisplayName } from './countries';
 
 export interface OpportunityCardProps {
   opportunity: Opportunity;
@@ -135,8 +138,10 @@ export function OpportunityCard({
   const typeLabel = getOpportunityTypeLabel(opportunity.opportunityType, locale);
   const deadlineInfo = getDeadlineInfo(opportunity.applicationDeadline);
 
-  const locationParts = [opportunity.city, opportunity.country].filter(Boolean);
+  const countryLabel = getCountryDisplayName(opportunity.countryCode || opportunity.country, locale);
+  const locationParts = [opportunity.city, countryLabel].filter(Boolean);
   const locationText = locationParts.join(' · ') || opportunity.location || '';
+  const feeBadge = formatFeeBadge(opportunity, locale);
 
   const ageText =
     opportunity.ageMin && opportunity.ageMax
@@ -242,25 +247,35 @@ export function OpportunityCard({
               <p className="text-[11px] text-emerald-300 font-semibold truncate">
                 {opportunity.organizerName}
               </p>
-              {locationText && (
-                <p className="text-xs text-slate-200 flex items-center gap-1 truncate mt-0.5">
-                  <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="truncate">{locationText}</span>
-                </p>
+              {(opportunity.countryCode || opportunity.country || locationText) && (
+                <div className="text-xs text-slate-200 flex items-center gap-1.5 truncate mt-0.5">
+                  <OpportunityCountryFlag
+                    country={opportunity.countryCode || opportunity.country}
+                    locale={locale}
+                    showName={!opportunity.city}
+                    size="xs"
+                  />
+                  {opportunity.city ? (
+                    <span className="truncate">
+                      {opportunity.city}
+                      {countryLabel ? ` · ${countryLabel}` : ''}
+                    </span>
+                  ) : !opportunity.country && locationText ? (
+                    <span className="truncate flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-amber-400 shrink-0" />
+                      <span>{locationText}</span>
+                    </span>
+                  ) : null}
+                </div>
               )}
             </div>
           </div>
 
           <span
-            className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-extrabold ${
-              opportunity.isPaid && opportunity.fee
-                ? 'bg-slate-900/85 text-amber-300 border border-amber-400/30'
-                : 'bg-emerald-600 text-white'
-            }`}
+            className={`shrink-0 max-w-[56%] truncate px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${feeBadge.badgeCls}`}
+            title={feeBadge.text}
           >
-            {opportunity.isPaid && opportunity.fee
-              ? `${opportunity.fee} ${opportunity.currency || 'USD'}`
-              : c.free}
+            {feeBadge.shortText}
           </span>
         </div>
       </div>

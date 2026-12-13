@@ -14,7 +14,6 @@ import {
   Trash2,
   Power,
   ExternalLink,
-  MapPin,
   Clock,
   X,
   MessageSquare,
@@ -37,12 +36,14 @@ import {
 } from '@/types/opportunities';
 import {
   OPPORTUNITY_TYPE_VISUALS,
+  formatFeeBadge,
   getOpportunityTypeLabel,
   normalizeOpportunityRecord,
   formatShortDate,
   getDeadlineInfo,
   buildWhatsAppUrl,
 } from '@/components/opportunities/opportunity-utils';
+import { OpportunityCountryFlag } from '@/components/opportunities/OpportunityCountryFlag';
 import { OpportunityEditor } from '@/components/opportunities/OpportunityEditor';
 import { OpportunityApplicationsView } from '@/components/opportunities/OpportunityApplicationsView';
 import { OpportunityDossier } from '@/components/opportunities/OpportunityModals';
@@ -573,6 +574,7 @@ export default function AdminOpportunitiesPage() {
                     const badgeKey = !opp.isActive ? 'disabled' : opp.status;
                     const st = STATUS_BADGES[badgeKey] || STATUS_BADGES.active;
                     const dl = getDeadlineInfo(opp.applicationDeadline);
+                    const feeBadge = formatFeeBadge(opp, 'ar');
                     return (
                       <tr key={opp.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-2.5 px-3.5">
@@ -595,12 +597,15 @@ export default function AdminOpportunitiesPage() {
                                 )}
                                 <span className="truncate">{opp.title}</span>
                               </p>
-                              <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
-                                <MapPin className="w-3 h-3 shrink-0" />
-                                <span>
-                                  {[opp.city, opp.country].filter(Boolean).join(' · ') || '—'}
-                                </span>
-                              </p>
+                              <div className="text-[11px] text-slate-500 flex items-center gap-1.5 truncate mt-0.5">
+                                <OpportunityCountryFlag
+                                  country={opp.countryCode || opp.country}
+                                  locale="ar"
+                                  showName
+                                  size="xs"
+                                />
+                                {opp.city && <span className="truncate">· {opp.city}</span>}
+                              </div>
                             </div>
                           </div>
                         </td>
@@ -609,9 +614,14 @@ export default function AdminOpportunitiesPage() {
                           <p className="text-xs font-bold text-emerald-800">
                             {getOpportunityTypeLabel(opp.opportunityType, 'ar')}
                           </p>
-                          <p className="text-[11px] text-slate-500 truncate max-w-[140px]">
+                          <p className="text-[11px] text-slate-500 truncate max-w-[160px]">
                             {opp.organizerName}
                           </p>
+                          <span
+                            className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold ${feeBadge.badgeCls}`}
+                          >
+                            {feeBadge.shortText}
+                          </span>
                         </td>
 
                         <td className="py-2.5 px-3.5 text-xs">

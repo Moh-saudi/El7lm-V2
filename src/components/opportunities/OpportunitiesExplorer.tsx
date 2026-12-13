@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Search,
   Compass,
@@ -13,16 +13,22 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/supabase/auth-provider';
 import { useTranslation } from '@/lib/i18n';
-import { Opportunity, OpportunityType } from '@/types/opportunities';
+import {
+  OPPORTUNITY_TYPE_VALUES,
+  Opportunity,
+  OpportunityType,
+} from '@/types/opportunities';
 import { getPlayerApplications } from '@/lib/supabase/opportunities';
 import { PUBLISHER_TYPES } from '@/lib/opportunities/config';
 import {
-  OPPORTUNITY_TYPE_VISUALS,
   GUEST_APPLIED_STORAGE_KEY,
   getOpportunityTypeLabel,
   normalizeOpportunityRecord,
   getDeadlineInfo,
+  isValidOpportunityType,
 } from './opportunity-utils';
+import { getCountryDisplayName, resolveCountryIso } from './countries';
+import { OpportunityCountryFlag } from './OpportunityCountryFlag';
 import { OpportunityCard } from './OpportunityCard';
 import { OpportunityDossier } from './OpportunityModals';
 
@@ -100,19 +106,52 @@ export function OpportunitiesExplorer({
 }: OpportunitiesExplorerProps) {
   const { locale, isRTL } = useTranslation();
   const { user, userData } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const c = EXPLORER_COPY[locale.slice(0, 2).toLowerCase()] || EXPLORER_COPY.en;
+
+  const initialTypeParam = searchParams.get('type');
+  const initialCountryParam = resolveCountryIso(searchParams.get('country'));
 
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedType, setSelectedType] = useState<OpportunityType | 'all'>('all');
-  const [selectedCountry, setSelectedCountry] = useState<string>('all');
+  const [selectedType, setSelectedType] = useState<OpportunityType | 'all'>(
+    isValidOpportunityType(initialTypeParam) ? initialTypeParam : 'all',
+  );
+  const [selectedCountry, setSelectedCountry] = useState<string>(initialCountryParam || 'all');
   const [forMeOnly, setForMeOnly] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [selectedOpp, setSelectedOpp] = useState<Opportunity | null>(null);
   const [appliedIds, setAppliedIds] = useState<Set<string>>(new Set());
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+
+  const syncUrlParams = (nextCountry: string, nextType: OpportunityType | 'all') => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextCountry && nextCountry !== 'all') {
+      params.set('country', nextCountry);
+    } else {
+      params.delete('country');
+    }
+    if (nextType && nextType !== 'all') {
+      params.set('type', nextType);
+    } else {
+      params.delete('type');
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  const handleCountryChange = (val: string) => {
+    setSelectedCountry(val);
+    syncUrlParams(val, selectedType);
+  };
+
+  const handleTypeChange = (val: OpportunityType | 'all') => {
+    setSelectedType(val);
+    syncUrlParams(selectedCountry, val);
+  };
 
   const accountType = String((userData as any)?.accountType || '').toLowerCase();
   const isPublisher = Boolean(user && PUBLISHER_TYPES.includes(accountType));
@@ -199,26 +238,25 @@ export function OpportunitiesExplorer({
   const countries = useMemo(() => {
     const set = new Set<string>();
     opportunities.forEach((o) => {
-      if (o.country) set.add(o.country);
+      const code = resolveCountryIso(o.countryCode || o.country) || o.country;
+      if (code) set.add(code);
     });
-    return Array.from(set).sort();
-  }, [opportunities]);
+    return Array.from(set).sort((a, b) =>
+      getCountryDisplayName(a, locale).localeCompare(getCountryDisplayName(b, locale), locale),
+    );
+  }, [opportunities, locale]);
 
   const availableTypes = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const o of opportunities) {
-      counts[o.opportunityType] = (counts[o.opportunityType] || 0) + 1;
-    }
-    return (Object.keys(OPPORTUNITY_TYPE_VISUALS) as OpportunityType[]).filter(
-      (k) => (counts[k] || 0) > 0,
-    );
-  }, [opportunities]);
+    const present = new Set(opportunities.map((o) => o.opportunityType));
+    return OPPORTUNITY_TYPE_VALUES.filter((k) => present.has(k) || k === selectedType);
+  }, [opportunities, selectedType]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return opportunities.filter((opp) => {
       if (selectedType !== 'all' && opp.opportunityType !== selectedType) return false;
-      if (selectedCountry !== 'all' && opp.country !== selectedCountry) return false;
+      const oppCountryCode = resolveCountryIso(opp.countryCode || opp.country) || opp.country;
+      if (selectedCountry !== 'all' && oppCountryCode !== selectedCountry) return false;
       if (savedOnly && !savedIds.has(opp.id)) return false;
 
       if (q) {
@@ -227,6 +265,7 @@ export function OpportunitiesExplorer({
           opp.description,
           opp.organizerName,
           opp.country,
+          getCountryDisplayName(opp.countryCode || opp.country, locale),
           opp.city,
           opp.location,
         ]
@@ -277,6 +316,7 @@ export function OpportunitiesExplorer({
     setSelectedCountry('all');
     setForMeOnly(false);
     setSavedOnly(false);
+    syncUrlParams('all', 'all');
   };
 
   return (
@@ -332,7 +372,7 @@ export function OpportunitiesExplorer({
           {/* Compact Type Select */}
           <select
             value={selectedType}
-            onChange={(e) => setSelectedType(e.target.value as OpportunityType | 'all')}
+            onChange={(e) => handleTypeChange(e.target.value as OpportunityType | 'all')}
             className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
           >
             <option value="all">{c.allTypes}</option>
@@ -343,20 +383,25 @@ export function OpportunitiesExplorer({
             ))}
           </select>
 
-          {/* Compact Country Select */}
-          {countries.length > 0 && (
-            <select
-              value={selectedCountry}
-              onChange={(e) => setSelectedCountry(e.target.value)}
-              className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-            >
-              <option value="all">{c.allCountries}</option>
-              {countries.map((country) => (
-                <option key={country} value={country}>
-                  {country}
-                </option>
-              ))}
-            </select>
+          {/* Compact Country Select with Flag Preview */}
+          {(countries.length > 0 || selectedCountry !== 'all') && (
+            <div className="inline-flex items-center gap-1.5 h-9 px-2 rounded-lg border border-slate-200 bg-slate-50/80">
+              {selectedCountry !== 'all' && (
+                <OpportunityCountryFlag country={selectedCountry} locale={locale} size="xs" />
+              )}
+              <select
+                value={selectedCountry}
+                onChange={(e) => handleCountryChange(e.target.value)}
+                className="h-full bg-transparent text-xs font-bold text-slate-700 focus:outline-none"
+              >
+                <option value="all">{c.allCountries}</option>
+                {countries.map((countryCode) => (
+                  <option key={countryCode} value={countryCode}>
+                    {getCountryDisplayName(countryCode, locale)}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
 
           {isPlayer && (
