@@ -5,6 +5,7 @@ import {
     CreditCard,
     DollarSign,
     FileText,
+    FlaskConical,
     GraduationCap,
     Headphones,
     History,
@@ -63,6 +64,15 @@ export const MAIN_GROUP: MenuGroup = {
             href: '/dashboard/admin',
             color: 'text-blue-600',
             bgColor: 'bg-blue-50',
+            permission: { action: 'read', resource: 'dashboard' }
+        },
+        {
+            id: 'admin-nisr-test',
+            label: 'اختبار ردود الكابتن نسر',
+            icon: FlaskConical,
+            href: '/dashboard/admin/nisr-test',
+            color: 'text-teal-600',
+            bgColor: 'bg-teal-50',
             permission: { action: 'read', resource: 'dashboard' }
         },
         {
