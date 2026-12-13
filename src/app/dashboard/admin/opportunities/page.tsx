@@ -19,6 +19,9 @@ import {
   MessageSquare,
   CheckCircle2,
   XCircle,
+  Mail,
+  Send,
+  AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/supabase/auth-provider';
@@ -80,6 +83,41 @@ export default function AdminOpportunitiesPage() {
   const [editorTarget, setEditorTarget] = useState<Opportunity | 'create' | null>(null);
   const [appsTarget, setAppsTarget] = useState<Opportunity | null>(null);
   const [previewTarget, setPreviewTarget] = useState<Opportunity | null>(null);
+
+  // Daily digest & Resend delivery verification modal state
+  const [digestOpen, setDigestOpen] = useState(false);
+  const [digestDryRun, setDigestDryRun] = useState<{
+    totalEligible: number;
+    skippedAlreadySent: number;
+    skippedSuppressed: number;
+    opportunitiesCount: number;
+    wouldSend: number;
+  } | null>(null);
+  const [digestTestEmail, setDigestTestEmail] = useState('info@el7lm.com');
+  const [digestBusy, setDigestBusy] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [deliverySummary, setDeliverySummary] = useState<{
+    summary: {
+      total: number;
+      delivered: number;
+      sent: number;
+      delayed: number;
+      bounced: number;
+      complained: number;
+      failed: number;
+    };
+    checkedCount: number;
+    items: Array<{
+      id: string;
+      to: string;
+      type: string;
+      resendId: string | null;
+      sentAt: number;
+      deliveryStatus: string;
+      lastEvent: string | null;
+      error: string | null;
+    }>;
+  } | null>(null);
 
   const loadAll = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true);
@@ -143,6 +181,115 @@ export default function AdminOpportunitiesPage() {
     }
   };
 
+  const loadDigestPreview = useCallback(async () => {
+    try {
+      const res = await authenticatedFetch('/api/cron/daily-opportunities-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dryRun: true }),
+      });
+      const json = await res.json();
+      if (res.ok && json?.success) {
+        setDigestDryRun({
+          totalEligible: Number(json.totalEligible || 0),
+          skippedAlreadySent: Number(json.skippedAlreadySent || 0),
+          skippedSuppressed: Number(json.skippedSuppressed || 0),
+          opportunitiesCount: Number(json.opportunitiesCount || 0),
+          wouldSend: Number(json.wouldSend || 0),
+        });
+      }
+    } catch {}
+  }, []);
+
+  const checkDeliveryStatuses = useCallback(async () => {
+    setStatusBusy(true);
+    try {
+      const res = await authenticatedFetch('/api/admin/email-delivery-status', {
+        method: 'POST',
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error || 'تعذر فحص حالة الوصول');
+      }
+      setDeliverySummary({
+        summary: json.summary,
+        checkedCount: Number(json.checkedCount || 0),
+        items: Array.isArray(json.items) ? json.items : [],
+      });
+      toast.success(
+        `تم الفحص: ${json.summary?.delivered || 0} وصل فعلياً · ${json.summary?.bounced || 0} مرتد`,
+      );
+    } catch (err: any) {
+      toast.error(err?.message || 'فشل فحص وصول الإيميلات');
+    } finally {
+      setStatusBusy(false);
+    }
+  }, []);
+
+  const openDigestModal = () => {
+    setDigestOpen(true);
+    loadDigestPreview();
+    checkDeliveryStatuses();
+  };
+
+  const handleSendTestDigest = async () => {
+    const email = digestTestEmail.trim();
+    if (!email || !email.includes('@')) {
+      toast.error('أدخل بريد إلكتروني صحيح للاختبار');
+      return;
+    }
+    setDigestBusy(true);
+    try {
+      const res = await authenticatedFetch('/api/cron/daily-opportunities-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ testEmail: email }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || 'تعذر إرسال النشرة التجريبية');
+      }
+      toast.success(`تم الإرسال إلى ${email} (Resend ID: ${json.resendId || 'OK'})`);
+      setTimeout(() => {
+        checkDeliveryStatuses();
+      }, 2500);
+    } catch (err: any) {
+      toast.error(err?.message || 'فشل إرسال البريد التجريبي');
+    } finally {
+      setDigestBusy(false);
+    }
+  };
+
+  const handleSendDailyDigestNow = async () => {
+    const count = digestDryRun?.wouldSend ?? 0;
+    if (count === 0) {
+      toast.info('لا يوجد مستلمون جدد لإرسال النشرة اليومية لهم اليوم');
+      return;
+    }
+    if (!confirm(`إرسال النشرة اليومية الآن إلى ${count} بريد إلكتروني موثّق؟`)) return;
+    setDigestBusy(true);
+    try {
+      const res = await authenticatedFetch('/api/cron/daily-opportunities-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: 80 }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || 'تعذر إرسال النشرة اليومية');
+      }
+      toast.success(`تم إرسال ${json.sent || 0} رسالة بنجاح (فشل: ${json.failed || 0})`);
+      loadDigestPreview();
+      setTimeout(() => {
+        checkDeliveryStatuses();
+      }, 2500);
+    } catch (err: any) {
+      toast.error(err?.message || 'فشل إرسال النشرة اليومية');
+    } finally {
+      setDigestBusy(false);
+    }
+  };
+
   const handleAppStatusChange = async (
     app: OpportunityApplication,
     nextStatus: ApplicationStatus,
@@ -200,9 +347,11 @@ export default function AdminOpportunitiesPage() {
     return allApplications.filter((a) => {
       if (appStatusFilter !== 'all' && a.status !== appStatusFilter) return false;
       if (q) {
+        const verifiedEmail = (a.customAnswers as any)?._playerEmail || '';
         const hay = [
           a.playerName,
           a.playerPhone,
+          verifiedEmail,
           a.playerPosition,
           a.opportunityTitle,
           a.organizerName,
@@ -343,6 +492,16 @@ export default function AdminOpportunitiesPage() {
             </select>
           )}
 
+          <button
+            type="button"
+            onClick={openDigestModal}
+            title="النشرة اليومية وتأكيد الوصول"
+            className="h-9 px-2.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Mail className="w-3.5 h-3.5 text-sky-700" />
+            <span className="hidden md:inline">النشرة اليومية</span>
+          </button>
+
           <Link
             href="/explore"
             target="_blank"
@@ -397,7 +556,7 @@ export default function AdminOpportunitiesPage() {
                     <tr>
                       <th className="py-2.5 px-3.5">المتقدم</th>
                       <th className="py-2.5 px-3.5">المركز والعمر</th>
-                      <th className="py-2.5 px-3.5">رقم الهاتف</th>
+                      <th className="py-2.5 px-3.5">الهاتف والبريد الموثّق</th>
                       <th className="py-2.5 px-3.5">الفرصة</th>
                       <th className="py-2.5 px-3.5">التاريخ والحالة</th>
                       <th className="py-2.5 px-3.5 text-left">التواصل والإجراءات</th>
@@ -465,11 +624,22 @@ export default function AdminOpportunitiesPage() {
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3.5 text-xs font-mono text-slate-800">
+                          <td className="py-2.5 px-3.5 text-xs text-slate-800">
                             {app.playerPhone ? (
-                              <span dir="ltr">{app.playerPhone}</span>
+                              <span dir="ltr" className="font-mono block">
+                                {app.playerPhone}
+                              </span>
                             ) : (
                               <span className="text-slate-400">—</span>
+                            )}
+                            {(app.customAnswers as any)?._playerEmail && (
+                              <span
+                                dir="ltr"
+                                className="font-mono text-[11px] text-emerald-700 block truncate max-w-[190px]"
+                                title={(app.customAnswers as any)._playerEmail}
+                              >
+                                {(app.customAnswers as any)._playerEmail}
+                              </span>
                             )}
                           </td>
 
@@ -787,6 +957,201 @@ export default function AdminOpportunitiesPage() {
           userData={userData}
           onClose={() => setPreviewTarget(null)}
         />
+      )}
+
+      {digestOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
+          onClick={() => setDigestOpen(false)}
+        >
+          <div
+            dir="rtl"
+            className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#0B1426] text-white px-5 py-3.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-emerald-400" />
+                <div>
+                  <h3 className="text-sm font-extrabold">النشرة اليومية وتأكيد الوصول (Resend)</h3>
+                  <p className="text-[11px] text-slate-300">
+                    إرسال تلقائي يومياً الساعة 11:00 صباحاً بتوقيت القاهرة (09:00 UTC)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDigestOpen(false)}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4">
+              {/* Eligible summary + Send Now */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-slate-700 space-y-0.5">
+                    <div>
+                      <strong>الفرص النشطة بالرسالة:</strong>{' '}
+                      <span className="font-mono font-bold text-emerald-700">
+                        {digestDryRun?.opportunitiesCount ?? '—'}
+                      </span>
+                      {' · '}
+                      <strong>المستلمون الجاهزون اليوم:</strong>{' '}
+                      <span className="font-mono font-bold text-slate-900">
+                        {digestDryRun?.wouldSend ?? '—'}
+                      </span>
+                    </div>
+                    {digestDryRun && (
+                      <div className="text-[11px] text-slate-500">
+                        أُرسل لهم اليوم: {digestDryRun.skippedAlreadySent} · مستبعدون (مرتد/ملغي):{' '}
+                        {digestDryRun.skippedSuppressed}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={digestBusy || !digestDryRun?.wouldSend}
+                    onClick={handleSendDailyDigestNow}
+                    className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-45 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>إرسال النشرة الآن</span>
+                  </button>
+                </div>
+
+                {/* Quick Test Send */}
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
+                  <input
+                    type="email"
+                    dir="ltr"
+                    value={digestTestEmail}
+                    onChange={(e) => setDigestTestEmail(e.target.value)}
+                    placeholder="info@el7lm.com"
+                    className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-mono text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    disabled={digestBusy}
+                    onClick={handleSendTestDigest}
+                    className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>إرسال تجربة</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Delivery Verification Section */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-extrabold text-slate-800">
+                    حالة وصول الرسائل الفعلية من Resend
+                  </h4>
+                  <button
+                    type="button"
+                    disabled={statusBusy}
+                    onClick={checkDeliveryStatuses}
+                    className="h-8 px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${statusBusy ? 'animate-spin' : ''}`} />
+                    <span>فحص حالة الوصول الآن</span>
+                  </button>
+                </div>
+
+                {deliverySummary && (
+                  <>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+                        <div className="text-[11px] font-bold text-emerald-700">وصل فعلياً</div>
+                        <div className="text-lg font-extrabold text-emerald-900">
+                          {deliverySummary.summary.delivered}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-center">
+                        <div className="text-[11px] font-bold text-sky-700">قيد التسليم</div>
+                        <div className="text-lg font-extrabold text-sky-900">
+                          {deliverySummary.summary.sent + deliverySummary.summary.delayed}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-center">
+                        <div className="text-[11px] font-bold text-rose-700">مرتد / شكوى</div>
+                        <div className="text-lg font-extrabold text-rose-900">
+                          {deliverySummary.summary.bounced + deliverySummary.summary.complained}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-center">
+                        <div className="text-[11px] font-bold text-slate-600">فشل الإرسال</div>
+                        <div className="text-lg font-extrabold text-slate-900">
+                          {deliverySummary.summary.failed}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border border-slate-200 rounded-xl overflow-hidden">
+                      <table className="w-full text-xs text-right">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-500">
+                          <tr>
+                            <th className="py-2 px-3">البريد</th>
+                            <th className="py-2 px-3">النوع</th>
+                            <th className="py-2 px-3">الحالة الفعلية</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {deliverySummary.items.slice(0, 10).map((item) => {
+                            const ds = item.deliveryStatus;
+                            const badgeCls =
+                              ds === 'delivered' || ds === 'opened' || ds === 'clicked'
+                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                : ds === 'bounced' || ds === 'complained' || ds === 'failed'
+                                  ? 'bg-rose-100 text-rose-800 border-rose-200'
+                                  : 'bg-sky-100 text-sky-800 border-sky-200';
+                            const dsLabel =
+                              ds === 'delivered' || ds === 'opened' || ds === 'clicked'
+                                ? 'وصل لصندوق الوارد'
+                                : ds === 'bounced'
+                                  ? 'مرتد (Bounced)'
+                                  : ds === 'complained'
+                                    ? 'بلاغ إزعاج'
+                                    : ds === 'failed'
+                                      ? 'فشل'
+                                      : ds === 'delayed'
+                                        ? 'تأخير مؤقت'
+                                        : 'مرسل';
+
+                            return (
+                              <tr key={item.id}>
+                                <td className="py-2 px-3 font-mono text-[11px]" dir="ltr">
+                                  {item.to}
+                                </td>
+                                <td className="py-2 px-3 text-[11px] text-slate-600">
+                                  {item.type}
+                                </td>
+                                <td className="py-2 px-3">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}`}
+                                  >
+                                    {(ds === 'bounced' || ds === 'failed') && (
+                                      <AlertTriangle className="w-3 h-3" />
+                                    )}
+                                    <span>{dsLabel}</span>
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

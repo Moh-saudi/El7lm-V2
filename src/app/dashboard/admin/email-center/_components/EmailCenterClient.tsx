@@ -337,6 +337,9 @@ function TypeBadge({ type }: { type: EmailType }) {
         'welcome': { label: 'ترحيب', color: 'bg-emerald-100 text-emerald-700' },
         'system': { label: 'نظام', color: 'bg-gray-100 text-gray-700' },
         'marketing': { label: 'تسويق', color: 'bg-pink-100 text-pink-700' },
+        'opportunity-confirmation': { label: 'تأكيد تقديم', color: 'bg-teal-100 text-teal-700' },
+        'daily-digest': { label: 'النشرة اليومية', color: 'bg-sky-100 text-sky-700' },
+        'unsubscribe': { label: 'إلغاء اشتراك', color: 'bg-slate-100 text-slate-700' },
     };
 
     const config = typeMap[type] || typeMap['system'];

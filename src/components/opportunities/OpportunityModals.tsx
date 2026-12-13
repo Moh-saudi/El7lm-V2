@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   X,
@@ -22,20 +22,21 @@ import {
   Download,
   Globe,
   Maximize2,
+  Mail,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Opportunity } from '@/types/opportunities';
 import { useAuth } from '@/lib/supabase/auth-provider';
 import { supabase } from '@/lib/supabase/config';
 import { getSupabaseImageUrl } from '@/lib/supabase/image-utils';
-import { applyToOpportunity, incrementViewCount } from '@/lib/supabase/opportunities';
+import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
+import { incrementViewCount } from '@/lib/supabase/opportunities';
 import { notifyNewApplication } from '@/lib/opportunities/notifications';
 import { FOOTBALL_POSITIONS } from '@/lib/opportunities/config';
 import SendMessageButton from '@/components/messaging/SendMessageButton';
 import {
   OPPORTUNITY_TYPE_VISUALS,
   EL7LM_PLAY_STORE_URL,
-  GUEST_APPLIED_STORAGE_KEY,
   formatFeeBadge,
   getOpportunityTypeLabel,
   getDeadlineInfo,
@@ -72,10 +73,13 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     closedLabel: 'انتهى التقديم',
     messageOrg: 'مراسلة',
     applyTitle: 'تأكيد إرسال ملفك الرياضي',
-    guestApplyTitle: 'التقديم على الفرصة',
-    autoProfile: 'سيُرفق ملفك المسجل تلقائياً:',
-    googleBtn: 'التسجيل والتقديم بحساب Google',
-    orQuickForm: 'أو التقديم السريع ببياناتك الأساسية',
+    guestApplyTitle: 'التقديم يتطلب التسجيل بحساب Google',
+    googleRequiredHint:
+      'سجّل دخولك بضغطة واحدة بحساب Google لتوثيق بريدك الإلكتروني واستلام تأكيد التقديم والإشعارات اليومية للفرص الجديدة مباشرة.',
+    verifiedEmailLabel: 'البريد الإلكتروني الموثّق:',
+    emailSentNotice: 'تم إرسال رسالة تأكيد تفاصيل الفرصة إلى بريدك الإلكتروني:',
+    autoProfile: 'بياناتك الأساسية للتقديم:',
+    googleBtn: 'المتابعة والتقديم بحساب Google',
     fullName: 'الاسم الكامل',
     fullNamePh: 'اكتب اسمك الثلاثي',
     position: 'المركز',
@@ -127,10 +131,13 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     closedLabel: 'Closed',
     messageOrg: 'Message',
     applyTitle: 'Confirm Application',
-    guestApplyTitle: 'Apply for This Opportunity',
-    autoProfile: 'Auto-attached profile:',
+    guestApplyTitle: 'Sign in with Google to Apply',
+    googleRequiredHint:
+      'Continue with your Google account so we can verify your email, send instant application confirmation, and notify you daily about new opportunities.',
+    verifiedEmailLabel: 'Verified email:',
+    emailSentNotice: 'A confirmation email was sent to:',
+    autoProfile: 'Your basic application details:',
     googleBtn: 'Continue with Google',
-    orQuickForm: 'Or quick apply with basic details',
     fullName: 'Full Name',
     fullNamePh: 'Enter your full name',
     position: 'Position',
@@ -182,10 +189,13 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     closedLabel: 'Inscriptions fermées',
     messageOrg: 'Message',
     applyTitle: 'Confirmer votre candidature',
-    guestApplyTitle: 'Postuler à cette opportunité',
-    autoProfile: 'Profil joueur joint automatiquement :',
+    guestApplyTitle: 'Connexion Google requise pour postuler',
+    googleRequiredHint:
+      'Connectez-vous avec Google pour vérifier votre e-mail, recevoir une confirmation immédiate et les alertes quotidiennes des nouvelles opportunités.',
+    verifiedEmailLabel: 'E-mail vérifié :',
+    emailSentNotice: 'Un e-mail de confirmation a été envoyé à :',
+    autoProfile: 'Vos informations de candidature :',
     googleBtn: 'Continuer avec Google',
-    orQuickForm: 'Ou candidature rapide',
     fullName: 'Nom complet',
     fullNamePh: 'Votre nom complet',
     position: 'Poste',
@@ -237,10 +247,13 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     closedLabel: 'Cerrado',
     messageOrg: 'Mensaje',
     applyTitle: 'Confirmar solicitud',
-    guestApplyTitle: 'Postular a esta oportunidad',
-    autoProfile: 'Perfil adjunto automáticamente:',
+    guestApplyTitle: 'Inicia sesión con Google para postular',
+    googleRequiredHint:
+      'Continúa con Google para verificar tu correo, recibir confirmación inmediata y alertas diarias de nuevas oportunidades.',
+    verifiedEmailLabel: 'Correo verificado:',
+    emailSentNotice: 'Se envió un correo de confirmación a:',
+    autoProfile: 'Tus datos básicos para postular:',
     googleBtn: 'Continuar con Google',
-    orQuickForm: 'O solicitud rápida con datos básicos',
     fullName: 'Nombre completo',
     fullNamePh: 'Escribe tu nombre completo',
     position: 'Posición',
@@ -292,10 +305,13 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
     closedLabel: 'Encerrado',
     messageOrg: 'Mensagem',
     applyTitle: 'Confirmar candidatura',
-    guestApplyTitle: 'Candidatar-se a esta oportunidade',
-    autoProfile: 'Perfil anexado automaticamente:',
+    guestApplyTitle: 'Entre com Google para se candidatar',
+    googleRequiredHint:
+      'Continue com a sua conta Google para verificar o seu e-mail, receber confirmação imediata e alertas diários de novas oportunidades.',
+    verifiedEmailLabel: 'E-mail verificado:',
+    emailSentNotice: 'Um e-mail de confirmação foi enviado para:',
+    autoProfile: 'Os seus dados básicos:',
     googleBtn: 'Continuar com Google',
-    orQuickForm: 'Ou candidatura rápida',
     fullName: 'Nome completo',
     fullNamePh: 'Escreva o seu nome completo',
     position: 'Posição',
@@ -359,19 +375,58 @@ export function OpportunityDossier({
     Boolean(defaultOpenApply && !isApplied && !deadlineInfo.isExpired),
   );
   const [justSucceeded, setJustSucceeded] = useState(false);
-  const [wasGuestSubmit, setWasGuestSubmit] = useState(false);
-  const [submittedPhone, setSubmittedPhone] = useState('');
+  const [confirmedEmail, setConfirmedEmail] = useState('');
+  const [emailSent, setEmailSent] = useState(false);
 
   const [note, setNote] = useState('');
   const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
 
-  // Guest 4-field quick apply state
-  const [guestName, setGuestName] = useState('');
-  const [guestPosition, setGuestPosition] = useState('');
-  const [guestPhone, setGuestPhone] = useState('');
-  const [guestAge, setGuestAge] = useState('');
+  // Authenticated applicant profile snapshot & editable basic fields
+  const [playerRow, setPlayerRow] = useState<Record<string, any> | null>(null);
+  const [applicantName, setApplicantName] = useState('');
+  const [applicantPosition, setApplicantPosition] = useState('');
+  const [applicantPhone, setApplicantPhone] = useState('');
+  const [applicantAge, setApplicantAge] = useState('');
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const defaultName =
+      userData?.full_name ||
+      userData?.name ||
+      user.user_metadata?.full_name ||
+      user.user_metadata?.name ||
+      '';
+    setApplicantName((prev) => prev || defaultName);
+    setApplicantPhone((prev) => prev || userData?.phone || '');
+
+    let cancelled = false;
+    supabase
+      .from('players')
+      .select(
+        'full_name, name, phone, position, playing_position, country, nationality, age, height, weight, preferred_foot, foot, current_club, club, contract_status, profile_image, avatar, stats',
+      )
+      .or(`id.eq.${user.id},uid.eq.${user.id}`)
+      .limit(1)
+      .maybeSingle()
+      .then(
+        ({ data: pd }) => {
+          if (cancelled || !pd) return;
+          const row = pd as Record<string, any>;
+          setPlayerRow(row);
+          setApplicantName((prev) => prev || row.full_name || row.name || '');
+          setApplicantPosition((prev) => prev || row.position || row.playing_position || '');
+          setApplicantPhone((prev) => prev || row.phone || '');
+          setApplicantAge((prev) => prev || (row.age ? String(row.age) : ''));
+        },
+        () => {},
+      );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, userData]);
 
   const visual =
     OPPORTUNITY_TYPE_VISUALS[opportunity.opportunityType] ?? OPPORTUNITY_TYPE_VISUALS.trial;
@@ -428,138 +483,87 @@ export function OpportunityDossier({
     }
   };
 
-  const persistGuestApplied = (oppId: string) => {
-    try {
-      const raw = localStorage.getItem(GUEST_APPLIED_STORAGE_KEY);
-      const parsed: string[] = raw ? JSON.parse(raw) : [];
-      if (!parsed.includes(oppId)) {
-        localStorage.setItem(GUEST_APPLIED_STORAGE_KEY, JSON.stringify([...parsed, oppId]));
-      }
-    } catch {}
-  };
-
   const handleSubmitApplication = async () => {
     if (!user?.id) {
-      const cleanName = guestName.trim();
-      const cleanPos = guestPosition.trim();
-      const cleanPhone = guestPhone.trim();
-      const ageNum = Number(guestAge);
+      await handleGoogleSignIn();
+      return;
+    }
 
-      if (cleanName.length < 2) {
-        toast.error(c.errName);
-        return;
-      }
-      if (!cleanPos) {
-        toast.error(c.errPos);
-        return;
-      }
-      if (cleanPhone.replace(/\D/g, '').length < 8) {
-        toast.error(c.errPhone);
-        return;
-      }
-      if (!Number.isInteger(ageNum) || ageNum < 6 || ageNum > 50) {
-        toast.error(c.errAge);
-        return;
-      }
+    const cleanName = applicantName.trim();
+    const cleanPos = applicantPosition.trim();
+    const cleanPhone = applicantPhone.trim();
+    const ageNum = applicantAge.trim() ? Number(applicantAge) : undefined;
 
-      setSubmitting(true);
-      try {
-        const res = await fetch('/api/opportunities/apply', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            guestApply: true,
-            opportunityId: opportunity.id,
-            playerName: cleanName,
-            playerPosition: cleanPos,
-            playerPhone: cleanPhone,
-            playerAge: ageNum,
-            customAnswers: Object.keys(customAnswers).length > 0 ? customAnswers : undefined,
-            message: note.trim() || undefined,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json?.error || c.applyError);
-
-        persistGuestApplied(opportunity.id);
-        if (opportunity.organizerId && opportunity.organizerId !== 'admin') {
-          notifyNewApplication(
-            opportunity.organizerId,
-            opportunity.organizerType,
-            cleanName,
-            opportunity.title,
-            opportunity.id,
-          ).catch(() => {});
-        }
-        incrementViewCount(opportunity.id).catch(() => {});
-
-        setSubmittedPhone(json?.normalizedPhone || cleanPhone);
-        setWasGuestSubmit(true);
-        toast.success(c.applySuccess);
-        onAppliedSuccess?.(opportunity.id);
-        setShowApplyForm(false);
-        setJustSucceeded(true);
-      } catch (err: any) {
-        toast.error(err?.message || c.applyError);
-      } finally {
-        setSubmitting(false);
-      }
+    if (cleanName.length < 2) {
+      toast.error(c.errName);
+      return;
+    }
+    if (!cleanPos) {
+      toast.error(c.errPos);
+      return;
+    }
+    if (cleanPhone.replace(/\D/g, '').length < 8) {
+      toast.error(c.errPhone);
+      return;
+    }
+    if (ageNum !== undefined && (!Number.isInteger(ageNum) || ageNum < 6 || ageNum > 50)) {
+      toast.error(c.errAge);
       return;
     }
 
     setSubmitting(true);
     try {
-      const { data: pd } = await supabase
-        .from('players')
-        .select(
-          'position, playing_position, country, nationality, age, height, weight, preferred_foot, foot, current_club, club, contract_status, profile_image, avatar, stats',
-        )
-        .or(`id.eq.${user.id},uid.eq.${user.id}`)
-        .limit(1)
-        .maybeSingle();
-
-      const row = (pd || {}) as Record<string, any>;
-      const avatarRaw = row.profile_image || row.avatar || userData?.profile_image || '';
+      const row = playerRow || {};
+      const avatarRaw =
+        row.profile_image ||
+        row.avatar ||
+        userData?.profile_image ||
+        user.user_metadata?.avatar_url ||
+        '';
       const avatarUrl = avatarRaw ? getSupabaseImageUrl(avatarRaw) || avatarRaw : '';
-      const playerName =
-        userData?.full_name ||
-        userData?.name ||
-        user.user_metadata?.full_name ||
-        (langKey === 'ar' ? 'لاعب منصة الحلم' : 'El7lm Player');
 
-      await applyToOpportunity(opportunity.id, user.id, {
-        opportunityTitle: opportunity.title,
-        organizerName: opportunity.organizerName,
-        organizerType: opportunity.organizerType,
-        opportunityDeadline: opportunity.applicationDeadline,
-        playerName,
-        playerPhone: userData?.phone || '',
-        playerPosition: row.position || row.playing_position || '',
-        playerCountry: row.country || row.nationality || userData?.country || '',
-        playerAge: row.age ? Number(row.age) : undefined,
-        playerHeight: row.height ? Number(row.height) : undefined,
-        playerWeight: row.weight ? Number(row.weight) : undefined,
-        playerFoot: row.preferred_foot || row.foot || '',
-        playerCurrentClub: row.current_club || row.club || '',
-        playerContractStatus: row.contract_status || '',
-        playerAvatarUrl: avatarUrl,
-        playerStats: row.stats || {},
-        customAnswers: Object.keys(customAnswers).length > 0 ? customAnswers : undefined,
-        message: note.trim() || undefined,
+      const res = await authenticatedFetch('/api/opportunities/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          opportunityId: opportunity.id,
+          playerId: user.id,
+          opportunityTitle: opportunity.title,
+          organizerName: opportunity.organizerName,
+          organizerType: opportunity.organizerType,
+          opportunityDeadline: opportunity.applicationDeadline,
+          playerName: cleanName,
+          playerPhone: cleanPhone,
+          playerPosition: cleanPos,
+          playerCountry: row.country || row.nationality || userData?.country || '',
+          playerAge: ageNum,
+          playerHeight: row.height ? Number(row.height) : undefined,
+          playerWeight: row.weight ? Number(row.weight) : undefined,
+          playerFoot: row.preferred_foot || row.foot || '',
+          playerCurrentClub: row.current_club || row.club || '',
+          playerContractStatus: row.contract_status || '',
+          playerAvatarUrl: avatarUrl,
+          playerStats: row.stats || {},
+          customAnswers: Object.keys(customAnswers).length > 0 ? customAnswers : undefined,
+          message: note.trim() || undefined,
+        }),
       });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || c.applyError);
 
       if (opportunity.organizerId && opportunity.organizerId !== 'admin') {
         notifyNewApplication(
           opportunity.organizerId,
           opportunity.organizerType,
-          playerName,
+          cleanName,
           opportunity.title,
           opportunity.id,
         ).catch(() => {});
       }
       incrementViewCount(opportunity.id).catch(() => {});
 
-      setWasGuestSubmit(false);
+      setConfirmedEmail(json?.email || user.email || '');
+      setEmailSent(Boolean(json?.emailSent));
       toast.success(c.applySuccess);
       onAppliedSuccess?.(opportunity.id);
       setShowApplyForm(false);
@@ -881,69 +885,130 @@ export function OpportunityDossier({
           </div>
         )}
 
-        {/* Success Confirmation Banner (with App Completion Reminder for Guest Submitters) */}
+        {/* Success Confirmation Banner (with verified email confirmation + App link) */}
         {justSucceeded && (
           <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2.5">
             <div className="flex items-start gap-2.5">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <div className="text-sm font-extrabold text-emerald-900">{c.applySuccess}</div>
-                <p className="text-xs text-emerald-800 leading-relaxed">
-                  {wasGuestSubmit ? c.guestApplySuccessSub : c.applySuccessSub}
-                </p>
-                {wasGuestSubmit && submittedPhone && (
-                  <div className="text-xs font-bold text-emerald-900">
-                    {c.registeredPhone}{' '}
-                    <span dir="ltr" className="font-mono">
-                      {submittedPhone}
+                <p className="text-xs text-emerald-800 leading-relaxed">{c.applySuccessSub}</p>
+                {emailSent && confirmedEmail && (
+                  <div className="text-xs font-bold text-emerald-900 flex flex-wrap items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <span>{c.emailSentNotice}</span>
+                    <span dir="ltr" className="font-mono underline">
+                      {confirmedEmail}
                     </span>
                   </div>
                 )}
               </div>
             </div>
 
-            {wasGuestSubmit && (
-              <a
-                href={EL7LM_PLAY_STORE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>{c.downloadApp}</span>
-              </a>
-            )}
+            <a
+              href={EL7LM_PLAY_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{c.downloadApp}</span>
+            </a>
           </div>
         )}
 
-        {/* Inline Application Drawer (Authenticated Confirm OR Guest Google / Quick 4-Field Form) */}
+        {/* Inline Application Drawer (Google Sign-In Required -> Verified 1-Step Form) */}
         {showApplyForm && !applied && (
           <div className="p-4 rounded-xl bg-slate-50 border border-emerald-200 space-y-3">
             {user ? (
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="text-sm font-extrabold text-slate-900">{c.applyTitle}</div>
-                <div className="text-xs text-slate-600">
-                  <span className="text-slate-400">{c.autoProfile} </span>
-                  <strong className="text-slate-900">
-                    {userData?.full_name || userData?.name || user?.email || '—'}
-                  </strong>
-                  {userData?.phone && (
-                    <span className="ms-2 font-mono text-slate-500" dir="ltr">
-                      ({userData.phone})
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-sm font-extrabold text-slate-900">{c.applyTitle}</div>
+                  {user.email && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-bold">
+                      <Mail className="w-3 h-3 text-emerald-700 shrink-0" />
+                      <span>{c.verifiedEmailLabel}</span>
+                      <span dir="ltr" className="font-mono">
+                        {user.email}
+                      </span>
                     </span>
                   )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {c.fullName} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={applicantName}
+                      onChange={(e) => setApplicantName(e.target.value)}
+                      placeholder={c.fullNamePh}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {c.position} <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={applicantPosition}
+                      onChange={(e) => setApplicantPosition(e.target.value)}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    >
+                      <option value="">{c.selectPosition}</option>
+                      {FOOTBALL_POSITIONS.map((pos) => (
+                        <option key={pos} value={pos}>
+                          {pos}
+                        </option>
+                      ))}
+                      <option value="ALL">{c.generalPosition}</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {c.phone} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      dir="ltr"
+                      value={applicantPhone}
+                      onChange={(e) => setApplicantPhone(e.target.value)}
+                      placeholder={c.phonePh}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      {c.age}
+                    </label>
+                    <input
+                      type="number"
+                      min={6}
+                      max={50}
+                      value={applicantAge}
+                      onChange={(e) => setApplicantAge(e.target.value)}
+                      placeholder={c.agePh}
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
                 </div>
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="text-sm font-extrabold text-slate-900">{c.guestApplyTitle}</div>
+                <p className="text-xs text-slate-600 leading-relaxed">{c.googleRequiredHint}</p>
 
-                {/* 1-Click Google Sign-In Option */}
+                {/* Mandatory 1-Click Google Sign-In Gate */}
                 <button
                   type="button"
                   disabled={googleBusy}
                   onClick={handleGoogleSignIn}
-                  className="w-full h-10 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors disabled:opacity-60"
+                  className="w-full h-11 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2.5 shadow-2xs transition-colors disabled:opacity-60"
                 >
                   {googleBusy ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -970,150 +1035,99 @@ export function OpportunityDossier({
                   <span>{c.googleBtn}</span>
                 </button>
 
-                <div className="flex items-center gap-2 text-[11px] font-bold text-slate-400">
-                  <div className="flex-1 h-px bg-slate-200" />
-                  <span>{c.orQuickForm}</span>
-                  <div className="flex-1 h-px bg-slate-200" />
+                {/* App Completion Notice */}
+                <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 flex items-start gap-2 text-xs text-sky-900">
+                  <Smartphone className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed font-semibold">{c.appNotice}</span>
                 </div>
 
-                {/* 4-Field Quick Application Form */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700 block">
-                      {c.fullName} <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={guestName}
-                      onChange={(e) => setGuestName(e.target.value)}
-                      placeholder={c.fullNamePh}
-                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowApplyForm(false)}
+                    className="h-9 px-4 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100"
+                  >
+                    {c.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700 block">
-                      {c.position} <span className="text-rose-500">*</span>
-                    </label>
+            {user &&
+              opportunity.customFields?.map((field) => (
+                <div key={field.id} className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 block">
+                    {field.label}
+                    {field.required && <span className="text-rose-500 mx-1">*</span>}
+                  </label>
+                  {field.type === 'select' && field.options?.length ? (
                     <select
-                      value={guestPosition}
-                      onChange={(e) => setGuestPosition(e.target.value)}
-                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      value={customAnswers[field.id] || ''}
+                      onChange={(e) =>
+                        setCustomAnswers((prev) => ({ ...prev, [field.id]: e.target.value }))
+                      }
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white"
                     >
-                      <option value="">{c.selectPosition}</option>
-                      {FOOTBALL_POSITIONS.map((pos) => (
-                        <option key={pos} value={pos}>
-                          {pos}
+                      <option value="">—</option>
+                      {field.options.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
                         </option>
                       ))}
-                      <option value="ALL">{c.generalPosition}</option>
                     </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700 block">
-                      {c.phone} <span className="text-rose-500">*</span>
-                    </label>
+                  ) : (
                     <input
-                      type="tel"
-                      dir="ltr"
-                      value={guestPhone}
-                      onChange={(e) => setGuestPhone(e.target.value)}
-                      placeholder={c.phonePh}
-                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      type={field.type === 'number' ? 'number' : 'text'}
+                      value={customAnswers[field.id] || ''}
+                      onChange={(e) =>
+                        setCustomAnswers((prev) => ({ ...prev, [field.id]: e.target.value }))
+                      }
+                      className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white"
                     />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700 block">
-                      {c.age} <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min={6}
-                      max={50}
-                      value={guestAge}
-                      onChange={(e) => setGuestAge(e.target.value)}
-                      placeholder={c.agePh}
-                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
+                  )}
                 </div>
+              ))}
+
+            {user && (
+              <>
+                <textarea
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={c.notePlaceholder}
+                  className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
 
                 {/* App Completion Notice */}
                 <div className="p-2.5 rounded-lg bg-sky-50 border border-sky-200 flex items-start gap-2 text-xs text-sky-900">
                   <Smartphone className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
                   <span className="leading-relaxed font-semibold">{c.appNotice}</span>
                 </div>
-              </div>
-            )}
 
-            {opportunity.customFields?.map((field) => (
-              <div key={field.id} className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 block">
-                  {field.label}
-                  {field.required && <span className="text-rose-500 mx-1">*</span>}
-                </label>
-                {field.type === 'select' && field.options?.length ? (
-                  <select
-                    value={customAnswers[field.id] || ''}
-                    onChange={(e) =>
-                      setCustomAnswers((prev) => ({ ...prev, [field.id]: e.target.value }))
-                    }
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white"
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowApplyForm(false)}
+                    className="h-9 px-4 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100"
                   >
-                    <option value="">—</option>
-                    {field.options.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type={field.type === 'number' ? 'number' : 'text'}
-                    value={customAnswers[field.id] || ''}
-                    onChange={(e) =>
-                      setCustomAnswers((prev) => ({ ...prev, [field.id]: e.target.value }))
-                    }
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white"
-                  />
-                )}
-              </div>
-            ))}
-
-            {user && (
-              <textarea
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={c.notePlaceholder}
-                className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
+                    {c.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleSubmitApplication}
+                    className="h-9 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+                  >
+                    {submitting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Target className="w-3.5 h-3.5" />
+                    )}
+                    <span>{c.submitApply}</span>
+                  </button>
+                </div>
+              </>
             )}
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowApplyForm(false)}
-                className="h-9 px-4 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100"
-              >
-                {c.cancel}
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleSubmitApplication}
-                className="h-9 px-5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
-              >
-                {submitting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Target className="w-3.5 h-3.5" />
-                )}
-                <span>{c.submitApply}</span>
-              </button>
-            </div>
           </div>
         )}
       </div>

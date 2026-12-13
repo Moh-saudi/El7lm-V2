@@ -1,4 +1,13 @@
-export type EmailType = 'verification' | 'password-reset' | 'notification' | 'welcome' | 'system' | 'marketing';
+export type EmailType =
+  | 'verification'
+  | 'password-reset'
+  | 'notification'
+  | 'welcome'
+  | 'system'
+  | 'marketing'
+  | 'opportunity-confirmation'
+  | 'daily-digest'
+  | 'unsubscribe';
 
 export interface EmailLog {
     id: string;

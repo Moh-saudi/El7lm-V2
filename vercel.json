@@ -18,6 +18,10 @@
     {
       "path": "/api/otp/cleanup",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/daily-opportunities-email",
+      "schedule": "0 9 * * *"
     }
   ],
   "headers": [
