@@ -48,7 +48,7 @@ async function runDailyDigest(params: {
   const { data: oppRows, error: oppErr } = await db
     .from('opportunities')
     .select(
-      'id, title, organizerName, opportunityType, country, countryCode, feeStatus, feeAmount, feeCurrency, feeBasis, isFrom, fee, currency, applicationDeadline, isFeatured, createdAt, status, isActive',
+      'id, title, organizerName, opportunityType, country, city, applicationDeadline, deadline, isFeatured, createdAt, status, isActive, metadata',
     )
     .eq('status', 'active')
     .eq('isActive', true)

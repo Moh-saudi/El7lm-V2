@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     const { data: oppRow, error: oppErr } = await db
       .from('opportunities')
       .select(
-        'id, title, organizerName, organizerType, applicationDeadline, country, countryCode, feeStatus, feeAmount, feeCurrency, feeBasis, isFrom, fee, currency, status, isActive, currentApplicants',
+        'id, title, organizerName, organizerType, applicationDeadline, deadline, country, status, isActive, currentApplicants, metadata',
       )
       .eq('id', opportunityId)
       .limit(1)

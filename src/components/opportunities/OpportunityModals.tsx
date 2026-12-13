@@ -405,7 +405,7 @@ export function OpportunityDossier({
     supabase
       .from('players')
       .select(
-        'full_name, name, phone, position, playing_position, country, nationality, age, height, weight, preferred_foot, foot, current_club, club, contract_status, profile_image, avatar, stats',
+        'full_name, name, phone, position, primary_position, country, nationality, birth_date, height, weight, preferred_foot, foot, current_club, contract_status, profile_image, profile_image_url',
       )
       .or(`id.eq.${user.id},uid.eq.${user.id}`)
       .limit(1)
@@ -416,9 +416,17 @@ export function OpportunityDossier({
           const row = pd as Record<string, any>;
           setPlayerRow(row);
           setApplicantName((prev) => prev || row.full_name || row.name || '');
-          setApplicantPosition((prev) => prev || row.position || row.playing_position || '');
+          setApplicantPosition((prev) => prev || row.position || row.primary_position || '');
           setApplicantPhone((prev) => prev || row.phone || '');
-          setApplicantAge((prev) => prev || (row.age ? String(row.age) : ''));
+          if (row.birth_date) {
+            const b = new Date(row.birth_date);
+            if (!Number.isNaN(b.getTime())) {
+              const yrs = Math.floor((Date.now() - b.getTime()) / (365.25 * 86400 * 1000));
+              if (yrs >= 6 && yrs <= 50) {
+                setApplicantAge((prev) => prev || String(yrs));
+              }
+            }
+          }
         },
         () => {},
       );
@@ -516,7 +524,7 @@ export function OpportunityDossier({
       const row = playerRow || {};
       const avatarRaw =
         row.profile_image ||
-        row.avatar ||
+        row.profile_image_url ||
         userData?.profile_image ||
         user.user_metadata?.avatar_url ||
         '';
@@ -540,10 +548,9 @@ export function OpportunityDossier({
           playerHeight: row.height ? Number(row.height) : undefined,
           playerWeight: row.weight ? Number(row.weight) : undefined,
           playerFoot: row.preferred_foot || row.foot || '',
-          playerCurrentClub: row.current_club || row.club || '',
+          playerCurrentClub: row.current_club || '',
           playerContractStatus: row.contract_status || '',
           playerAvatarUrl: avatarUrl,
-          playerStats: row.stats || {},
           customAnswers: Object.keys(customAnswers).length > 0 ? customAnswers : undefined,
           message: note.trim() || undefined,
         }),
