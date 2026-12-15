@@ -8,6 +8,40 @@ export const LANGUAGES: { code: SupportedLang; label: string; dir: 'ltr' | 'rtl'
   { code: 'pt', label: 'Português', dir: 'ltr' },
 ];
 
+const SUPPORTED_SET = new Set<string>(['en', 'ar', 'fr', 'es', 'pt']);
+
+export function detectPreferredWebsiteLang(fallback: SupportedLang = 'ar'): SupportedLang {
+  if (typeof window === 'undefined') return fallback;
+
+  try {
+    const urlLang = new URLSearchParams(window.location.search).get('lang')?.slice(0, 2).toLowerCase();
+    if (urlLang && SUPPORTED_SET.has(urlLang)) {
+      localStorage.setItem('mk_lang', urlLang);
+      localStorage.setItem('locale', urlLang);
+      return urlLang as SupportedLang;
+    }
+
+    const saved = (localStorage.getItem('mk_lang') || localStorage.getItem('locale') || '')
+      .slice(0, 2)
+      .toLowerCase();
+    if (saved && SUPPORTED_SET.has(saved)) {
+      return saved as SupportedLang;
+    }
+
+    const candidates = Array.isArray(navigator.languages) && navigator.languages.length > 0
+      ? navigator.languages
+      : [navigator.language];
+    for (const raw of candidates) {
+      const prefix = String(raw || '').slice(0, 2).toLowerCase();
+      if (SUPPORTED_SET.has(prefix)) {
+        return prefix as SupportedLang;
+      }
+    }
+  } catch {}
+
+  return fallback;
+}
+
 export const D5: Record<string, [string, string, string, string, string]> = {
   ttl: [
     "El7lm | Football talent discovery with AI",
@@ -33,11 +67,11 @@ export const D5: Record<string, [string, string, string, string, string]> = {
   h1b: ["to the world", "إلى العالم", "au monde", "para el mundo", "para o mundo"],
   h_cta: ["Discover the platform →", "اكتشف المنصة ←", "Découvrir la plateforme →", "Descubre la plataforma →", "Descubra a plataforma →"],
   h_tag: [
-    "Level up. Find your chance. Build your future.",
-    "طوّر مستواك. اكتشف فرصك. وابنِ مستقبلك.",
-    "Progressez. Saisissez vos chances. Construisez votre avenir.",
-    "Mejora tu nivel. Descubre tus oportunidades. Construye tu futuro.",
-    "Evolua. Descubra as suas oportunidades. Construa o seu futuro."
+    "AI football scouting, international trials & direct club-agent-player pathways.",
+    "منصة ذكاء اصطناعي لاكتشاف مواهب كرة القدم وربط اللاعبين بالأندية والوكلاء المعتمدين.",
+    "La plateforme IA de détection de talents, d'essais et de mise en relation joueurs, clubs et agents.",
+    "Plataforma con IA de detección de talentos, pruebas y conexión entre jugadores, clubes y agentes.",
+    "Plataforma com IA de deteção de talentos, testes e ligação entre jogadores, clubes e agentes."
   ],
   pv_p: ["Pause video", "إيقاف الفيديو مؤقتاً", "Mettre la vidéo en pause", "Pausar el video", "Pausar o vídeo"],
   pv_r: ["Play video", "تشغيل الفيديو", "Lire la vidéo", "Reproducir el video", "Reproduzir o vídeo"],
@@ -206,39 +240,39 @@ export const D5: Record<string, [string, string, string, string, string]> = {
   pt_priv: ["Privacy policy", "سياسة الخصوصية", "Politique de confidentialité", "Política de privacidad", "Política de privacidade"],
   pt_terms: ["Terms & conditions", "الشروط والأحكام", "Conditions générales", "Términos y condiciones", "Termos e condições"],
   pb_opps: [
-    "The platform connects players with accredited clubs and opens the door to opportunities and trials. Download the app and talk to Nisr to learn your next step.",
-    "تربط المنصة اللاعبين بالأندية المعتمدة وتفتح لهم باب الفرص والمعايشات. حمّل التطبيق وتحدّث مع نسر لتعرف خطوتك التالية.",
-    "La plateforme met les joueurs en relation avec des clubs agréés et leur ouvre la porte des opportunités et des essais. Téléchargez l'application et discutez avec Nisr pour connaître votre prochaine étape.",
-    "La plataforma conecta a los jugadores con clubes acreditados y les abre la puerta a oportunidades y pruebas. Descarga la app y habla con Nisr para conocer tu próximo paso.",
-    "A plataforma liga os jogadores a clubes credenciados e abre-lhes a porta a oportunidades e testes. Descarregue a aplicação e fale com o Nisr para saber o seu próximo passo."
+    "Access verified club trials, camps and international showcases worldwide. Players create a scouting dossier with video highlights and apply directly to clubs and scouts.",
+    "تتيح المنصة للاعبين الوصول إلى المعايشات والبطولات واختبارات الأندية المعتمدة عالمياً مع ملف رياضي متكامل وتقديم مباشر للأندية والكشافين.",
+    "Accédez à des essais en club, stages et tournois internationaux vérifiés. Les joueurs créent un dossier complet avec vidéos et postulent directement auprès des clubs et recruteurs.",
+    "Accede a pruebas en clubes, campamentos y torneos internacionales verificados. Los jugadores crean su perfil con videos y postulan directamente a clubes y visores.",
+    "Aceda a testes em clubes, estágios e torneios internacionais verificados. Os jogadores criam o seu dossier com vídeos e candidatam-se diretamente a clubes e olheiros."
   ],
   pb_clubs: [
-    "The platform lets clubs reach and discover football talent, and provides smart advice powered by the Nisr AI model.",
-    "تتيح المنصة للأندية الوصول إلى مواهب كرة القدم واكتشافها، وتقدّم استشارات ذكية مدعومة بنموذج Nisr AI.",
-    "La plateforme permet aux clubs de repérer et de découvrir des talents du football, et offre des conseils intelligents grâce au modèle Nisr AI.",
-    "La plataforma permite a los clubes llegar a talentos del fútbol y descubrirlos, y ofrece asesoramiento inteligente basado en el modelo Nisr AI.",
-    "A plataforma permite que os clubes cheguem aos talentos do futebol e os descubram, e oferece aconselhamento inteligente com o modelo Nisr AI."
+    "Clubs discover verified football talent filtered by position, age, region and video metrics — plus smart scouting insights powered by Nisr AI.",
+    "تتيح المنصة للأندية اكتشاف المواهب الكروية المعتمدة حسب المركز والعمر والمنطقة مع تحليل الفيديو وتقارير الذكاء الاصطناعي عبر Nisr AI.",
+    "Les clubs identifient et évaluent rapidement des joueurs vérifiés par poste, âge et région grâce à l'analyse vidéo et aux recommandations intelligentes de Nisr AI.",
+    "Los clubes descubren talento verificado por posición, edad y región mediante análisis de video e informes inteligentes con Nisr AI.",
+    "Os clubes descobrem talentos verificados por posição, idade e região através de análise de vídeo e recomendações inteligentes com Nisr AI."
   ],
   pb_academies: [
-    "Digital services for academies to develop their players' talent and connect them with clubs.",
-    "خدمات رقمية للأكاديميات لتطوير مواهب اللاعبين وربطهم بالأندية.",
-    "Des services numériques pour aider les académies à développer le talent de leurs joueurs et à les mettre en relation avec des clubs.",
-    "Servicios digitales para que las academias desarrollen el talento de sus jugadores y los conecten con clubes.",
-    "Serviços digitais para as academias desenvolverem o talento dos seus jogadores e os ligarem a clubes."
+    "Digital tools for football academies to track player progression, publish trials, and connect graduates directly with partner clubs and scouts.",
+    "أدوات رقمية متكاملة للأكاديميات لإدارة تطور اللاعبين ونشر الاختبارات وربط المواهب بالأندية الشريكة والكشافين.",
+    "Des outils numériques pour permettre aux académies de suivre la progression de leurs joueurs, publier des détections et les connecter aux clubs partenaires.",
+    "Herramientas digitales para que las academias sigan el progreso de sus jugadores, publiquen pruebas y los conecten con clubes asociados.",
+    "Ferramentas digitais para as academias acompanharem a evolução dos jogadores, publicarem captações e ligá-los a clubes parceiros."
   ],
   pb_coaches: [
-    "Services for coaches and technical staff within the platform's player-development ecosystem.",
-    "خدمات للمدربين والكوادر الفنية ضمن منظومة تطوير اللاعبين على المنصة.",
-    "Des services pour les entraîneurs et le staff technique au sein de l'écosystème de développement des joueurs de la plateforme.",
-    "Servicios para entrenadores y cuerpo técnico dentro del ecosistema de desarrollo de jugadores de la plataforma.",
-    "Serviços para treinadores e equipas técnicas no ecossistema de desenvolvimento de jogadores da plataforma."
+    "Performance tracking, match evaluation and training tools designed for football coaches and technical staff.",
+    "أدوات احترافية للمدربين والكوادر الفنية لمتابعة تطور اللاعبين وتقييم المباريات وإدارة البرامج التدريبية.",
+    "Des outils d'évaluation de match, de suivi athlétique et de planification conçus pour les entraîneurs et staffs techniques.",
+    "Herramientas de evaluación de partidos, seguimiento deportivo y planificación diseñadas para entrenadores y cuerpos técnicos.",
+    "Ferramentas de avaliação de jogos, acompanhamento desportivo e planeamento pensadas para treinadores e equipas técnicas."
   ],
   pb_agents: [
-    "Services for player agents to reach talent and clubs through the platform.",
-    "خدمات لوكلاء اللاعبين للوصول إلى المواهب والأندية عبر المنصة.",
-    "Des services permettant aux agents de joueurs d'accéder aux talents et aux clubs via la plateforme.",
-    "Servicios para que los agentes de jugadores lleguen a talentos y clubes a través de la plataforma.",
-    "Serviços para os agentes de jogadores chegarem a talentos e clubes através da plataforma."
+    "A dedicated workspace for licensed FIFA & federation agents to scout verified players across MENA, Africa and Europe, review match videos & AI ratings, and manage trials and club placements.",
+    "مساحة احترافية مخصصة لوكلاء اللاعبين المعتمدين للوصول إلى مواهب موثّقة في الشرق الأوسط وأفريقيا وأوروبا، ومراجعة فيديوهات الأداء والتقييمات، وإدارة المعايشات والتعاقدات مع الأندية.",
+    "Un espace dédié aux agents sportifs licenciés (FIFA / fédérations) pour repérer des joueurs vérifiés en Europe, Afrique et Moyen-Orient, analyser leurs vidéos et gérer essais et placements en club.",
+    "Un espacio dedicado a agentes licenciados (FIFA / federaciones) para detectar jugadores verificados en Europa, África y Oriente Medio, analizar videos y gestionar pruebas en clubes.",
+    "Um espaço dedicado a agentes licenciados (FIFA / federações) para detetar jogadores verificados na Europa, África e Médio Oriente, analisar vídeos e gerir testes em clubes."
   ],
   pb_about: [
     "The integrated digital platform for managing and developing football talent. We connect players with accredited clubs and offer smart advice powered by the Nisr AI model. Our headquarters are in the Qatar Financial Centre, Doha.",
@@ -275,7 +309,7 @@ export const D5: Record<string, [string, string, string, string, string]> = {
   wa_q: ["WhatsApp Qatar", "واتساب قطر", "WhatsApp Qatar", "WhatsApp Catar", "WhatsApp Catar"],
   wa_e: ["WhatsApp Egypt", "واتساب مصر", "WhatsApp Égypte", "WhatsApp Egipto", "WhatsApp Egito"],
   avail: ["Available 24/7", "متاح 24/7", "Disponible 24h/24, 7j/7", "Disponible 24/7", "Disponível 24/7"],
-  sponsor: ["Call your personal sponsor", "اتصال بالراعي الشخصي", "Appeler votre parrain personnel", "Llamar a tu patrocinador personal", "Ligar ao seu patrocinador pessoal"],
+  sponsor: ["Contact your dedicated advisor", "تواصل مع مستشارك الشخصي", "Contacter votre conseiller dédié", "Contactar con tu asesor personal", "Contactar o seu consultor pessoal"],
   copy: [
     "© 2026 El7lm Sports Platform. All rights reserved.",
     "© 2026 جميع الحقوق محفوظة لمنصة الحلم الرياضية.",

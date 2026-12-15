@@ -60,7 +60,7 @@ export interface PrivacyPolicyData {
   sections: PrivacySection[];
 }
 
-export const PRIVACY_POLICY_DATA: Record<'ar' | 'en' | 'es' | 'pt', PrivacyPolicyData> = {
+export const PRIVACY_POLICY_DATA: Record<'ar' | 'en' | 'fr' | 'es' | 'pt', PrivacyPolicyData> = {
   ar: {
     title: "سياسة الخصوصية",
     companyName: "منصة الحُلم (El7lm) — إحدى شركات مسك القابضة",
@@ -603,6 +603,278 @@ export const PRIVACY_POLICY_DATA: Record<'ar' | 'en' | 'es' | 'pt', PrivacyPolic
         number: "14",
         title: "14. Contact Us",
         description: "For questions about this Policy or to exercise your rights over your data, please reach out to us:"
+      }
+    ]
+  },
+
+  fr: {
+    title: "Politique de confidentialité",
+    companyName: "Plateforme El7lm — Une société de Mesk Holding",
+    badge: "Centre de confidentialité et de sécurité des données",
+    lastUpdated: "10 août 2026",
+    referenceNotice: "En cas de divergence entre les versions linguistiques, la version arabe prévaut.",
+    searchPlaceholder: "Rechercher dans la politique de confidentialité...",
+    clearSearchLabel: "Effacer",
+    noResultsText: "Aucune section ne correspond à votre recherche.",
+    viewAllSectionsLabel: "Voir toutes les sections",
+    tocTitle: "Sommaire",
+    sectionsCountLabel: "14 sections",
+    printButton: "Imprimer la politique",
+    deleteDataButton: "Supprimer le compte et les données",
+    haveQuestionLabel: "Une question sur vos données ?",
+    contactOfficerLabel: "Contacter le délégué à la protection des données",
+    sectionPrefix: "Section",
+    copyEmailLabel: "Copier l’e-mail",
+    copyAddressLabel: "Copier l’adresse",
+    copiedLabel: "Copié !",
+    directCallLabel: "Appel direct",
+    pillarsTitle: "Piliers de la protection des données chez El7lm",
+    pillarsSubtitle: "Nous plaçons la confidentialité et la protection de vos données sportives au cœur de nos priorités selon les standards internationaux.",
+    pillars: [
+      {
+        title: "Protection des mineurs et des joueurs",
+        desc: "Les comptes des joueurs de moins de 18 ans nécessitent une autorisation parentale signée électroniquement avant toute diffusion.",
+        badge: "Sécurité familiale"
+      },
+      {
+        title: "Vitrine sécurisée des talents",
+        desc: "Les photos et vidéos sont présentées exclusivement pour valoriser le talent des joueurs auprès des clubs et recruteurs accrédités.",
+        badge: "Écosystème vérifié"
+      },
+      {
+        title: "Paiements sécurisés (PCI-DSS)",
+        desc: "Sécurité financière intégrale. Aucun code CVV ni numéro complet de carte n’est stocké sur nos serveurs.",
+        badge: "Chiffrement financier"
+      },
+      {
+        title: "Droits complets des utilisateurs",
+        desc: "Les parents et joueurs conservent le droit d’accéder, vérifier, modifier ou supprimer leurs données à tout moment.",
+        badge: "Contrôle total"
+      }
+    ],
+    contactInfo: {
+      emailLabel: "Adresse e-mail",
+      emailValue: "info@el7lm.com",
+      addressLabel: "Adresse du siège",
+      addressValue: "Qatar Financial Centre, Tour 98, 9e étage, Doha, État du Qatar",
+      phoneQatarLabel: "Téléphone (Qatar)",
+      phoneQatarValue: "+974 7054 2458",
+      phoneEgyptLabel: "Téléphone (Égypte)",
+      phoneEgyptValue: "+20 1017799580"
+    },
+    copyright: "© 2026 El7lm, une société de Mesk Holding. Tous droits réservés.",
+    sections: [
+      {
+        id: "intro",
+        number: "1",
+        title: "1. Introduction",
+        paragraphs: [
+          "El7lm (« El7lm », « la Plateforme », « nous »), exploitée sous Mesk Holding, s’engage à protéger la vie privée de ses utilisateurs. La présente politique explique quelles données personnelles nous collectons auprès des utilisateurs du site et de l’application mobile El7lm (les « Services »), pourquoi nous les collectons, comment nous les utilisons et protégeons, avec qui nous les partageons et quels sont vos droits.",
+          "Cette politique s’applique à tous les utilisateurs des Services : joueurs et parents/tuteurs, clubs, académies, agents sportifs, entraîneurs et organisateurs de tournois. En utilisant les Services ou en créant un compte, vous reconnaissez avoir lu et accepté cette politique."
+        ]
+      },
+      {
+        id: "data-collected",
+        number: "2",
+        title: "2. Informations que nous collectons",
+        subsections: [
+          {
+            title: "2.1 Informations de compte et d’identité",
+            items: [
+              "Nom complet",
+              "Adresse e-mail et numéro de téléphone",
+              "Date de naissance",
+              "Nationalité et pays de résidence",
+              "Type de compte (joueur, club, académie, agent, entraîneur, organisateur de tournois) et informations liées au rôle",
+              "Informations de vérification d’identité, le cas échéant"
+            ]
+          },
+          {
+            title: "2.2 Informations sportives et de performance",
+            items: [
+              "Poste de jeu, qualités techniques, attributs physiques et statistiques",
+              "Affiliations actuelles et passées à un club ou une académie",
+              "Évaluations et distinctions enregistrées par les clubs, académies ou entraîneurs"
+            ]
+          },
+          {
+            title: "2.3 Photos et vidéos",
+            description: "Pour mettre en valeur le talent du joueur auprès des clubs et recruteurs, la Plateforme permet de publier des photos de profil et des séquences vidéo (extraits de matchs, entraînements, temps forts). Ces contenus sont affichés aux parties autorisées selon la Section 6 et le consentement prévu à la Section 3."
+          },
+          {
+            title: "2.4 Informations de paiement",
+            description: "Lorsque vous souscrivez à une offre payante, vos données financières sont traitées par un prestataire de paiement certifié PCI-DSS. Nous ne stockons jamais le numéro complet de carte ni le code CVV sur nos serveurs ; nous conservons uniquement :",
+            items: [
+              "L’historique de transaction (montant, date, formule d’abonnement, statut)",
+              "Une référence partielle/masquée du moyen de paiement (ex. 4 derniers chiffres) fournie par le prestataire"
+            ]
+          },
+          {
+            title: "2.5 Informations techniques",
+            items: [
+              "Adresse IP",
+              "Navigateur, type d’appareil et système d’exploitation",
+              "Données d’utilisation (pages consultées, fonctionnalités utilisées, durée de session)",
+              "Cookies et technologies similaires (voir Section 11)",
+              "Localisation approximative déduite de l’adresse IP (pays/ville)"
+            ]
+          },
+          {
+            title: "2.6 Informations provenant de tiers",
+            description: "Si vous vous connectez via un service tiers (par exemple Google), nous recevons uniquement les informations de base autorisées par ce fournisseur (généralement le nom, l’adresse e-mail et la photo de profil)."
+          }
+        ]
+      },
+      {
+        id: "minors-consent",
+        number: "3",
+        title: "3. Mineurs, autorisation parentale et diffusion des photos et vidéos",
+        callout: {
+          type: "important",
+          title: "Protection des joueurs mineurs",
+          text: "L’âge minimum d’inscription sur la Plateforme est de 10 ans. Pour les joueurs mineurs (moins de 18 ans), le compte n’est activé et aucune donnée n’est affichée tant que le parent ou tuteur légal n’a pas signé électroniquement la déclaration d’autorisation parentale."
+        },
+        bullets: [
+          "Consentement à l’inscription de son enfant sur la plateforme El7lm.",
+          "Consentement à la présentation des données sportives et séquences vidéo de son enfant aux clubs et recruteurs accrédités.",
+          "Reconnaissance que la Plateforme est un espace numérique de mise en relation et que toute sélection ou signature relève exclusivement de l’évaluation des clubs.",
+          "Responsabilité parentale et droit permanent de modifier, masquer ou supprimer les données de l’enfant à tout moment.",
+          "Éléments de la déclaration : nom du joueur, nom du parent/tuteur, numéro de téléphone, signature électronique et date.",
+          "Droits des parents : possibilité de nous contacter à tout moment pour consulter, corriger, limiter ou supprimer les données de l’enfant.",
+          "Suppression immédiate de toute donnée d’un mineur en dessous de l’âge requis sans autorisation parentale valide."
+        ]
+      },
+      {
+        id: "how-we-use",
+        number: "4",
+        title: "4. Utilisation de vos informations",
+        bullets: [
+          "Créer, vérifier et gérer votre compte",
+          "Exploiter la Plateforme et améliorer ses fonctionnalités",
+          "Présenter les profils de joueurs aux clubs, académies et recruteurs selon la Section 6",
+          "Mettre en relation les joueurs avec les opportunités pertinentes et inversement",
+          "Traiter les paiements et gérer les abonnements en toute sécurité",
+          "Communiquer avec vous au sujet de votre compte, vos candidatures et les nouveautés",
+          "Envoyer des communications informatives ou promotionnelles avec votre consentement",
+          "Analyser l’utilisation pour optimiser les performances de la Plateforme",
+          "Détecter et prévenir la fraude ou toute utilisation abusive",
+          "Respecter nos obligations légales et réglementaires"
+        ]
+      },
+      {
+        id: "legal-basis",
+        number: "5",
+        title: "5. Base légale du traitement",
+        bullets: [
+          "Consentement : tel que l’autorisation parentale décrite à la Section 3 ou l’inscription aux notifications.",
+          "Exécution du contrat : pour fournir les Services demandés, y compris l’affichage du profil et les paiements.",
+          "Intérêts légitimes : pour sécuriser la Plateforme, prévenir la fraude et améliorer nos Services.",
+          "Obligation légale : lorsque la législation applicable l’exige."
+        ]
+      },
+      {
+        id: "data-sharing",
+        number: "6",
+        title: "6. Partage des informations et visibilité du profil",
+        description: "Nous ne vendons ni ne louons vos données personnelles. Elles ne sont partagées que dans les cas suivants :",
+        bullets: [
+          "Visibilité sur la Plateforme : le profil sportif d’un joueur (informations, photos et vidéos) est consultable par les comptes inscrits autorisés (clubs, recruteurs, entraîneurs, académies et agents sportifs), sous réserve du consentement prévu à la Section 3.",
+          "Codes d’invitation et affiliation : les clubs, académies, agents et entraîneurs peuvent émettre des codes d’invitation permettant d’associer un joueur à leur structure.",
+          "Prestataires techniques : nous faisons appel à des partenaires sélectionnés pour le paiement, l’hébergement cloud, le stockage vidéo/photo et l’envoi de notifications, tous tenus par des obligations strictes de sécurité et de confidentialité.",
+          "Obligations légales : lorsque requis par la loi ou une autorité compétente.",
+          "Protection des droits : pour protéger les droits de la Plateforme, de ses utilisateurs ou du public.",
+          "Opérations d’entreprise : en cas de fusion ou cession d’actifs, la présente politique continue de s’appliquer."
+        ]
+      },
+      {
+        id: "international-transfers",
+        number: "7",
+        title: "7. Transferts internationaux de données",
+        paragraphs: [
+          "Nous accompagnons des utilisateurs au Maroc, en Algérie, en Égypte, en Arabie saoudite, aux Émirats arabes unis, à Bahreïn, au Koweït, en Espagne, en France et au Portugal. Certaines données peuvent être hébergées par des prestataires situés hors du Qatar avec un niveau de protection équivalent et des certifications de sécurité reconnues internationalement."
+        ]
+      },
+      {
+        id: "data-security",
+        number: "8",
+        title: "8. Sécurité des données",
+        bullets: [
+          "Chiffrement des données en transit (TLS) et au repos (AES-256)",
+          "Surveillance continue 24h/24 et 7j/7 contre toute activité inhabituelle",
+          "Mises à jour régulières de nos protocoles de sécurité",
+          "Accès limité au seul personnel autorisé",
+          "Sauvegardes régulières des données",
+          "Remarque : aucune transmission électronique n’étant garantie à 100 %, nous mettons tout en œuvre pour protéger vos informations."
+        ]
+      },
+      {
+        id: "retention",
+        number: "9",
+        title: "9. Durée de conservation",
+        bullets: [
+          "Compte actif : nous conservons vos données tant que votre compte reste actif ou nécessaire aux Services.",
+          "Suppression de compte : votre profil sportif, vos photos et vidéos sont supprimés ou anonymisés dans un délai de 90 jours.",
+          "Documents financiers : conservés pendant 5 ans conformément aux obligations comptables et fiscales.",
+          "Conservation prolongée : uniquement lorsque nécessaire pour résoudre un litige ou respecter la loi."
+        ]
+      },
+      {
+        id: "your-rights",
+        number: "10",
+        title: "10. Vos droits",
+        bullets: [
+          "Accès : obtenir une copie de vos données personnelles.",
+          "Rectification : demander la correction de données inexactes.",
+          "Suppression : demander l’effacement de vos données sous réserve de la Section 9.",
+          "Limitation : demander la limitation de certains traitements.",
+          "Portabilité : recevoir vos données dans un format structuré et lisible.",
+          "Opposition : vous opposer à certains traitements, notamment marketing.",
+          "Retrait du consentement : retirer votre consentement à tout moment."
+        ],
+        paragraphs: [
+          "Pour exercer ces droits, contactez-nous via la Section 14. Une vérification d’identité peut être demandée. Pour les joueurs mineurs, les parents ou tuteurs exercent ces droits en leur nom."
+        ]
+      },
+      {
+        id: "cookies",
+        number: "11",
+        title: "11. Cookies",
+        subsections: [
+          {
+            title: "Catégories de cookies",
+            items: [
+              "Cookies essentiels : indispensables au fonctionnement de la Plateforme.",
+              "Cookies de performance : nous aident à comprendre l’utilisation du site pour l’améliorer.",
+              "Cookies de préférence : mémorisent vos réglages et choix de langue.",
+              "Cookies marketing : activés uniquement avec votre consentement."
+            ]
+          }
+        ],
+        paragraphs: [
+          "Lors de votre première visite, vous pouvez accepter ou paramétrer les cookies non essentiels."
+        ]
+      },
+      {
+        id: "governing-law",
+        number: "12",
+        title: "12. Droit applicable et autorité compétente",
+        paragraphs: [
+          "Cette politique est régie par les lois sur la protection des données de l’État du Qatar (Loi n° 13 de 2016 relative à la protection des données personnelles). Si vous résidez dans un autre pays, des droits complémentaires locaux peuvent s’appliquer."
+        ]
+      },
+      {
+        id: "changes",
+        number: "13",
+        title: "13. Modifications de cette politique",
+        paragraphs: [
+          "Nous pouvons mettre à jour cette politique périodiquement pour des raisons opérationnelles, juridiques ou réglementaires. Toute modification importante vous sera notifiée par e-mail ou sur la Plateforme avant son entrée en vigueur."
+        ]
+      },
+      {
+        id: "contact",
+        number: "14",
+        title: "14. Nous contacter",
+        description: "Pour toute question concernant cette politique ou pour exercer vos droits relatifs à vos données, contactez-nous :"
       }
     ]
   },

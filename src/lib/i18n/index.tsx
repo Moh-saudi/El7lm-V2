@@ -26,8 +26,8 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // 1. Check local storage
-    const savedLocale = localStorage.getItem('locale') as Locale;
+    // 1. Check local storage (locale or mk_lang)
+    const savedLocale = (localStorage.getItem('locale') || localStorage.getItem('mk_lang')) as Locale;
     if (savedLocale && translations[savedLocale]) {
       setLocale(savedLocale);
     } else {
@@ -36,6 +36,7 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (translations[browserLang]) {
         setLocale(browserLang);
         localStorage.setItem('locale', browserLang);
+        localStorage.setItem('mk_lang', browserLang);
       }
     }
     setMounted(true);
@@ -105,6 +106,7 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const changeLanguage = (newLocale: Locale) => {
     localStorage.setItem('locale', newLocale);
+    localStorage.setItem('mk_lang', newLocale);
     setLocale(newLocale);
     // Reload is used to reset layout fonts, alignments and avoid hydration mismatches
     window.location.reload();

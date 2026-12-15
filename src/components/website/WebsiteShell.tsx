@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { D5, LANGUAGES, SupportedLang } from '@/lib/website-i18n';
+import { D5, LANGUAGES, SupportedLang, detectPreferredWebsiteLang } from '@/lib/website-i18n';
 import { useTranslation, type Locale } from '@/lib/i18n';
+import { WebsiteLanguageSwitcher } from '@/components/website/WebsiteLanguageSwitcher';
 
 // Social media links identical to home page
 const SOCIAL_LINKS = [
@@ -29,26 +30,23 @@ export function WebsiteShell({ children, title, className = '', contentClassName
   const [langIndex, setLangIndex] = useState(1); // default Arabic
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Sync initial language between WebsiteShell (mk_lang) and global TranslationProvider (locale)
+  // Sync initial language between WebsiteShell (mk_lang), global TranslationProvider (locale), and browser language
   useEffect(() => {
-    try {
-      const saved = (localStorage.getItem('mk_lang') || localStorage.getItem('locale') || appLocale) as SupportedLang;
-      if (saved && ['en', 'ar', 'fr', 'es', 'pt'].includes(saved)) {
-        const idx = LANGUAGES.findIndex(l => l.code === saved);
-        if (idx !== -1) {
-          setLang(saved);
-          setLangIndex(idx);
-          if (appLocale !== saved) {
-            changeLanguage(saved as Locale);
-          }
-          document.documentElement.lang = saved;
-          document.documentElement.dir = LANGUAGES[idx].dir;
-        }
-      } else {
-        document.documentElement.lang = 'ar';
-        document.documentElement.dir = 'rtl';
+    const preferred = detectPreferredWebsiteLang((appLocale as SupportedLang) || 'ar');
+    const idx = LANGUAGES.findIndex(l => l.code === preferred);
+    if (idx !== -1) {
+      setLang(preferred);
+      setLangIndex(idx);
+      if (appLocale !== preferred) {
+        changeLanguage(preferred as Locale);
       }
-    } catch {}
+      document.documentElement.lang = preferred;
+      document.documentElement.dir = LANGUAGES[idx].dir;
+      try {
+        if (!localStorage.getItem('mk_lang')) localStorage.setItem('mk_lang', preferred);
+        if (!localStorage.getItem('locale')) localStorage.setItem('locale', preferred);
+      } catch {}
+    }
   }, []);
 
   // Update document title if title prop is supplied
@@ -182,19 +180,12 @@ export function WebsiteShell({ children, title, className = '', contentClassName
             {t('n_register', 'إنشاء حساب')}
           </Link>
 
-          {/* Language Switcher */}
-          <select
-            id="lgs"
-            value={lang}
-            onChange={(e) => handleLangSelect(e.target.value as SupportedLang)}
-            aria-label="Language"
-          >
-            {LANGUAGES.map(item => (
-              <option key={item.code} value={item.code}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+          {/* Flag Language Switcher */}
+          <WebsiteLanguageSwitcher
+            lang={lang}
+            onSelect={handleLangSelect}
+            onMenuAction={() => setMobileMenuOpen(false)}
+          />
         </nav>
       </header>
 

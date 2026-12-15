@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { LANGUAGES, SupportedLang, getTranslation } from '@/lib/website-i18n';
+import { LANGUAGES, SupportedLang, detectPreferredWebsiteLang, getTranslation } from '@/lib/website-i18n';
+import { WebsiteLanguageSwitcher } from '@/components/website/WebsiteLanguageSwitcher';
 import { getPartners, PartnerItem } from '@/lib/content/partners-service';
 
 // ─── Data Definitions ────────────────────────────────────────────────────────
@@ -148,24 +149,20 @@ export default function HomePage() {
   // Translation helper
   const t = useCallback((k: string, fb?: string) => getTranslation(k, langIndex, fb), [langIndex]);
 
-  // Initial load: language, hash, preloader timer, admin partners
+  // Initial load: detect saved or browser language, sync mk_lang <-> locale
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('mk_lang') as SupportedLang;
-      if (saved && ['en', 'ar', 'fr', 'es', 'pt'].includes(saved)) {
-        const idx = LANGUAGES.findIndex(l => l.code === saved);
-        if (idx !== -1) {
-          setLang(saved);
-          setLangIndex(idx);
-          document.documentElement.lang = saved;
-          document.documentElement.dir = LANGUAGES[idx].dir;
-        }
-      } else {
-        // Default Arabic
-        document.documentElement.lang = 'ar';
-        document.documentElement.dir = 'rtl';
-      }
-    } catch {}
+    const preferred = detectPreferredWebsiteLang('ar');
+    const idx = LANGUAGES.findIndex(l => l.code === preferred);
+    if (idx !== -1) {
+      setLang(preferred);
+      setLangIndex(idx);
+      document.documentElement.lang = preferred;
+      document.documentElement.dir = LANGUAGES[idx].dir;
+      try {
+        if (!localStorage.getItem('mk_lang')) localStorage.setItem('mk_lang', preferred);
+        if (!localStorage.getItem('locale')) localStorage.setItem('locale', preferred);
+      } catch {}
+    }
 
     const timer = setTimeout(() => {
       setPreloaderDone(true);
@@ -247,7 +244,7 @@ export default function HomePage() {
     return () => window.removeEventListener('scroll', onScroll);
   }, [view]);
 
-  // Language switch handler
+  // Language switch handler (syncs mk_lang + locale across whole site)
   const handleLangSelect = (newLang: SupportedLang) => {
     const idx = LANGUAGES.findIndex(l => l.code === newLang);
     if (idx !== -1) {
@@ -255,6 +252,7 @@ export default function HomePage() {
       setLangIndex(idx);
       try {
         localStorage.setItem('mk_lang', newLang);
+        localStorage.setItem('locale', newLang);
       } catch {}
     }
   };
@@ -618,19 +616,12 @@ export default function HomePage() {
             {t('n_register', 'إنشاء حساب')}
           </Link>
 
-          {/* Language Switcher */}
-          <select
-            id="lgs"
-            value={lang}
-            onChange={(e) => handleLangSelect(e.target.value as SupportedLang)}
-            aria-label="Language"
-          >
-            {LANGUAGES.map(item => (
-              <option key={item.code} value={item.code}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+          {/* Flag Language Switcher */}
+          <WebsiteLanguageSwitcher
+            lang={lang}
+            onSelect={handleLangSelect}
+            onMenuAction={() => setMobileMenuOpen(false)}
+          />
         </nav>
       </header>
 
@@ -934,7 +925,7 @@ export default function HomePage() {
                     {t('v1', 'تصفح الفرص المتاحة')} →
                   </Link>
                   <Link href="/auth/register?role=player" className="pill" style={{ color: 'var(--ink)', borderColor: 'var(--ink)' }}>
-                    {t('join_now')} ({t('c_qa')})
+                    {t('join_now')}
                   </Link>
                 </>
               )}

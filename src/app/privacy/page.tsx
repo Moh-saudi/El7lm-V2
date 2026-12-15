@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { WebsiteShell } from '@/components/website/WebsiteShell';
+import { WebsiteFlagIcon } from '@/components/website/WebsiteLanguageSwitcher';
 import { useTranslation, Locale } from '@/lib/i18n';
 import { PRIVACY_POLICY_DATA } from '@/data/privacy-policy-translations';
 import {
@@ -72,20 +73,22 @@ export default function PrivacyPage() {
 
   // Language options list
   const availableLanguages: Array<{ code: Locale; label: string; flag: string }> = [
-    { code: 'ar', label: 'العربية', flag: '🇸🇦' },
-    { code: 'en', label: 'English', flag: '🇬🇧' },
-    { code: 'es', label: 'Español', flag: '🇪🇸' },
-    { code: 'pt', label: 'Português', flag: '🇵🇹' },
+    { code: 'ar', label: 'العربية', flag: 'SA' },
+    { code: 'en', label: 'English', flag: 'GB' },
+    { code: 'fr', label: 'Français', flag: 'FR' },
+    { code: 'es', label: 'Español', flag: 'ES' },
+    { code: 'pt', label: 'Português', flag: 'PT' },
   ];
 
   // Get localized dataset (fallback to Arabic if locale not found)
-  const currentLocale = (locale in PRIVACY_POLICY_DATA ? locale : 'ar') as 'ar' | 'en' | 'es' | 'pt';
+  const currentLocale = (locale in PRIVACY_POLICY_DATA ? locale : 'ar') as 'ar' | 'en' | 'fr' | 'es' | 'pt';
   const privacyData = PRIVACY_POLICY_DATA[currentLocale];
 
   // Navigation labels by locale
   const navLabels = {
     ar: { home: 'العودة للرئيسية', back: 'رجوع', lightMode: 'الوضع النهاري', darkMode: 'الوضع الليلي', selectLang: 'اختر اللغة' },
     en: { home: 'Back to Home', back: 'Back', lightMode: 'Light Mode', darkMode: 'Dark Mode', selectLang: 'Select Language' },
+    fr: { home: 'Accueil', back: 'Retour', lightMode: 'Mode clair', darkMode: 'Mode sombre', selectLang: 'Langue' },
     es: { home: 'Volver al Inicio', back: 'Volver', lightMode: 'Modo Claro', darkMode: 'Modo Oscuro', selectLang: 'Idioma' },
     pt: { home: 'Voltar ao Início', back: 'Voltar', lightMode: 'Modo Claro', darkMode: 'Modo Escuro', selectLang: 'Idioma' },
   }[currentLocale];
@@ -249,7 +252,7 @@ export default function PrivacyPage() {
                               : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
                         }`}
                       >
-                        <span className="text-sm">{lang.flag}</span>
+                        <WebsiteFlagIcon code={lang.code} className="w-4 h-3 rounded-[2px] shrink-0" />
                         <span>{lang.label}</span>
                       </button>
                     );
