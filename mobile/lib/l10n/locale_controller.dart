@@ -21,6 +21,19 @@ class LocaleController extends ChangeNotifier {
           (locale) => locale.languageCode == saved,
         )) {
       _locale = Locale(saved);
+      return;
+    }
+
+    // Auto-detect device OS language on first launch when no preference is stored
+    final deviceLocales = WidgetsBinding.instance.platformDispatcher.locales;
+    for (final deviceLocale in deviceLocales) {
+      final code = deviceLocale.languageCode.toLowerCase();
+      if (AppLocalizations.supportedLocales.any(
+        (supported) => supported.languageCode == code,
+      )) {
+        _locale = Locale(code);
+        return;
+      }
     }
   }
 

@@ -12,7 +12,8 @@ class LegalLinksFooter extends StatelessWidget {
   final VoidCallback onTerms;
 
   Future<void> _openPrivacy(BuildContext context) async {
-    final uri = Uri.parse('${AppConfig.webBaseUrl}/privacy');
+    final lang = Uri.encodeQueryComponent(context.languageCode);
+    final uri = Uri.parse('${AppConfig.webBaseUrl}/privacy?lang=$lang');
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
         context.mounted) {
       ScaffoldMessenger.of(
