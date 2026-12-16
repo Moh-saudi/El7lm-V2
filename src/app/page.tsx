@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { LANGUAGES, SupportedLang, detectPreferredWebsiteLang, getTranslation } from '@/lib/website-i18n';
 import { WebsiteLanguageSwitcher } from '@/components/website/WebsiteLanguageSwitcher';
+import StoreBadges from '@/components/website/StoreBadges';
 import { getPartners, PartnerItem } from '@/lib/content/partners-service';
 
 // ─── Data Definitions ────────────────────────────────────────────────────────
@@ -742,29 +743,7 @@ export default function HomePage() {
                 <div className="lbl" style={{ marginTop: '2rem' }}>
                   {t('na_d')}
                 </div>
-                <div className="stores">
-                  <a
-                    className="st"
-                    href="https://play.google.com/store/apps/details?id=com.el7lm.el7lm_mobile&pcampaignid=web_share"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <svg className="ic"><use href="#i-gp" /></svg>
-                    <span>
-                      <small>GET IT ON</small>
-                      <b>Google Play</b>
-                    </span>
-                  </a>
-
-                  <span className="st" role="link" aria-disabled="true">
-                    <svg className="ic"><use href="#i-ap" /></svg>
-                    <span>
-                      <small>Download on the</small>
-                      <b>App Store</b>
-                    </span>
-                    <em className="hq">{t('soon')}</em>
-                  </span>
-                </div>
+                <StoreBadges soonLabel={t('soon')} />
               </div>
 
               <div className="ph">
@@ -1005,28 +984,7 @@ export default function HomePage() {
             </a>
             <p className="fd">{t('s_p')}</p>
 
-            <div className="stores">
-              <a
-                className="st"
-                href="https://play.google.com/store/apps/details?id=com.el7lm.el7lm_mobile&pcampaignid=web_share"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <svg className="ic"><use href="#i-gp" /></svg>
-                <span>
-                  <small>GET IT ON</small>
-                  <b>Google Play</b>
-                </span>
-              </a>
-              <span className="st" role="link" aria-disabled="true">
-                <svg className="ic"><use href="#i-ap" /></svg>
-                <span>
-                  <small>Download on the</small>
-                  <b>App Store</b>
-                </span>
-                <em className="hq">{t('soon')}</em>
-              </span>
-            </div>
+            <StoreBadges soonLabel={t('soon')} />
 
             <div className="soc" id="soc">
               {SOCIAL_LINKS.map(s => (
@@ -1102,28 +1060,7 @@ export default function HomePage() {
           <img className="pl" src="/assets/img/logo-emblem.png" alt="Logo" />
           <h3 id="pop-t">{t('pop_t')}</h3>
           <p>{t('pop_p')}</p>
-          <div className="stores">
-            <a
-              className="st"
-              href="https://play.google.com/store/apps/details?id=com.el7lm.el7lm_mobile&pcampaignid=web_share"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <svg className="ic"><use href="#i-gp" /></svg>
-              <span>
-                <small>GET IT ON</small>
-                <b>Google Play</b>
-              </span>
-            </a>
-            <span className="st" role="link" aria-disabled="true">
-              <svg className="ic"><use href="#i-ap" /></svg>
-              <span>
-                <small>Download on the</small>
-                <b>App Store</b>
-              </span>
-              <em className="hq">{t('soon')}</em>
-            </span>
-          </div>
+          <StoreBadges soonLabel={t('soon')} />
           <button className="pn2" id="pn2" onClick={dismissPopup}>
             {t('pop_n')}
           </button>

@@ -520,38 +520,68 @@ html[dir="ltr"] .el7lm-site .trk {
 .el7lm-site .stores {
   display: flex;
   flex-wrap: wrap;
-  gap: .8rem;
+  gap: .85rem;
   margin-top: 1rem;
 }
 
+.el7lm-site a.st,
 .el7lm-site .st {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: .7rem;
-  background: #000;
-  color: #fff;
+  gap: .75rem;
+  background: #0b1426;
+  color: #ffffff !important;
   border-radius: 12px;
-  padding: .55rem 1.1rem;
-  border: 1px solid #666;
-  min-width: 175px;
+  padding: .62rem 1.15rem;
+  border: 1px solid #26344d;
+  min-width: 185px;
+  min-height: 54px;
   direction: ltr;
   text-align: left;
+  transition: transform .15s ease, background-color .15s ease, border-color .15s ease;
+}
+
+.el7lm-site a.st:hover {
+  background: #13203b;
+  border-color: #10b981;
+  transform: translateY(-1px);
+}
+
+.el7lm-site .st-logo {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
+}
+
+.el7lm-site .st-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .el7lm-site .st small {
   display: block;
-  font-size: .7rem;
+  font-size: 10px;
+  letter-spacing: .04em;
   opacity: .85;
-  line-height: 1.1;
+  line-height: 1.15;
+  color: #cbd5e1;
 }
 
 .el7lm-site .st b {
-  font-size: 1.1rem;
-  line-height: 1.2;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
 }
 
 .el7lm-site .st[aria-disabled="true"] {
-  opacity: .6;
+  background: #1e293b;
+  border-color: #334155;
+  opacity: .92;
   cursor: default;
 }
 
@@ -563,10 +593,12 @@ html[dir="ltr"] .el7lm-site .trk {
   background: var(--gold);
   color: var(--navy);
   border-radius: 99px;
-  padding: .15rem .9rem;
+  padding: .2rem .65rem;
   font-weight: 700;
-  font-size: .9rem;
+  font-size: 11px;
   font-style: normal;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Partners */
@@ -1340,20 +1372,21 @@ html[dir="ltr"] .el7lm-site .trk {
   .el7lm-site .stores {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: 0.65rem;
     width: 100%;
   }
+  .el7lm-site a.st,
   .el7lm-site .st {
-    flex: 1 1 calc(50% - 0.4rem);
-    min-width: 135px;
-    padding: 0.55rem 0.75rem;
-    gap: 0.5rem;
+    flex: 1 1 auto;
+    min-width: 175px;
+    padding: 0.55rem 0.9rem;
+    gap: 0.6rem;
   }
   .el7lm-site .st b {
-    font-size: 0.95rem;
+    font-size: 14px;
   }
   .el7lm-site .st small {
-    font-size: 0.65rem;
+    font-size: 9.5px;
   }
 
   /* Partners Section */

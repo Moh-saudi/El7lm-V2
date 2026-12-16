@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { D5, LANGUAGES, SupportedLang, detectPreferredWebsiteLang } from '@/lib/website-i18n';
 import { useTranslation, type Locale } from '@/lib/i18n';
 import { WebsiteLanguageSwitcher } from '@/components/website/WebsiteLanguageSwitcher';
+import StoreBadges from '@/components/website/StoreBadges';
 
 // Social media links identical to home page
 const SOCIAL_LINKS = [
@@ -214,28 +215,7 @@ export function WebsiteShell({ children, title, className = '', contentClassName
             </Link>
             <p className="fd">{t('s_p')}</p>
 
-            <div className="stores">
-              <a
-                className="st"
-                href="https://play.google.com/store/apps/details?id=com.el7lm.el7lm_mobile&pcampaignid=web_share"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <svg className="ic"><use href="#i-gp" /></svg>
-                <span>
-                  <small>GET IT ON</small>
-                  <b>Google Play</b>
-                </span>
-              </a>
-              <span className="st" role="link" aria-disabled="true">
-                <svg className="ic"><use href="#i-ap" /></svg>
-                <span>
-                  <small>Download on the</small>
-                  <b>App Store</b>
-                </span>
-                <em className="hq">{t('soon')}</em>
-              </span>
-            </div>
+            <StoreBadges soonLabel={t('soon')} />
 
             <div className="soc" id="soc">
               {SOCIAL_LINKS.map(s => (
