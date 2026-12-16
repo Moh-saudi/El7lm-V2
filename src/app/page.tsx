@@ -563,24 +563,18 @@ export default function HomePage() {
           >
             {t('v1', 'الفرص والمعايشات')}
           </Link>
-          <a
-            href="#nisr"
-            onClick={() => {
-              setView('home');
-              setMobileMenuOpen(false);
-            }}
+          <Link
+            href="/nisr"
+            onClick={() => setMobileMenuOpen(false)}
           >
             {t('n_nisr', 'نسر')}
-          </a>
-          <a
-            href="#offices"
-            onClick={() => {
-              setView('offices');
-              setMobileMenuOpen(false);
-            }}
+          </Link>
+          <Link
+            href="/offices"
+            onClick={() => setMobileMenuOpen(false)}
           >
             {t('n_off', 'مكاتبنا')}
-          </a>
+          </Link>
           <a
             href="#ct"
             onClick={() => {
@@ -656,9 +650,9 @@ export default function HomePage() {
             </h1>
 
             <div className="row">
-              <a className="pill" href="#nisr">
+              <Link className="pill" href="/nisr">
                 {t('h_cta')}
-              </a>
+              </Link>
               <span className="tag">{t('h_tag')}</span>
             </div>
           </div>
@@ -696,16 +690,12 @@ export default function HomePage() {
                           ))}
                         </ul>
                         {slug && (
-                          <a
+                          <Link
                             className="more"
-                            href={`#p/${slug}`}
-                            onClick={() => {
-                              setSubPageSlug(slug);
-                              setView('page');
-                            }}
+                            href={slug === 'opps' ? '/explore' : `/${slug}`}
                           >
                             {t('more')}
-                          </a>
+                          </Link>
                         )}
                       </div>
                     </div>
@@ -810,14 +800,13 @@ export default function HomePage() {
             <div className="lbl">{t('o_lbl')}</div>
             <h2>{t('o_h')}</h2>
             <p className="intro">{t('o_p')}</p>
-            <a
+            <Link
               className="pill"
-              href="#offices"
+              href="/offices"
               style={{ color: 'var(--ink)', borderColor: 'var(--ink)' }}
-              onClick={() => setView('offices')}
             >
               {t('o_btn')}
-            </a>
+            </Link>
           </section>
 
           {/* FAQ Section */}
@@ -1004,20 +993,20 @@ export default function HomePage() {
           <div>
             <h4>{t('ft_h1')}</h4>
             <Link href="/explore">{t('v1')}</Link>
-            <a href="#p/clubs" onClick={() => { setSubPageSlug('clubs'); setView('page'); }}>{t('v2')}</a>
-            <a href="#p/academies" onClick={() => { setSubPageSlug('academies'); setView('page'); }}>{t('v3')}</a>
-            <a href="#p/coaches" onClick={() => { setSubPageSlug('coaches'); setView('page'); }}>{t('v4')}</a>
-            <a href="#p/agents" onClick={() => { setSubPageSlug('agents'); setView('page'); }}>{t('v5')}</a>
+            <Link href="/clubs">{t('v2')}</Link>
+            <Link href="/academies">{t('v3')}</Link>
+            <Link href="/coaches">{t('v4')}</Link>
+            <Link href="/agents">{t('v5')}</Link>
           </div>
 
           <div>
             <h4>{t('ft_h2')}</h4>
             <Link href="/about">{t('pt_about')}</Link>
-            <a href="#offices" onClick={() => setView('offices')}>{t('n_off')}</a>
+            <Link href="/offices">{t('n_off')}</Link>
+            <Link href="/nisr">{t('n_nisr', 'نسر AI')}</Link>
             <Link href="/careers">{t('pt_jobs')}</Link>
             <Link href="/tournaments">{t('tournaments_link')}</Link>
             <Link href="/success-stories">{t('stories_link')}</Link>
-            <a href="#faq" onClick={() => setView('home')}>{t('ft_faq')}</a>
             <Link href="/privacy">{t('pt_priv')}</Link>
             <Link href="/terms">{t('pt_terms')}</Link>
           </div>

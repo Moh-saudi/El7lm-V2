@@ -137,13 +137,13 @@ export function WebsiteShell({ children, title, className = '', contentClassName
             {t('v1', 'الفرص والمعايشات')}
           </Link>
           <Link
-            href="/#nisr"
+            href="/nisr"
             onClick={() => setMobileMenuOpen(false)}
           >
             {t('n_nisr', 'نسر')}
           </Link>
           <Link
-            href="/#offices"
+            href="/offices"
             onClick={() => setMobileMenuOpen(false)}
           >
             {t('n_off', 'مكاتبنا')}
@@ -235,20 +235,20 @@ export function WebsiteShell({ children, title, className = '', contentClassName
           <div>
             <h4>{t('ft_h1')}</h4>
             <Link href="/explore">{t('v1')}</Link>
-            <Link href="/#p/clubs">{t('v2')}</Link>
-            <Link href="/#p/academies">{t('v3')}</Link>
-            <Link href="/#p/coaches">{t('v4')}</Link>
-            <Link href="/#p/agents">{t('v5')}</Link>
+            <Link href="/clubs">{t('v2')}</Link>
+            <Link href="/academies">{t('v3')}</Link>
+            <Link href="/coaches">{t('v4')}</Link>
+            <Link href="/agents">{t('v5')}</Link>
           </div>
 
           <div>
             <h4>{t('ft_h2')}</h4>
             <Link href="/about">{t('pt_about')}</Link>
-            <Link href="/#offices">{t('n_off')}</Link>
+            <Link href="/offices">{t('n_off')}</Link>
+            <Link href="/nisr">{t('n_nisr', 'نسر AI')}</Link>
             <Link href="/careers">{t('pt_jobs')}</Link>
             <Link href="/tournaments">{t('tournaments_link')}</Link>
             <Link href="/success-stories">{t('stories_link')}</Link>
-            <Link href="/#faq">{t('ft_faq')}</Link>
             <Link href="/privacy">{t('pt_priv')}</Link>
             <Link href="/terms">{t('pt_terms')}</Link>
           </div>

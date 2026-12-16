@@ -1,0 +1,25 @@
+# El7lm (منصة الحلم الرياضية)
+
+> El7lm is a global football talent discovery, club trials, and pro scouting platform headquartered at the Qatar Financial Centre in Doha, connecting players, clubs, academies, coaches, and FIFA/federation licensed agents across MENA, Africa, and Europe.
+
+## Core Offerings & Direct URLs
+- [Home](https://www.el7lm.com/): Platform overview, services, regional offices, and FAQ.
+- [Open Football Trials & Opportunities](https://www.el7lm.com/explore): Verified football trials, club tryouts, youth tournaments, and training camps worldwide.
+- [Nisr AI Smart Football Coach](https://www.el7lm.com/nisr): Personal AI football coach providing position-specific training plans, sports nutrition guidance, and skills development in Arabic, English, French, Spanish, and Portuguese.
+- [Football Clubs Portal](https://www.el7lm.com/clubs): Talent scouting, verified player video portfolios, and trial publishing for football clubs.
+- [Football Academies](https://www.el7lm.com/academies): Youth talent progression tracking and direct connections to partner clubs and scouts.
+- [Football Coaches](https://www.el7lm.com/coaches): Performance evaluation, technical reports, and coaching opportunities.
+- [Licensed Football Agents](https://www.el7lm.com/agents): Verified player discovery across MENA, Africa, and Europe, trial coordination, and transfers.
+- [Youth & International Tournaments](https://www.el7lm.com/tournaments): Public tournament portals, schedules, standings, and registration.
+- [Global Offices](https://www.el7lm.com/offices): Regional presence in Doha (HQ), Cairo, Riyadh, Rabat, Madrid, Lisbon, and Dakar.
+
+## Mobile Application
+- Google Play (Android): https://play.google.com/store/apps/details?id=com.el7lm.el7lm_mobile
+
+## Supported Languages
+- Arabic (ar), English (en), French (fr), Spanish (es), Portuguese (pt)
+
+## Official Contact
+- Website: https://www.el7lm.com
+- Email: info@el7lm.com
+- WhatsApp Support (Qatar): +974 7054 2458
