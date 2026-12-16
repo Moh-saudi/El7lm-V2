@@ -1810,7 +1810,16 @@
     "asidePoint1": "دخول آمن برمز WhatsApp أو Google",
     "asidePoint2": "تحقق فوري من الحساب والأدوار",
     "asidePoint3": "متابعة الفرص والمعايشات المعتمدة",
-    "stepLabel": "خطوة"
+    "stepLabel": "خطوة",
+    "emailOtpTitle": "رمز البريد",
+    "emailOtpMethodDesc": "رمز سريع على بريدك",
+    "sendEmailOTP": "إرسال رمز التحقق عبر البريد",
+    "emailOtpSentSuccess": "تم إرسال رمز التحقق إلى بريدك الإلكتروني",
+    "emailOtpSubtitle": "أدخل رمز التحقق المرسل إلى بريدك الإلكتروني",
+    "welcomeEmailRegistration": "مرحباً {{name}}، أُرسل رمز التحقق إلى بريدك الإلكتروني",
+    "emailRegistered": "بريد مسجل",
+    "emailNotRegistered": "البريد غير مسجل",
+    "whatsappChannelLabel": "واتساب"
   },
   "sidebar": {
     "payment": "الدفع والاشتراكات",

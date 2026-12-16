@@ -75,16 +75,15 @@ export function PhoneInputGroup({
   return (
     <div>
       <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">{label}</label>
-      <div
-        className={`flex items-stretch h-11 rounded-xl border bg-white transition-all focus-within:ring-2 overflow-hidden ${borderClass}`}
-        dir="ltr"
-      >
-        <div className="relative flex items-center bg-slate-50 border-r border-slate-200 shrink-0">
+      <div className="flex items-center gap-2" dir="ltr">
+        <div
+          className={`relative flex items-center h-11 w-[132px] shrink-0 rounded-xl border bg-slate-50 transition-all focus-within:ring-2 overflow-hidden ${borderClass}`}
+        >
           <select
             value={countryCode}
             onChange={(e) => onCountryChange(e.target.value)}
             aria-label="Country code"
-            className="h-full appearance-none bg-transparent pl-3 pr-7 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer w-[132px] truncate"
+            className="w-full h-full appearance-none bg-transparent pl-3 pr-7 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer truncate"
           >
             {countries.map((c) => (
               <option key={c.code} value={c.code}>
@@ -101,7 +100,7 @@ export function PhoneInputGroup({
           onChange={(e) => onPhoneChange(e.target.value.replace(/[^0-9]/g, ''))}
           placeholder={placeholder}
           required={required}
-          className="flex-1 min-w-0 h-full bg-transparent px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          className={`flex-1 min-w-0 h-11 rounded-xl border bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${borderClass}`}
         />
       </div>
       {feedback && <div className="mt-1.5 text-xs">{feedback}</div>}
@@ -193,11 +192,11 @@ export function AuthShell({
 
   return (
     <div
-      className="min-h-screen bg-[#f4f6f9] flex flex-col items-center justify-center p-4 sm:p-6 font-cairo"
+      className="auth-portal min-h-[100dvh] w-full bg-[#f4f6f9] flex flex-col items-center py-6 px-3.5 sm:py-10 sm:px-6 font-cairo overflow-y-auto"
       dir={isRTL ? 'rtl' : 'ltr'}
     >
       <div
-        className={`w-full ${maxWidthClass} bg-white rounded-2xl border border-slate-200/90 shadow-[0_14px_44px_-18px_rgba(11,20,38,0.14)] overflow-hidden grid grid-cols-1 lg:grid-cols-12`}
+        className={`my-auto w-full ${maxWidthClass} bg-white rounded-2xl border border-slate-200/90 shadow-[0_14px_44px_-18px_rgba(11,20,38,0.14)] overflow-hidden grid grid-cols-1 lg:grid-cols-12`}
       >
         {/* Brand Architectural Anchor (Desktop) */}
         <aside className="hidden lg:flex lg:col-span-5 bg-[#0b1426] text-white p-8 xl:p-10 flex-col justify-between relative overflow-hidden">
@@ -302,6 +301,97 @@ export function AuthLoadingScreen({ isRTL = true }: { isRTL?: boolean }) {
       dir={isRTL ? 'rtl' : 'ltr'}
     >
       <Loader2 className="w-7 h-7 text-slate-400 animate-spin" />
+    </div>
+  );
+}
+
+interface OtpCodeBoxesProps {
+  value: string[];
+  onChange: (next: string[]) => void;
+  onComplete: (code: string) => void;
+  disabled?: boolean;
+  autoFocus?: boolean;
+}
+
+/**
+ * Six-digit verification code input row supporting paste, keyboard navigation, and auto-submit.
+ */
+export function OtpCodeBoxes({
+  value,
+  onChange,
+  onComplete,
+  disabled = false,
+  autoFocus = true,
+}: OtpCodeBoxesProps) {
+  const inputRefs = React.useRef<Array<HTMLInputElement | null>>([]);
+
+  React.useEffect(() => {
+    if (autoFocus) {
+      const timer = setTimeout(() => inputRefs.current[0]?.focus(), 80);
+      return () => clearTimeout(timer);
+    }
+  }, [autoFocus]);
+
+  const handleDigitChange = (index: number, raw: string) => {
+    const clean = raw.replace(/\D/g, '');
+    if (!clean) {
+      const next = [...value];
+      next[index] = '';
+      onChange(next);
+      return;
+    }
+
+    if (clean.length > 1) {
+      const digits = clean.slice(0, 6).split('');
+      const next = ['', '', '', '', '', ''];
+      digits.forEach((d, i) => {
+        next[i] = d;
+      });
+      onChange(next);
+      if (digits.length === 6) {
+        onComplete(digits.join(''));
+      } else {
+        inputRefs.current[digits.length]?.focus();
+      }
+      return;
+    }
+
+    const next = [...value];
+    next[index] = clean;
+    onChange(next);
+
+    if (index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    } else if (next.every((d) => d !== '')) {
+      onComplete(next.join(''));
+    }
+  };
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !value[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-6 gap-2 max-w-[330px] mx-auto" dir="ltr">
+      {value.map((digit, index) => (
+        <input
+          key={index}
+          ref={(el) => {
+            inputRefs.current[index] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          maxLength={6}
+          value={digit}
+          onChange={(e) => handleDigitChange(index, e.target.value)}
+          onKeyDown={(e) => handleKeyDown(index, e)}
+          disabled={disabled}
+          aria-label={`Digit ${index + 1}`}
+          className="w-full h-12 rounded-xl border border-slate-200 bg-white text-center text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/15 focus:border-[#0b1426] transition-all disabled:opacity-50"
+        />
+      ))}
     </div>
   );
 }

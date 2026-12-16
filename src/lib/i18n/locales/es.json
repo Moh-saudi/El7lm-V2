@@ -1810,7 +1810,16 @@
     "asidePoint1": "Acceso seguro con WhatsApp OTP o Google",
     "asidePoint2": "Verificación instantánea de cuenta y rol",
     "asidePoint3": "Sigue pruebas y oportunidades verificadas",
-    "stepLabel": "Paso"
+    "stepLabel": "Paso",
+    "emailOtpTitle": "Código Correo",
+    "emailOtpMethodDesc": "Código rápido a tu correo",
+    "sendEmailOTP": "Enviar código por correo",
+    "emailOtpSentSuccess": "Código de verificación enviado a tu correo",
+    "emailOtpSubtitle": "Ingresa el código enviado a tu correo",
+    "welcomeEmailRegistration": "Bienvenido {{name}}, código enviado a tu correo",
+    "emailRegistered": "Correo registrado",
+    "emailNotRegistered": "Correo no registrado",
+    "whatsappChannelLabel": "WhatsApp"
   },
   "sidebar": {
     "payment": "Pago y Suscripciones",

@@ -22,19 +22,25 @@ function getDocId(phoneNumber: string): string {
   return `otp_${digits}`;
 }
 
-export async function storeOTPInFirestore(
-  phoneNumber: string,
+export function getEmailOtpDocId(email: string): string {
+  const normalized = String(email).trim().toLowerCase();
+  const digest = crypto.createHash('sha256').update(normalized).digest('hex').slice(0, 24);
+  return `email_otp_${digest}`;
+}
+
+async function storeOTPByDocId(
+  id: string,
+  targetLabel: string,
   otp: string,
-  purpose: string = 'registration'
+  purpose: string = 'registration',
+  expiryMinutes: number = OTP_EXPIRY_MINUTES
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const db = getSupabaseAdmin();
-    const id = getDocId(phoneNumber);
 
-    // التحقق من وجود OTP سابق
     const { data: existing } = await db
       .from(OTP_TABLE)
-      .select('*')
+      .select('id, verified, expiresAt, createdAt')
       .eq('id', id)
       .single();
 
@@ -53,11 +59,11 @@ export async function storeOTPInFirestore(
     }
 
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000);
+    const expiresAt = new Date(now.getTime() + expiryMinutes * 60 * 1000);
 
     const { error } = await db.from(OTP_TABLE).insert({
       id,
-      phoneNumber,
+      phoneNumber: targetLabel,
       otpHash: hashOTP(otp),
       attempts: 0,
       createdAt: now.toISOString(),
@@ -68,7 +74,7 @@ export async function storeOTPInFirestore(
 
     if (error) throw error;
 
-    console.log(`✅ [OTP] Stored for ${phoneNumber}`);
+    console.log(`✅ [OTP] Stored for ${targetLabel}`);
     return { success: true };
   } catch (error: any) {
     console.error('❌ [OTP] Store error:', error);
@@ -76,17 +82,34 @@ export async function storeOTPInFirestore(
   }
 }
 
-export async function verifyOTPInFirestore(
+export async function storeOTPInFirestore(
   phoneNumber: string,
+  otp: string,
+  purpose: string = 'registration'
+): Promise<{ success: boolean; error?: string }> {
+  return storeOTPByDocId(getDocId(phoneNumber), phoneNumber, otp, purpose, OTP_EXPIRY_MINUTES);
+}
+
+export async function storeEmailOTP(
+  email: string,
+  otp: string,
+  purpose: string = 'login'
+): Promise<{ success: boolean; error?: string }> {
+  const normalized = String(email).trim().toLowerCase();
+  return storeOTPByDocId(getEmailOtpDocId(normalized), normalized, otp, purpose, 10);
+}
+
+async function verifyOTPByDocId(
+  id: string,
+  targetLabel: string,
   otp: string
 ): Promise<{ success: boolean; error?: string; attemptsRemaining?: number }> {
   try {
     const db = getSupabaseAdmin();
-    const id = getDocId(phoneNumber);
 
     const { data, error: fetchError } = await db
       .from(OTP_TABLE)
-      .select('*')
+      .select('id, otpHash, attempts, expiresAt, verified')
       .eq('id', id)
       .single();
 
@@ -120,11 +143,35 @@ export async function verifyOTPInFirestore(
 
     await db.from(OTP_TABLE).update({ verified: true, verifiedAt: new Date().toISOString() }).eq('id', id);
 
-    console.log(`✅ [OTP] Verified for ${phoneNumber}`);
+    console.log(`✅ [OTP] Verified for ${targetLabel}`);
     return { success: true };
   } catch (error: any) {
     console.error('❌ [OTP] Verify error:', error);
     return { success: false, error: error.message || 'حدث خطأ أثناء التحقق' };
+  }
+}
+
+export async function verifyOTPInFirestore(
+  phoneNumber: string,
+  otp: string
+): Promise<{ success: boolean; error?: string; attemptsRemaining?: number }> {
+  return verifyOTPByDocId(getDocId(phoneNumber), phoneNumber, otp);
+}
+
+export async function verifyEmailOTP(
+  email: string,
+  otp: string
+): Promise<{ success: boolean; error?: string; attemptsRemaining?: number }> {
+  const normalized = String(email).trim().toLowerCase();
+  return verifyOTPByDocId(getEmailOtpDocId(normalized), normalized, otp);
+}
+
+export async function deleteEmailOTP(email: string): Promise<void> {
+  try {
+    const db = getSupabaseAdmin();
+    await db.from(OTP_TABLE).delete().eq('id', getEmailOtpDocId(email));
+  } catch (error: any) {
+    console.error('❌ [Email OTP] Delete error:', error);
   }
 }
 

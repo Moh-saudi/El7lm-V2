@@ -293,10 +293,10 @@ export default function AdminLoginPage() {
 
   return (
     <div
-      className="min-h-screen bg-[#f4f6f9] flex flex-col items-center justify-center p-4 sm:p-6 font-cairo"
+      className="auth-portal min-h-[100dvh] w-full bg-[#f4f6f9] flex flex-col items-center py-6 px-4 sm:py-10 sm:px-6 font-cairo overflow-y-auto"
       dir="rtl"
     >
-      <div className="w-full max-w-[440px] bg-white rounded-2xl border border-slate-200/90 shadow-[0_12px_40px_-16px_rgba(11,20,38,0.12)] overflow-hidden">
+      <div className="my-auto w-full max-w-[440px] bg-white rounded-2xl border border-slate-200/90 shadow-[0_12px_40px_-16px_rgba(11,20,38,0.12)] overflow-hidden">
         {/* Executive Navy Header Band */}
         <div className="bg-[#0b1426] text-white px-7 py-6 relative overflow-hidden">
           <svg

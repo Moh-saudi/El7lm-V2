@@ -5,6 +5,7 @@ import {
   AuthLoadingScreen,
   AuthShell,
   GoogleMark,
+  OtpCodeBoxes,
   PhoneInputGroup,
   WhatsAppMark,
 } from '@/components/auth/AuthShell';
@@ -27,7 +28,9 @@ import {
   ClipboardList,
   GraduationCap,
   Loader2,
+  Mail,
   Megaphone,
+  Phone,
   RefreshCw,
   Shield,
   User,
@@ -38,18 +41,19 @@ import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const ACCOUNT_ROLES: Array<{
   value: UserRole;
   labelKey: string;
-  descKey: string;
   Icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { value: 'player', labelKey: 'auth.rolePlayer', descKey: 'auth.rolePlayerDesc', Icon: User },
-  { value: 'club', labelKey: 'auth.roleClub', descKey: 'auth.roleClubDesc', Icon: Shield },
-  { value: 'academy', labelKey: 'auth.roleAcademy', descKey: 'auth.roleAcademyDesc', Icon: GraduationCap },
-  { value: 'agent', labelKey: 'auth.roleAgent', descKey: 'auth.roleAgentDesc', Icon: Briefcase },
-  { value: 'trainer', labelKey: 'auth.roleTrainer', descKey: 'auth.roleTrainerDesc', Icon: ClipboardList },
-  { value: 'marketer', labelKey: 'auth.roleMarketer', descKey: 'auth.roleMarketerDesc', Icon: Megaphone },
+  { value: 'player', labelKey: 'auth.rolePlayer', Icon: User },
+  { value: 'club', labelKey: 'auth.roleClub', Icon: Shield },
+  { value: 'academy', labelKey: 'auth.roleAcademy', Icon: GraduationCap },
+  { value: 'agent', labelKey: 'auth.roleAgent', Icon: Briefcase },
+  { value: 'trainer', labelKey: 'auth.roleTrainer', Icon: ClipboardList },
+  { value: 'marketer', labelKey: 'auth.roleMarketer', Icon: Megaphone },
 ];
 
 export default function RegisterPage() {
@@ -58,10 +62,12 @@ export default function RegisterPage() {
   const { t, locale, isRTL } = useTranslation();
 
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [channel, setChannel] = useState<'phone' | 'email'>('phone');
   const [accountType, setAccountType] = useState<UserRole>('player');
   const [name, setName] = useState('');
   const [selectedCountry, setSelectedCountry] = useState(countries[0]);
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
@@ -79,11 +85,14 @@ export default function RegisterPage() {
   const [checkingPhone, setCheckingPhone] = useState(false);
   const [phoneFormatError, setPhoneFormatError] = useState<string | null>(null);
 
-  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const [emailExistsError, setEmailExistsError] = useState<string | null>(null);
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const [emailFormatError, setEmailFormatError] = useState<string | null>(null);
+
   const verifyingRef = useRef(false);
   const phoneCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emailCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Load branding and auto-detect country dial code
   useEffect(() => {
     getBrandingData().then(setBranding).catch(() => {});
 
@@ -98,18 +107,17 @@ export default function RegisterPage() {
     };
   }, []);
 
-  // Resend countdown timer
   useEffect(() => {
     if (resendTimer <= 0) return;
     const timer = setTimeout(() => setResendTimer((prev) => prev - 1), 1000);
     return () => clearTimeout(timer);
   }, [resendTimer]);
 
-  // Debounced phone format validation & existence check
+  // Debounced phone check
   useEffect(() => {
     if (phoneCheckTimerRef.current) clearTimeout(phoneCheckTimerRef.current);
 
-    if (!phone.trim() || phone.trim().length < 7) {
+    if (channel !== 'phone' || !phone.trim() || phone.trim().length < 7) {
       setPhoneExistsError(null);
       setPhoneFormatError(null);
       setCheckingPhone(false);
@@ -135,11 +143,7 @@ export default function RegisterPage() {
           body: JSON.stringify({ phoneNumber: `${selectedCountry.code}${cleanPhone}` }),
         });
         const data = await res.json();
-        if (data?.exists) {
-          setPhoneExistsError(t('auth.phoneRegisteredGeneric'));
-        } else {
-          setPhoneExistsError(null);
-        }
+        setPhoneExistsError(data?.exists ? t('auth.phoneRegisteredGeneric') : null);
       } catch {
         setPhoneExistsError(null);
       } finally {
@@ -150,7 +154,49 @@ export default function RegisterPage() {
     return () => {
       if (phoneCheckTimerRef.current) clearTimeout(phoneCheckTimerRef.current);
     };
-  }, [phone, selectedCountry.code, t]);
+  }, [channel, phone, selectedCountry.code, t]);
+
+  // Debounced email check
+  useEffect(() => {
+    if (emailCheckTimerRef.current) clearTimeout(emailCheckTimerRef.current);
+
+    const trimmed = email.trim().toLowerCase();
+    if (channel !== 'email' || !trimmed) {
+      setEmailExistsError(null);
+      setEmailFormatError(null);
+      setCheckingEmail(false);
+      return;
+    }
+
+    if (!EMAIL_REGEX.test(trimmed)) {
+      setEmailFormatError(trimmed.includes('@') ? t('auth.invalidEmail') : null);
+      setEmailExistsError(null);
+      setCheckingEmail(false);
+      return;
+    }
+
+    setEmailFormatError(null);
+    setCheckingEmail(true);
+    emailCheckTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/auth/check-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: trimmed }),
+        });
+        const data = await res.json();
+        setEmailExistsError(data?.exists ? t('auth.emailRegistered') : null);
+      } catch {
+        setEmailExistsError(null);
+      } finally {
+        setCheckingEmail(false);
+      }
+    }, 750);
+
+    return () => {
+      if (emailCheckTimerRef.current) clearTimeout(emailCheckTimerRef.current);
+    };
+  }, [channel, email, t]);
 
   const getCleanFullPhone = useCallback(() => {
     const cleanPhone = phone.replace(/\D/g, '').replace(/^0+/, '');
@@ -184,7 +230,7 @@ export default function RegisterPage() {
     setWelcomeRedirect({ role, name: displayName });
     setTimeout(() => {
       router.replace(getDashboardRoute(role));
-    }, 1500);
+    }, 1400);
   };
 
   const handleSendOTP = async () => {
@@ -194,6 +240,47 @@ export default function RegisterPage() {
     }
     if (!name.trim() || name.trim().length < 2) {
       toast.error(t('auth.enterFullName'));
+      return;
+    }
+
+    if (channel === 'email') {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+        toast.error(t('auth.invalidEmail'));
+        return;
+      }
+      if (emailExistsError) {
+        toast.error(emailExistsError);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch('/api/auth/email-otp/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: cleanEmail,
+            name: name.trim(),
+            purpose: 'registration',
+          }),
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || t('auth.otpSendFailed'));
+        }
+
+        toast.success(t('auth.emailOtpSentSuccess'));
+        setStep('otp');
+        setResendTimer(30);
+        setOtp(['', '', '', '', '', '']);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : t('auth.otpSendFailed');
+        toast.error(msg);
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -230,7 +317,6 @@ export default function RegisterPage() {
       setStep('otp');
       setResendTimer(30);
       setOtp(['', '', '', '', '', '']);
-      setTimeout(() => otpRefs.current[0]?.focus(), 100);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t('auth.otpSendFailed');
       toast.error(msg);
@@ -247,9 +333,38 @@ export default function RegisterPage() {
       verifyingRef.current = true;
       setLoading(true);
 
-      const { fullPhone } = getCleanFullPhone();
-
       try {
+        if (channel === 'email') {
+          const cleanEmail = email.trim().toLowerCase();
+          const res = await fetch('/api/auth/email-otp/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: cleanEmail,
+              otp: code,
+              accountType,
+              name: name.trim(),
+            }),
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.success) {
+            toast.error(data.error || t('auth.otpVerificationFailed'));
+            setOtp(['', '', '', '', '', '']);
+            return;
+          }
+
+          await completeSessionSignIn(
+            data.uid,
+            data.accountType || accountType,
+            data.authEmail,
+            data.authPassword,
+            name.trim()
+          );
+          return;
+        }
+
+        const { fullPhone } = getCleanFullPhone();
         const verifyRes = await fetch('/api/auth/verify-otp-and-check', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -260,7 +375,6 @@ export default function RegisterPage() {
         if (!verifyRes.ok || !verifyData.success) {
           toast.error(verifyData.error || t('auth.otpVerificationFailed'));
           setOtp(['', '', '', '', '', '']);
-          setTimeout(() => otpRefs.current[0]?.focus(), 50);
           return;
         }
 
@@ -270,10 +384,9 @@ export default function RegisterPage() {
             ? t(ROLE_LABELS_KEYS[existingRole])
             : existingRole;
 
-          toast(
-            t('auth.phoneRegisteredRedirect').replace('{{role}}', roleLabel),
-            { duration: 3500 }
-          );
+          toast(t('auth.phoneRegisteredRedirect').replace('{{role}}', roleLabel), {
+            duration: 3500,
+          });
 
           await completeSessionSignIn(
             verifyData.uid,
@@ -285,7 +398,6 @@ export default function RegisterPage() {
           return;
         }
 
-        // Create new account
         const createRes = await fetch('/api/auth/create-user-with-phone', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -318,68 +430,43 @@ export default function RegisterPage() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [otp, accountType, name, getCleanFullPhone, t]
+    [otp, channel, email, accountType, name, getCleanFullPhone, t]
   );
-
-  const handleOtpDigitChange = (index: number, raw: string) => {
-    const clean = raw.replace(/\D/g, '');
-    if (!clean) {
-      const next = [...otp];
-      next[index] = '';
-      setOtp(next);
-      return;
-    }
-
-    if (clean.length > 1) {
-      const digits = clean.slice(0, 6).split('');
-      const next = ['', '', '', '', '', ''];
-      digits.forEach((d, i) => {
-        next[i] = d;
-      });
-      setOtp(next);
-      if (digits.length === 6) {
-        handleVerifyOTP(digits.join(''));
-      } else {
-        otpRefs.current[digits.length]?.focus();
-      }
-      return;
-    }
-
-    const next = [...otp];
-    next[index] = clean;
-    setOtp(next);
-
-    if (index < 5) {
-      otpRefs.current[index + 1]?.focus();
-    } else if (next.every((d) => d !== '')) {
-      handleVerifyOTP(next.join(''));
-    }
-  };
-
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
-    }
-  };
 
   const handleResendOTP = async () => {
     if (resendTimer > 0 || loading) return;
-    const { fullPhone } = getCleanFullPhone();
     setLoading(true);
     try {
-      const res = await fetch('/api/otp/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phoneNumber: fullPhone,
-          name: name.trim(),
-          purpose: 'registration',
-          channel: 'whatsapp',
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || t('auth.resendFailed'));
+      if (channel === 'email') {
+        const res = await fetch('/api/auth/email-otp/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email.trim().toLowerCase(),
+            name: name.trim(),
+            purpose: 'registration',
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || t('auth.resendFailed'));
+        }
+      } else {
+        const { fullPhone } = getCleanFullPhone();
+        const res = await fetch('/api/otp/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phoneNumber: fullPhone,
+            name: name.trim(),
+            purpose: 'registration',
+            channel: 'whatsapp',
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || t('auth.resendFailed'));
+        }
       }
       toast.success(t('auth.resendSuccess'));
       setResendTimer(30);
@@ -497,16 +584,62 @@ export default function RegisterPage() {
     return null;
   })();
 
+  const emailFeedback = (() => {
+    if (checkingEmail) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-slate-500">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          {t('auth.checkingPhone')}
+        </span>
+      );
+    }
+    if (emailFormatError) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-amber-600 font-medium">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          {emailFormatError}
+        </span>
+      );
+    }
+    if (emailExistsError) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-rose-600 font-medium">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          {emailExistsError} —{' '}
+          <Link href="/auth/login" className="underline font-bold hover:text-rose-700">
+            {t('common.login')}
+          </Link>
+        </span>
+      );
+    }
+    return null;
+  })();
+
+  const canSubmit =
+    !loading &&
+    !googleLoading &&
+    agreedToTerms &&
+    name.trim().length >= 2 &&
+    (channel === 'phone'
+      ? phone.length >= 7 && !phoneFormatError && !phoneExistsError && !checkingPhone
+      : EMAIL_REGEX.test(email.trim()) &&
+        !emailFormatError &&
+        !emailExistsError &&
+        !checkingEmail);
+
+  const stepSubtitle =
+    step === 'phone'
+      ? t('auth.chooseTypeAndEnterDetails')
+      : channel === 'email'
+        ? t('auth.welcomeEmailRegistration').replace('{{name}}', name)
+        : t('auth.welcomeRegistration').replace('{{name}}', name);
+
   return (
     <>
       <AuthShell
         branding={branding}
         title={step === 'phone' ? t('auth.signUpTitle') : t('auth.verificationCode')}
-        subtitle={
-          step === 'phone'
-            ? t('auth.chooseTypeAndEnterDetails')
-            : t('auth.welcomeRegistration').replace('{{name}}', name)
-        }
+        subtitle={stepSubtitle}
         isRTL={isRTL}
         asideBadge={t('auth.asideBadge')}
         asideTitle={t('auth.oneStepToPro')}
@@ -593,10 +726,43 @@ export default function RegisterPage() {
             {/* Divider */}
             <div className="relative flex items-center">
               <div className="flex-1 h-px bg-slate-200" />
-              <span className="px-3 text-xs font-medium text-slate-400">
-                {t('auth.whatsappOtpText')}
-              </span>
+              <span className="px-3 text-xs font-medium text-slate-400">{t('auth.or')}</span>
               <div className="flex-1 h-px bg-slate-200" />
+            </div>
+
+            {/* Verification Channel Tabs (WhatsApp vs Email via Resend) */}
+            <div
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70"
+              role="tablist"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={channel === 'phone'}
+                onClick={() => setChannel('phone')}
+                className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
+                  channel === 'phone'
+                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Phone className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('auth.whatsappChannelLabel')}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={channel === 'email'}
+                onClick={() => setChannel('email')}
+                className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
+                  channel === 'email'
+                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('auth.email')}</span>
+              </button>
             </div>
 
             {/* Full Name */}
@@ -619,26 +785,54 @@ export default function RegisterPage() {
               />
             </div>
 
-            {/* Country + Phone */}
-            <PhoneInputGroup
-              label={t('auth.whatsappPlaceholder')}
-              countryCode={selectedCountry.code}
-              onCountryChange={(code) => {
-                const c = countries.find((x) => x.code === code);
-                if (c) {
-                  setSelectedCountry(c);
-                  setPhone('');
-                  setPhoneExistsError(null);
-                  setPhoneFormatError(null);
-                }
-              }}
-              phone={phone}
-              onPhoneChange={(val) => setPhone(val)}
-              locale={locale}
-              placeholder={t('auth.whatsappPlaceholder')}
-              statusState={phoneStatusState}
-              feedback={phoneFeedback}
-            />
+            {/* Phone or Email Field */}
+            {channel === 'phone' ? (
+              <PhoneInputGroup
+                label={t('auth.whatsappPlaceholder')}
+                countryCode={selectedCountry.code}
+                onCountryChange={(code) => {
+                  const c = countries.find((x) => x.code === code);
+                  if (c) {
+                    setSelectedCountry(c);
+                    setPhone('');
+                    setPhoneExistsError(null);
+                    setPhoneFormatError(null);
+                  }
+                }}
+                phone={phone}
+                onPhoneChange={(val) => setPhone(val)}
+                locale={locale}
+                placeholder={t('auth.whatsappPlaceholder')}
+                statusState={phoneStatusState}
+                feedback={phoneFeedback}
+              />
+            ) : (
+              <div>
+                <label
+                  htmlFor="register-email"
+                  className="block text-[13px] font-semibold text-slate-700 mb-1.5"
+                >
+                  {t('auth.emailLabel')}
+                </label>
+                <input
+                  id="register-email"
+                  type="email"
+                  dir="ltr"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSendOTP()}
+                  placeholder="name@example.com"
+                  className={`w-full h-11 rounded-xl border bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${
+                    emailExistsError
+                      ? 'border-rose-400 focus:ring-rose-500/15 focus:border-rose-500'
+                      : emailFormatError
+                        ? 'border-amber-400 focus:ring-amber-500/15 focus:border-amber-500'
+                        : 'border-slate-200 hover:border-slate-300 focus:border-[#0b1426] focus:ring-[#0b1426]/10'
+                  }`}
+                />
+                {emailFeedback && <div className="mt-1.5 text-xs">{emailFeedback}</div>}
+              </div>
+            )}
 
             {/* Terms Agreement */}
             <div className="flex items-start gap-2.5 pt-0.5">
@@ -664,23 +858,20 @@ export default function RegisterPage() {
               </label>
             </div>
 
-            {/* Send OTP Submit */}
+            {/* Submit */}
             <button
               type="button"
               onClick={handleSendOTP}
-              disabled={
-                loading ||
-                googleLoading ||
-                !agreedToTerms ||
-                phone.length < 7 ||
-                Boolean(phoneFormatError) ||
-                Boolean(phoneExistsError) ||
-                checkingPhone
-              }
+              disabled={!canSubmit}
               className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
+              ) : channel === 'email' ? (
+                <>
+                  <Mail className="w-4 h-4 text-emerald-400" />
+                  <span>{t('auth.sendEmailOTP')}</span>
+                </>
               ) : (
                 <>
                   <WhatsAppMark className="w-4 h-4 text-emerald-400" />
@@ -700,38 +891,24 @@ export default function RegisterPage() {
             </p>
           </div>
         ) : (
-          /* Step 2: 6-Digit WhatsApp OTP */
+          /* Step 2: 6-Digit Verification (WhatsApp or Resend Email) */
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 shrink-0">
                 <SelectedRoleIcon className="w-4 h-4 text-emerald-600" />
                 <span>{t(selectedRoleMeta.labelKey)}</span>
               </div>
-              <span className="text-xs font-mono font-semibold text-slate-600" dir="ltr">
-                {selectedCountry.code} {phone}
+              <span className="text-xs font-mono font-semibold text-slate-600 truncate" dir="ltr">
+                {channel === 'email' ? email.trim().toLowerCase() : `${selectedCountry.code} ${phone}`}
               </span>
             </div>
 
-            {/* 6 Digit OTP Boxes */}
-            <div className="flex items-center justify-between gap-2 max-w-[340px] mx-auto" dir="ltr">
-              {otp.map((digit, index) => (
-                <input
-                  key={index}
-                  ref={(el) => {
-                    otpRefs.current[index] = el;
-                  }}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={digit}
-                  onChange={(e) => handleOtpDigitChange(index, e.target.value)}
-                  onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                  disabled={loading}
-                  aria-label={`Digit ${index + 1}`}
-                  className="w-11 h-12 rounded-xl border border-slate-200 bg-white text-center text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/15 focus:border-[#0b1426] transition-all disabled:opacity-50"
-                />
-              ))}
-            </div>
+            <OtpCodeBoxes
+              value={otp}
+              onChange={setOtp}
+              onComplete={(code) => handleVerifyOTP(code)}
+              disabled={loading}
+            />
 
             {loading && (
               <div className="flex items-center justify-center gap-2 text-xs font-medium text-slate-500">

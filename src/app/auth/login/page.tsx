@@ -5,6 +5,7 @@ import {
   AuthLoadingScreen,
   AuthShell,
   GoogleMark,
+  OtpCodeBoxes,
   PhoneInputGroup,
   WhatsAppMark,
 } from '@/components/auth/AuthShell';
@@ -14,8 +15,8 @@ import {
   generateEmailFromPhone,
   getDashboardRoute,
 } from '@/lib/auth/auth-helpers';
-import { getBrandingData, type BrandingData } from '@/lib/content/branding-service';
 import { countries } from '@/lib/constants/countries';
+import { getBrandingData, type BrandingData } from '@/lib/content/branding-service';
 import { useAuth } from '@/lib/firebase/auth-provider';
 import { useTranslation } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase/config';
@@ -29,11 +30,15 @@ import {
   Loader2,
   Mail,
   Phone,
+  RefreshCw,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function LoginPageContent() {
   const router = useRouter();
@@ -52,19 +57,34 @@ function LoginPageContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  // Phone verification mode
   const [useOTP, setUseOTP] = useState(true);
   const [showOTPModal, setShowOTPModal] = useState(false);
   const [phoneForOTP, setPhoneForOTP] = useState('');
+
+  // Email verification mode (Resend Email OTP vs Password)
+  const [emailUseOTP, setEmailUseOTP] = useState(true);
+  const [showEmailOTPModal, setShowEmailOTPModal] = useState(false);
+  const [emailForOTP, setEmailForOTP] = useState('');
+  const [emailOtpDigits, setEmailOtpDigits] = useState(['', '', '', '', '', '']);
+  const [emailResendTimer, setEmailResendTimer] = useState(0);
+
   const [branding, setBranding] = useState<BrandingData | null>(null);
 
+  // Live availability indicators
   const [checkingPhone, setCheckingPhone] = useState(false);
   const [phoneExists, setPhoneExists] = useState<boolean | null>(null);
   const [phoneFormatError, setPhoneFormatError] = useState<string | null>(null);
 
-  const isLoginAttemptRef = useRef(false);
-  const phoneCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const [emailExists, setEmailExists] = useState<boolean | null>(null);
 
-  // Save referral promo code if present in URL
+  const isLoginAttemptRef = useRef(false);
+  const emailVerifyingRef = useRef(false);
+  const phoneCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emailCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     const promoFromUrl = searchParams.get('promo');
     if (promoFromUrl?.trim()) {
@@ -76,7 +96,6 @@ function LoginPageContent() {
     }
   }, [searchParams]);
 
-  // Geo dial-code auto-detection when no saved phone exists
   useEffect(() => {
     if (typeof window !== 'undefined' && localStorage.getItem('userPhone')) return;
     let active = true;
@@ -88,7 +107,6 @@ function LoginPageContent() {
     };
   }, []);
 
-  // Load branding and remembered credentials
   useEffect(() => {
     getBrandingData().then(setBranding).catch(() => {});
 
@@ -119,6 +137,12 @@ function LoginPageContent() {
       // Ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    if (emailResendTimer <= 0) return;
+    const timer = setTimeout(() => setEmailResendTimer((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [emailResendTimer]);
 
   // Debounced phone validation + existence check
   useEffect(() => {
@@ -169,6 +193,39 @@ function LoginPageContent() {
     };
   }, [formData.phone, countryCode, loginMethod]);
 
+  // Debounced email existence check
+  useEffect(() => {
+    if (emailCheckTimerRef.current) clearTimeout(emailCheckTimerRef.current);
+
+    const trimmed = formData.email.trim().toLowerCase();
+    if (loginMethod !== 'email' || !trimmed || !EMAIL_REGEX.test(trimmed)) {
+      setEmailExists(null);
+      setCheckingEmail(false);
+      return;
+    }
+
+    setCheckingEmail(true);
+    emailCheckTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/auth/check-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: trimmed }),
+        });
+        const data = await res.json();
+        setEmailExists(Boolean(data?.exists));
+      } catch {
+        setEmailExists(null);
+      } finally {
+        setCheckingEmail(false);
+      }
+    }, 700);
+
+    return () => {
+      if (emailCheckTimerRef.current) clearTimeout(emailCheckTimerRef.current);
+    };
+  }, [formData.email, loginMethod]);
+
   const showActionToast = (
     title: string,
     subtitle: string,
@@ -214,6 +271,27 @@ function LoginPageContent() {
     };
   };
 
+  const persistRememberedAccount = (type: 'phone' | 'email', value: string) => {
+    try {
+      if (!formData.rememberMe) {
+        localStorage.removeItem('rememberMe');
+        localStorage.removeItem('userPhone');
+        localStorage.removeItem('userEmail');
+        return;
+      }
+      localStorage.setItem('rememberMe', 'true');
+      if (type === 'phone') {
+        localStorage.setItem('userPhone', value);
+        localStorage.removeItem('userEmail');
+      } else {
+        localStorage.setItem('userEmail', value);
+        localStorage.removeItem('userPhone');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const handleSendOTP = async () => {
     if (!formData.phone.trim()) {
       toast.error(t('auth.errorEnterPhone'));
@@ -241,32 +319,6 @@ function LoginPageContent() {
       return;
     }
 
-    if (phoneExists === null) {
-      try {
-        setLoading(true);
-        const checkRes = await fetch('/api/auth/check-user', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phoneNumber: fullPhone }),
-        });
-        const checkData = await checkRes.json();
-        if (!checkData?.exists) {
-          setPhoneExists(false);
-          showActionToast(
-            t('auth.errorPhoneNotRegistered'),
-            t('auth.errorPhoneNotRegisteredRegister'),
-            t('auth.createAccount'),
-            () => router.push('/auth/register')
-          );
-          setLoading(false);
-          return;
-        }
-        setPhoneExists(true);
-      } catch {
-        // Proceed if pre-check fails cleanly
-      }
-    }
-
     setLoading(true);
     try {
       const response = await fetch('/api/otp/send', {
@@ -281,6 +333,16 @@ function LoginPageContent() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
+        if (response.status === 404) {
+          setPhoneExists(false);
+          showActionToast(
+            t('auth.errorPhoneNotRegistered'),
+            t('auth.errorPhoneNotRegisteredRegister'),
+            t('auth.createAccount'),
+            () => router.push('/auth/register')
+          );
+          return;
+        }
         throw new Error(data.error || t('auth.otpSendFailed'));
       }
 
@@ -331,16 +393,7 @@ function LoginPageContent() {
         throw new Error(signInError.message || t('auth.loginFailed'));
       }
 
-      try {
-        if (formData.rememberMe) {
-          localStorage.setItem('rememberMe', 'true');
-          localStorage.setItem('userPhone', phonePayload);
-          localStorage.removeItem('userEmail');
-        }
-      } catch {
-        // Ignore storage errors
-      }
-
+      persistRememberedAccount('phone', phonePayload);
       setShowOTPModal(false);
       toast.success(
         `${t('auth.toastGreeting')} ${result.userName || ''}`.trim() +
@@ -357,10 +410,142 @@ function LoginPageContent() {
     }
   };
 
+  const handleSendEmailOTP = async () => {
+    const cleanEmail = formData.email.trim().toLowerCase();
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+      toast.error(t('auth.invalidEmail'));
+      return;
+    }
+    if (emailExists === false) {
+      showActionToast(
+        t('auth.errorEmailNotRegistered'),
+        t('auth.suggestRegister'),
+        t('auth.createAccount'),
+        () => router.push('/auth/register')
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch('/api/auth/email-otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, purpose: 'login' }),
+      });
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        if (response.status === 404) {
+          setEmailExists(false);
+          showActionToast(
+            t('auth.errorEmailNotRegistered'),
+            t('auth.suggestRegister'),
+            t('auth.createAccount'),
+            () => router.push('/auth/register')
+          );
+          return;
+        }
+        throw new Error(data.error || t('auth.otpSendFailed'));
+      }
+
+      toast.success(t('auth.emailOtpSentSuccess'));
+      setEmailForOTP(cleanEmail);
+      setEmailOtpDigits(['', '', '', '', '', '']);
+      setEmailResendTimer(30);
+      setShowEmailOTPModal(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('auth.otpSendFailed');
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOTP = useCallback(
+    async (codeOverride?: string) => {
+      const code = codeOverride || emailOtpDigits.join('');
+      if (code.length !== 6 || emailVerifyingRef.current) return;
+
+      emailVerifyingRef.current = true;
+      isLoginAttemptRef.current = true;
+      setLoading(true);
+
+      try {
+        const res = await fetch('/api/auth/email-otp/verify-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailForOTP, otp: code }),
+        });
+        const result = await res.json();
+
+        if (!res.ok || !result.success) {
+          isLoginAttemptRef.current = false;
+          toast.error(result.error || t('auth.otpVerificationFailed'));
+          setEmailOtpDigits(['', '', '', '', '', '']);
+          return;
+        }
+
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('otp_firebase_uid', result.uid);
+          sessionStorage.setItem('otp_account_type', result.accountType || 'player');
+        }
+
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: result.authEmail,
+          password: result.authPassword,
+        });
+
+        if (signInError) {
+          throw new Error(signInError.message || t('auth.loginFailed'));
+        }
+
+        persistRememberedAccount('email', emailForOTP);
+        setShowEmailOTPModal(false);
+        toast.success(
+          `${t('auth.toastGreeting')} ${result.userName || ''}`.trim() +
+            ` — ${t('auth.toastWelcomeBack')}`
+        );
+        router.replace(getDashboardRoute(result.accountType));
+      } catch (err: unknown) {
+        isLoginAttemptRef.current = false;
+        const msg = err instanceof Error ? err.message : t('auth.otpVerificationFailed');
+        toast.error(msg);
+      } finally {
+        setLoading(false);
+        emailVerifyingRef.current = false;
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [emailOtpDigits, emailForOTP, t, formData.rememberMe]
+  );
+
+  const handleResendEmailOTP = async () => {
+    if (emailResendTimer > 0 || loading || !emailForOTP) return;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/email-otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailForOTP, purpose: 'login' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || t('auth.resendFailed'));
+      }
+      toast.success(t('auth.resendSuccess'));
+      setEmailResendTimer(30);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('auth.resendFailed');
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLoginFailure = async (error: unknown, emailToUse: string) => {
     const errMsg = error instanceof Error ? error.message : '';
-    const errCode =
-      (error as { code?: string })?.code || '';
+    const errCode = (error as { code?: string })?.code || '';
 
     const isInvalidCreds =
       errCode.includes('invalid-credential') ||
@@ -400,7 +585,6 @@ function LoginPageContent() {
           return;
         }
 
-        // Legacy fallback using raw phone without country dial code
         if (loginMethod === 'phone' && syncData?.existsInFirestore === false) {
           try {
             const rawEmail = generateEmailFromPhone(formData.phone.trim());
@@ -421,6 +605,16 @@ function LoginPageContent() {
       if (phoneExists === false && loginMethod === 'phone') {
         showActionToast(
           t('auth.errorPhoneNotRegistered'),
+          t('auth.suggestRegister'),
+          t('auth.createAccount'),
+          () => router.push('/auth/register')
+        );
+        return;
+      }
+
+      if (emailExists === false && loginMethod === 'email') {
+        showActionToast(
+          t('auth.errorEmailNotRegistered'),
           t('auth.suggestRegister'),
           t('auth.createAccount'),
           () => router.push('/auth/register')
@@ -468,6 +662,11 @@ function LoginPageContent() {
       return;
     }
 
+    if (loginMethod === 'email' && emailUseOTP) {
+      await handleSendEmailOTP();
+      return;
+    }
+
     if (loginMethod === 'email' && !formData.email.trim()) {
       toast.error(t('auth.errorEnterEmail'));
       return;
@@ -503,20 +702,10 @@ function LoginPageContent() {
 
       try {
         sessionStorage.removeItem('otp_firebase_uid');
-        if (formData.rememberMe) {
-          localStorage.setItem('rememberMe', 'true');
-          if (loginMethod === 'phone') {
-            localStorage.setItem('userPhone', getCleanFullPhone().fullPhone);
-            localStorage.removeItem('userEmail');
-          } else {
-            localStorage.setItem('userEmail', emailToUse);
-            localStorage.removeItem('userPhone');
-          }
-        } else {
-          localStorage.removeItem('rememberMe');
-          localStorage.removeItem('userPhone');
-          localStorage.removeItem('userEmail');
-        }
+        persistRememberedAccount(
+          loginMethod,
+          loginMethod === 'phone' ? getCleanFullPhone().fullPhone : emailToUse
+        );
       } catch {
         // Ignore storage errors
       }
@@ -554,7 +743,7 @@ function LoginPageContent() {
     return <AuthLoadingScreen isRTL={isRTL} />;
   }
 
-  if (user && userData && !isLoginAttemptRef.current && !showOTPModal) {
+  if (user && userData && !isLoginAttemptRef.current && !showOTPModal && !showEmailOTPModal) {
     return (
       <AlreadyLoggedInCard
         title={t('auth.alreadyLoggedIn')}
@@ -617,6 +806,43 @@ function LoginPageContent() {
     }
     return null;
   })();
+
+  const emailFeedback = (() => {
+    if (checkingEmail) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-slate-500">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          {t('auth.checkingPhone')}
+        </span>
+      );
+    }
+    if (emailExists === true) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-emerald-600 font-medium">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          {t('auth.emailRegistered')}
+        </span>
+      );
+    }
+    if (emailExists === false) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-rose-600 font-medium">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          {t('auth.emailNotRegistered')} —{' '}
+          <Link href="/auth/register" className="underline font-bold hover:text-rose-700">
+            {t('auth.createAccount')}
+          </Link>
+        </span>
+      );
+    }
+    return null;
+  })();
+
+  const activeOtpMode = loginMethod === 'phone' ? useOTP : emailUseOTP;
+  const setActiveOtpMode = (nextOtp: boolean) => {
+    if (loginMethod === 'phone') setUseOTP(nextOtp);
+    else setEmailUseOTP(nextOtp);
+  };
 
   return (
     <>
@@ -707,94 +933,20 @@ function LoginPageContent() {
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           {loginMethod === 'phone' ? (
-            <>
-              <PhoneInputGroup
-                label={t('auth.phoneNumber')}
-                countryCode={countryCode}
-                onCountryChange={(code) => {
-                  setCountryCode(code);
-                  setPhoneExists(null);
-                  setPhoneFormatError(null);
-                }}
-                phone={formData.phone}
-                onPhoneChange={(val) => setFormData((prev) => ({ ...prev, phone: val }))}
-                locale={locale}
-                statusState={phoneStatusState}
-                feedback={phoneFeedback}
-              />
-
-              {/* Verification Mode Selector (OTP vs Password) */}
-              <div>
-                <p className="text-[13px] font-semibold text-slate-700 mb-1.5">
-                  {t('auth.authMethodTitle')}
-                </p>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setUseOTP(true)}
-                    className={`min-h-[64px] px-3 py-2.5 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
-                      useOTP
-                        ? 'border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                        useOTP
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      <WhatsAppMark className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <span
-                        className={`block text-xs font-bold truncate ${
-                          useOTP ? 'text-emerald-950' : 'text-slate-800'
-                        }`}
-                      >
-                        WhatsApp OTP
-                      </span>
-                      <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
-                        {t('auth.otpMethodDesc')}
-                      </span>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setUseOTP(false)}
-                    className={`min-h-[64px] px-3 py-2.5 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
-                      !useOTP
-                        ? 'border-[#0b1426] bg-slate-50 ring-1 ring-[#0b1426]/15'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                        !useOTP
-                          ? 'bg-[#0b1426] text-white'
-                          : 'bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <span
-                        className={`block text-xs font-bold truncate ${
-                          !useOTP ? 'text-slate-900' : 'text-slate-800'
-                        }`}
-                      >
-                        {t('auth.passwordMethodTitle')}
-                      </span>
-                      <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
-                        {t('auth.passwordMethodDesc')}
-                      </span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            </>
+            <PhoneInputGroup
+              label={t('auth.phoneNumber')}
+              countryCode={countryCode}
+              onCountryChange={(code) => {
+                setCountryCode(code);
+                setPhoneExists(null);
+                setPhoneFormatError(null);
+              }}
+              phone={formData.phone}
+              onPhoneChange={(val) => setFormData((prev) => ({ ...prev, phone: val }))}
+              locale={locale}
+              statusState={phoneStatusState}
+              feedback={phoneFeedback}
+            />
           ) : (
             <div>
               <label
@@ -813,13 +965,98 @@ function LoginPageContent() {
                 }
                 placeholder="name@example.com"
                 required
-                className="w-full h-11 rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/10 focus:border-[#0b1426] transition-all"
+                className={`w-full h-11 rounded-xl border bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${
+                  emailExists === true
+                    ? 'border-emerald-500 focus:ring-emerald-500/20 focus:border-emerald-600'
+                    : emailExists === false
+                      ? 'border-rose-400 focus:ring-rose-500/15 focus:border-rose-500'
+                      : 'border-slate-200 hover:border-slate-300 focus:border-[#0b1426] focus:ring-[#0b1426]/10'
+                }`}
               />
+              {emailFeedback && <div className="mt-1.5 text-xs">{emailFeedback}</div>}
             </div>
           )}
 
-          {/* Password Field (shown when using email OR phone+password) */}
-          {(loginMethod === 'email' || !useOTP) && (
+          {/* Twin Mode Selector: OTP (WhatsApp or Resend Email) vs Password */}
+          <div>
+            <p className="text-[13px] font-semibold text-slate-700 mb-1.5">
+              {t('auth.authMethodTitle')}
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setActiveOtpMode(true)}
+                className={`min-h-[60px] px-3 py-2.5 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
+                  activeOtpMode
+                    ? 'border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600/20'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+                }`}
+              >
+                <div
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                    activeOtpMode
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  {loginMethod === 'phone' ? (
+                    <WhatsAppMark className="w-3.5 h-3.5" />
+                  ) : (
+                    <Mail className="w-3.5 h-3.5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <span
+                    className={`block text-xs font-bold truncate ${
+                      activeOtpMode ? 'text-emerald-950' : 'text-slate-800'
+                    }`}
+                  >
+                    {loginMethod === 'phone' ? 'WhatsApp OTP' : t('auth.emailOtpTitle')}
+                  </span>
+                  <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                    {loginMethod === 'phone'
+                      ? t('auth.otpMethodDesc')
+                      : t('auth.emailOtpMethodDesc')}
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveOtpMode(false)}
+                className={`min-h-[60px] px-3 py-2.5 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
+                  !activeOtpMode
+                    ? 'border-[#0b1426] bg-slate-50 ring-1 ring-[#0b1426]/15'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+                }`}
+              >
+                <div
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                    !activeOtpMode
+                      ? 'bg-[#0b1426] text-white'
+                      : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <span
+                    className={`block text-xs font-bold truncate ${
+                      !activeOtpMode ? 'text-slate-900' : 'text-slate-800'
+                    }`}
+                  >
+                    {t('auth.passwordMethodTitle')}
+                  </span>
+                  <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                    {t('auth.passwordMethodDesc')}
+                  </span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Password Field (shown when Password mode is selected) */}
+          {!activeOtpMode && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label
@@ -891,6 +1128,11 @@ function LoginPageContent() {
                 <WhatsAppMark className="w-4 h-4 text-emerald-400" />
                 <span>{t('auth.sendOTP')}</span>
               </>
+            ) : loginMethod === 'email' && emailUseOTP ? (
+              <>
+                <Mail className="w-4 h-4 text-emerald-400" />
+                <span>{t('auth.sendEmailOTP')}</span>
+              </>
             ) : (
               <span>{t('common.login')}</span>
             )}
@@ -924,6 +1166,73 @@ function LoginPageContent() {
         otpExpirySeconds={180}
         maxAttempts={5}
       />
+
+      {/* Resend Email OTP Modal */}
+      {showEmailOTPModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px] font-cairo"
+          dir={isRTL ? 'rtl' : 'ltr'}
+        >
+          <div className="w-full max-w-[400px] bg-white rounded-2xl border border-slate-200 shadow-2xl p-6">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">{t('auth.emailOtpTitle')}</h2>
+                <p className="text-xs text-slate-500 mt-0.5">{t('auth.emailOtpSubtitle')}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowEmailOTPModal(false);
+                  setLoading(false);
+                }}
+                aria-label={t('common.close')}
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="truncate" dir="ltr">
+                {emailForOTP}
+              </span>
+            </div>
+
+            <OtpCodeBoxes
+              value={emailOtpDigits}
+              onChange={setEmailOtpDigits}
+              onComplete={(code) => handleVerifyEmailOTP(code)}
+              disabled={loading}
+            />
+
+            <button
+              type="button"
+              onClick={() => handleVerifyEmailOTP()}
+              disabled={loading || emailOtpDigits.some((d) => !d)}
+              className="mt-5 w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center gap-2"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t('auth.verificationCode')}
+            </button>
+
+            <div className="mt-4 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={handleResendEmailOTP}
+                disabled={emailResendTimer > 0 || loading}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0b1426] hover:text-emerald-700 disabled:text-slate-400 transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>
+                  {emailResendTimer > 0
+                    ? `${t('auth.resendCountdown')} ${emailResendTimer}s`
+                    : t('auth.resendCode')}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

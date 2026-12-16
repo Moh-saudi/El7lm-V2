@@ -1810,7 +1810,16 @@
     "asidePoint1": "Secure sign-in with WhatsApp OTP or Google",
     "asidePoint2": "Instant account and role verification",
     "asidePoint3": "Track verified trials and opportunities",
-    "stepLabel": "Step"
+    "stepLabel": "Step",
+    "emailOtpTitle": "Email OTP",
+    "emailOtpMethodDesc": "Quick code to your email",
+    "sendEmailOTP": "Send verification code via Email",
+    "emailOtpSentSuccess": "Verification code sent to your email",
+    "emailOtpSubtitle": "Enter the verification code sent to your email",
+    "welcomeEmailRegistration": "Welcome {{name}}, code sent to your email",
+    "emailRegistered": "Email registered",
+    "emailNotRegistered": "Email not registered",
+    "whatsappChannelLabel": "WhatsApp"
   },
   "sidebar": {
     "payment": "Payment & Subscriptions",
