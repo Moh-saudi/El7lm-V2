@@ -18,11 +18,19 @@ import { getCountryDisplayName } from '@/components/opportunities/countries';
 export const maxDuration = 60;
 
 async function isAuthorized(request: NextRequest): Promise<boolean> {
-  if (request.headers.get('x-vercel-cron') === '1') return true;
-
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = request.headers.get('authorization');
-  if (cronSecret && authHeader === `Bearer ${cronSecret}`) return true;
+
+  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+    return true;
+  }
+
+  // Vercel Cron invokes GET with User-Agent: vercel-cron/1.0 and x-vercel-cron-schedule (or x-vercel-cron: 1)
+  const ua = request.headers.get('user-agent') || '';
+  const hasVercelSchedule = Boolean(request.headers.get('x-vercel-cron-schedule'));
+  if (!cronSecret && ((request.headers.get('x-vercel-cron') === '1') || (hasVercelSchedule && ua.includes('vercel-cron')))) {
+    return true;
+  }
 
   const adminAuth = await authorizeAdmin(request);
   return Boolean(adminAuth.ok);
@@ -67,11 +75,15 @@ async function runDailyDigest(params: {
       title: opp.title,
       organizerName: opp.organizerName,
       countryLabel: getCountryDisplayName(opp.countryCode || opp.country, 'ar') || 'دولي',
+      countryCode: opp.countryCode || undefined,
+      city: opp.city || undefined,
       typeLabel: getOpportunityTypeLabel(opp.opportunityType, 'ar'),
       feeText: formatFeeBadge(opp, 'ar').shortText,
       deadlineText: opp.applicationDeadline
         ? formatShortDate(opp.applicationDeadline, 'ar')
         : undefined,
+      coverImage: opp.coverImage || null,
+      organizerLogo: opp.organizerLogo || null,
       url: `https://www.el7lm.com/explore/${opp.id}`,
     };
   });
@@ -215,11 +227,17 @@ async function runDailyDigest(params: {
   );
 
   const bouncedSet = new Set<string>();
+  const lastDigestSentMap = new Map<string, number>();
   for (const r of (recentLogs || []) as Array<Record<string, any>>) {
+    const em = String(r.to || '').trim().toLowerCase();
+    if (!em) continue;
     const ds = String(r.metadata?.deliveryStatus || '').toLowerCase();
     if (ds === 'bounced' || ds === 'complained') {
-      const em = String(r.to || '').trim().toLowerCase();
-      if (em) bouncedSet.add(em);
+      bouncedSet.add(em);
+    }
+    if (r.metadata?.source === 'daily-opportunities-digest' && typeof r.sentAt === 'number') {
+      const prev = lastDigestSentMap.get(em) || 0;
+      if (r.sentAt > prev) lastDigestSentMap.set(em, r.sentAt);
     }
   }
 
@@ -234,6 +252,7 @@ async function runDailyDigest(params: {
   let skippedSuppressed = 0;
   let skippedAlreadySent = 0;
 
+  // Fair rotation: prioritize never-sent first, then oldest sent, then applicants before passive profiles
   const eligible = Array.from(recipientsMap.values())
     .filter((rec) => {
       if (unsubscribedSet.has(rec.email) || bouncedSet.has(rec.email)) {
@@ -246,7 +265,12 @@ async function runDailyDigest(params: {
       }
       return true;
     })
-    .sort((a, b) => a.priority - b.priority);
+    .sort((a, b) => {
+      const lastA = lastDigestSentMap.get(a.email) || 0;
+      const lastB = lastDigestSentMap.get(b.email) || 0;
+      if (lastA !== lastB) return lastA - lastB;
+      return a.priority - b.priority;
+    });
 
   const targets = eligible.slice(0, clampedLimit);
 

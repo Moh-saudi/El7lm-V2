@@ -182,8 +182,11 @@ export async function POST(request: NextRequest) {
           opportunityTitle: normalizedOpp.title || 'فرصة منصة الحلم',
           organizerName: normalizedOpp.organizerName || 'منصة الحلم',
           countryLabel,
+          countryCode: normalizedOpp.countryCode || normalizedOpp.country,
           feeText: feeBadge.text,
           deadlineText,
+          coverImage: normalizedOpp.coverImage || null,
+          organizerLogo: normalizedOpp.organizerLogo || null,
           opportunityUrl,
           unsubscribeUrl,
         });

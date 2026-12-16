@@ -1,7 +1,8 @@
 import crypto from 'crypto';
 import { EL7LM_PLAY_STORE_URL } from '@/components/opportunities/opportunity-utils';
 
-const SITE_BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.el7lm.com';
+const SITE_BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.el7lm.com').replace(/\/$/, '');
+const EL7LM_LOGO_URL = `${SITE_BASE_URL}/assets/img/logo-emblem.png`;
 
 function getUnsubscribeSecret(): string {
   return (
@@ -18,6 +19,31 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+export function resolveSafeEmailImageUrl(raw?: string | null): string | null {
+  const val = String(raw || '').trim();
+  if (!val) return null;
+  if (val.startsWith('/')) return `${SITE_BASE_URL}${val}`;
+  if (!val.startsWith('https://') && !val.startsWith('http://')) return null;
+
+  try {
+    const parsed = new URL(val);
+    const pathLower = parsed.pathname.toLowerCase();
+    // Skip dynamic PHP/HTML endpoints that return anti-bot HTML instead of raw image bytes
+    if (pathLower.endsWith('.php') || pathLower.endsWith('.html') || pathLower.endsWith('.htm')) {
+      return null;
+    }
+    return val;
+  } catch {
+    return null;
+  }
+}
+
+export function getCountryFlagPngUrl(countryCode?: string | null): string | null {
+  const code = String(countryCode || '').trim().toLowerCase();
+  if (!/^[a-z]{2}$/.test(code)) return null;
+  return `https://flagcdn.com/w40/${code}.png`;
 }
 
 export function createUnsubscribeToken(email: string): string {
@@ -65,9 +91,30 @@ export function verifyUnsubscribeToken(token: string): string | null {
 }
 
 export function buildUnsubscribeUrl(email: string): string {
-  return `${SITE_BASE_URL.replace(/\/$/, '')}/api/email/unsubscribe?token=${encodeURIComponent(
+  return `${SITE_BASE_URL}/api/email/unsubscribe?token=${encodeURIComponent(
     createUnsubscribeToken(email),
   )}`;
+}
+
+function buildBrandedEmailHeader(subtitle: string, title: string): string {
+  return `
+  <tr>
+    <td style="background:linear-gradient(135deg,#0b1426 0%,#102542 100%);background-color:#0b1426;padding:24px 28px;text-align:right;border-bottom:3px solid #10b981;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="vertical-align:middle;width:58px;">
+            <div style="width:50px;height:50px;background-color:#ffffff;border-radius:12px;padding:5px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.25);">
+              <img src="${escapeHtml(EL7LM_LOGO_URL)}" alt="El7lm" width="40" height="40" style="display:block;width:40px;height:40px;object-fit:contain;margin:0 auto;" />
+            </div>
+          </td>
+          <td style="vertical-align:middle;padding-right:14px;">
+            <div style="color:#34d399;font-size:12px;font-weight:bold;letter-spacing:0.3px;margin-bottom:4px;">${escapeHtml(subtitle)}</div>
+            <div style="color:#ffffff;font-size:20px;font-weight:bold;line-height:1.35;">${escapeHtml(title)}</div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>`;
 }
 
 export function generateApplicationConfirmEmail(params: {
@@ -75,8 +122,11 @@ export function generateApplicationConfirmEmail(params: {
   opportunityTitle: string;
   organizerName: string;
   countryLabel?: string;
+  countryCode?: string;
   feeText?: string;
   deadlineText?: string;
+  coverImage?: string | null;
+  organizerLogo?: string | null;
   opportunityUrl: string;
   unsubscribeUrl: string;
 }): { subject: string; html: string; text: string } {
@@ -86,6 +136,9 @@ export function generateApplicationConfirmEmail(params: {
   const safeCountry = escapeHtml(params.countryLabel || '');
   const safeFee = escapeHtml(params.feeText || '');
   const safeDeadline = escapeHtml(params.deadlineText || '');
+  const safeCover = resolveSafeEmailImageUrl(params.coverImage);
+  const safeOrgLogo = resolveSafeEmailImageUrl(params.organizerLogo);
+  const flagUrl = getCountryFlagPngUrl(params.countryCode);
 
   const subject = `تأكيد التقديم: ${params.opportunityTitle} — منصة الحلم`;
 
@@ -96,40 +149,62 @@ export function generateApplicationConfirmEmail(params: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${safeTitle}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f8fafc;font-family:Tahoma,Arial,sans-serif;color:#0f172a;direction:rtl;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;padding:24px 12px;">
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Tahoma,Arial,sans-serif;color:#0f172a;direction:rtl;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f1f5f9;padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 6px 24px rgba(15,23,42,0.06);">
+          ${buildBrandedEmailHeader('منصة الحلم الرياضية · El7lm', 'تم استلام تقديمك بنجاح')}
           <tr>
-            <td style="background-color:#0b1426;padding:24px 28px;text-align:right;">
-              <div style="color:#34d399;font-size:12px;font-weight:bold;margin-bottom:6px;">منصة الحلم الرياضية · El7lm</div>
-              <div style="color:#ffffff;font-size:20px;font-weight:bold;line-height:1.4;">تم استلام تقديمك بنجاح</div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:24px 28px;text-align:right;font-size:14px;line-height:1.75;color:#334155;">
-              <p style="margin:0 0 14px;">أهلاً <strong>${safeName}</strong>،</p>
+            <td style="padding:24px 26px;text-align:right;font-size:14px;line-height:1.75;color:#334155;">
+              <p style="margin:0 0 12px;">أهلاً <strong>${safeName}</strong>،</p>
               <p style="margin:0 0 18px;">تم تسجيل طلب تقديمك وإرسال بياناتك إلى الجهة المنظمة بنجاح:</p>
 
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f1f5f9;border-radius:12px;border:1px solid #e2e8f0;margin-bottom:20px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;border-radius:14px;border:1px solid #e2e8f0;overflow:hidden;margin-bottom:22px;">
+                ${
+                  safeCover
+                    ? `<tr>
+                  <td>
+                    <a href="${escapeHtml(params.opportunityUrl)}" style="display:block;text-decoration:none;">
+                      <img src="${escapeHtml(safeCover)}" alt="${safeTitle}" width="548" style="display:block;width:100%;max-height:240px;object-fit:cover;background-color:#0f172a;" />
+                    </a>
+                  </td>
+                </tr>`
+                    : ''
+                }
                 <tr>
-                  <td style="padding:16px 18px;">
-                    <div style="font-size:16px;font-weight:bold;color:#0f172a;margin-bottom:8px;">${safeTitle}</div>
-                    <div style="font-size:13px;color:#475569;margin-bottom:4px;"><strong>الجهة المنظمة:</strong> ${safeOrganizer}</div>
-                    ${safeCountry ? `<div style="font-size:13px;color:#475569;margin-bottom:4px;"><strong>الدولة:</strong> ${safeCountry}</div>` : ''}
-                    ${safeFee ? `<div style="font-size:13px;color:#475569;margin-bottom:4px;"><strong>الرسوم:</strong> ${safeFee}</div>` : ''}
-                    ${safeDeadline ? `<div style="font-size:13px;color:#475569;"><strong>آخر موعد:</strong> ${safeDeadline}</div>` : ''}
+                  <td style="padding:18px;">
+                    <div style="font-size:17px;font-weight:bold;color:#0f172a;margin-bottom:10px;line-height:1.45;">${safeTitle}</div>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#475569;">
+                      <tr>
+                        <td style="padding:3px 0;">
+                          ${safeOrgLogo ? `<img src="${escapeHtml(safeOrgLogo)}" alt="${safeOrganizer}" width="18" height="18" style="vertical-align:middle;border-radius:50%;margin-left:6px;object-fit:cover;" />` : ''}
+                          <strong>الجهة المنظمة:</strong> ${safeOrganizer}
+                        </td>
+                      </tr>
+                      ${
+                        safeCountry
+                          ? `<tr>
+                        <td style="padding:3px 0;">
+                          ${flagUrl ? `<img src="${escapeHtml(flagUrl)}" alt="${safeCountry}" width="20" height="14" style="vertical-align:middle;border-radius:2px;margin-left:6px;border:1px solid #e2e8f0;" />` : ''}
+                          <strong>الدولة:</strong> ${safeCountry}
+                        </td>
+                      </tr>`
+                          : ''
+                      }
+                      ${safeFee ? `<tr><td style="padding:3px 0;"><strong>الرسوم:</strong> ${safeFee}</td></tr>` : ''}
+                      ${safeDeadline ? `<tr><td style="padding:3px 0;"><strong>آخر موعد للتقديم:</strong> ${safeDeadline}</td></tr>` : ''}
+                    </table>
                   </td>
                 </tr>
               </table>
 
               <div style="text-align:center;margin:22px 0;">
-                <a href="${escapeHtml(params.opportunityUrl)}" style="display:inline-block;background-color:#047857;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 24px;border-radius:10px;">عرض تفاصيل الفرصة</a>
+                <a href="${escapeHtml(params.opportunityUrl)}" style="display:inline-block;background-color:#047857;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 28px;border-radius:10px;">عرض تفاصيل الفرصة</a>
               </div>
 
-              <div style="background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:14px 16px;font-size:13px;color:#065f46;">
-                يمكنك متابعة حالة طلبك واستكمال ملفك الرياضي وفيديوهات المهارات عبر <strong>تطبيق الحلم</strong> برقم هاتفك أو حساب Google:
+              <div style="background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:14px 16px;font-size:13px;color:#065f46;">
+                يمكنك متابعة حالة طلبك واستكمال ملفك الرياضي وفيديوهات المهارات عبر <strong>تطبيق الحلم</strong>:
                 <div style="margin-top:8px;">
                   <a href="${escapeHtml(EL7LM_PLAY_STORE_URL)}" style="color:#047857;font-weight:bold;text-decoration:underline;">تحميل تطبيق الحلم من Google Play</a>
                 </div>
@@ -137,8 +212,8 @@ export function generateApplicationConfirmEmail(params: {
             </td>
           </tr>
           <tr>
-            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 28px;text-align:center;font-size:11px;color:#64748b;">
-              هذه الرسالة مرسلة من منصة الحلم (info@el7lm.com). ستصلك تنبيهات يومية بالفرص والمعايشات الجديدة.
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 26px;text-align:center;font-size:11px;color:#64748b;line-height:1.6;">
+              هذه الرسالة مرسلة من منصة الحلم (info@el7lm.com).
               <div style="margin-top:6px;">
                 <a href="${escapeHtml(params.unsubscribeUrl)}" style="color:#475569;text-decoration:underline;">إلغاء الاشتراك في الإشعارات اليومية</a>
               </div>
@@ -159,8 +234,8 @@ export function generateApplicationConfirmEmail(params: {
     params.feeText ? `الرسوم: ${params.feeText}` : '',
     params.deadlineText ? `آخر موعد: ${params.deadlineText}` : '',
     `تفاصيل الفرصة: ${params.opportunityUrl}`,
-    `متابعة الطلب واستكمال الملف عبر التطبيق: ${EL7LM_PLAY_STORE_URL}`,
-    `لإلغاء الإشعارات اليومية: ${params.unsubscribeUrl}`,
+    `تطبيق الحلم: ${EL7LM_PLAY_STORE_URL}`,
+    `إلغاء الاشتراك: ${params.unsubscribeUrl}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -173,9 +248,13 @@ export interface DailyDigestOpportunityItem {
   title: string;
   organizerName: string;
   countryLabel: string;
+  countryCode?: string;
+  city?: string;
   typeLabel: string;
   feeText: string;
   deadlineText?: string;
+  coverImage?: string | null;
+  organizerLogo?: string | null;
   url: string;
 }
 
@@ -186,7 +265,7 @@ export function generateDailyDigestEmail(params: {
 }): { subject: string; html: string; text: string } {
   const safeName = escapeHtml(params.recipientName || 'كابتن');
   const count = params.opportunities.length;
-  const exploreAllUrl = `${SITE_BASE_URL.replace(/\/$/, '')}/explore`;
+  const exploreAllUrl = `${SITE_BASE_URL}/explore`;
   const subject = `أحدث ${count} فرص ومعايشات كرة القدم المتاحة الآن — منصة الحلم`;
 
   const cardsHtml = params.opportunities
@@ -194,23 +273,56 @@ export function generateDailyDigestEmail(params: {
       const safeTitle = escapeHtml(opp.title);
       const safeOrg = escapeHtml(opp.organizerName);
       const safeCountry = escapeHtml(opp.countryLabel || 'دولي');
+      const safeCity = opp.city ? escapeHtml(opp.city) : '';
       const safeType = escapeHtml(opp.typeLabel);
       const safeFee = escapeHtml(opp.feeText);
       const safeDeadline = opp.deadlineText ? escapeHtml(opp.deadlineText) : '';
+      const safeCover = resolveSafeEmailImageUrl(opp.coverImage);
+      const safeOrgLogo = resolveSafeEmailImageUrl(opp.organizerLogo);
+      const flagUrl = getCountryFlagPngUrl(opp.countryCode);
 
       return `
       <tr>
-        <td style="padding-bottom:14px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+        <td style="padding-bottom:18px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,0.04);">
+            ${
+              safeCover
+                ? `<tr>
+              <td>
+                <a href="${escapeHtml(opp.url)}" style="display:block;text-decoration:none;">
+                  <img src="${escapeHtml(safeCover)}" alt="${safeTitle}" width="570" style="display:block;width:100%;max-height:210px;object-fit:cover;background-color:#0f172a;" />
+                </a>
+              </td>
+            </tr>`
+                : ''
+            }
             <tr>
               <td style="padding:16px 18px;text-align:right;">
-                <div style="font-size:11px;font-weight:bold;color:#047857;margin-bottom:4px;">${safeType} · ${safeCountry}</div>
-                <div style="font-size:15px;font-weight:bold;color:#0f172a;margin-bottom:6px;line-height:1.4;">${safeTitle}</div>
-                <div style="font-size:12px;color:#475569;margin-bottom:8px;">
-                  <strong>المنظم:</strong> ${safeOrg} &nbsp;|&nbsp; <strong>الرسوم:</strong> ${safeFee}
-                  ${safeDeadline ? ` &nbsp;|&nbsp; <strong>آخر موعد:</strong> ${safeDeadline}` : ''}
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:8px;">
+                  <tr>
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;background-color:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:11px;font-weight:bold;padding:3px 10px;border-radius:999px;">${safeType}</span>
+                      <span style="display:inline-block;margin-right:6px;background-color:#f8fafc;color:#334155;border:1px solid #e2e8f0;font-size:11px;font-weight:bold;padding:3px 10px;border-radius:999px;">
+                        ${flagUrl ? `<img src="${escapeHtml(flagUrl)}" alt="${safeCountry}" width="16" height="11" style="vertical-align:middle;border-radius:2px;margin-left:4px;" />` : ''}
+                        ${safeCountry}${safeCity ? ` · ${safeCity}` : ''}
+                      </span>
+                    </td>
+                  </tr>
+                </table>
+
+                <div style="font-size:16px;font-weight:bold;color:#0f172a;margin-bottom:8px;line-height:1.45;">
+                  <a href="${escapeHtml(opp.url)}" style="color:#0f172a;text-decoration:none;">${safeTitle}</a>
                 </div>
-                <a href="${escapeHtml(opp.url)}" style="display:inline-block;background-color:#0f172a;color:#ffffff;text-decoration:none;font-size:12px;font-weight:bold;padding:8px 16px;border-radius:8px;">عرض التفاصيل والتقديم</a>
+
+                <div style="font-size:12px;color:#475569;margin-bottom:12px;line-height:1.7;">
+                  ${safeOrgLogo ? `<img src="${escapeHtml(safeOrgLogo)}" alt="${safeOrg}" width="16" height="16" style="vertical-align:middle;border-radius:50%;margin-left:5px;object-fit:cover;" />` : ''}
+                  <strong>المنظم:</strong> ${safeOrg}
+                  &nbsp;|&nbsp;
+                  <strong>الرسوم:</strong> <span style="color:#0f172a;font-weight:bold;">${safeFee}</span>
+                  ${safeDeadline ? `&nbsp;|&nbsp; <strong>آخر موعد:</strong> ${safeDeadline}` : ''}
+                </div>
+
+                <a href="${escapeHtml(opp.url)}" style="display:inline-block;background-color:#0b1426;color:#ffffff;text-decoration:none;font-size:12px;font-weight:bold;padding:9px 18px;border-radius:9px;">عرض التفاصيل والتقديم</a>
               </td>
             </tr>
           </table>
@@ -226,31 +338,31 @@ export function generateDailyDigestEmail(params: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>النشرة اليومية للفرص والمعايشات — منصة الحلم</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f8fafc;font-family:Tahoma,Arial,sans-serif;color:#0f172a;direction:rtl;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;padding:24px 12px;">
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Tahoma,Arial,sans-serif;color:#0f172a;direction:rtl;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f1f5f9;padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background-color:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 6px 24px rgba(15,23,42,0.06);">
+          ${buildBrandedEmailHeader('منصة الحلم الرياضية · النشرة اليومية', 'أحدث الفرص والمعايشات المفتوحة للتقديم')}
           <tr>
-            <td style="background-color:#0b1426;padding:22px 28px;text-align:right;">
-              <div style="color:#34d399;font-size:12px;font-weight:bold;margin-bottom:6px;">منصة الحلم الرياضية · النشرة اليومية</div>
-              <div style="color:#ffffff;font-size:20px;font-weight:bold;line-height:1.4;">أحدث الفرص والمعايشات المفتوحة للتقديم</div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:22px 24px;text-align:right;font-size:14px;color:#334155;">
-              <p style="margin:0 0 14px;line-height:1.7;">أهلاً <strong>${safeName}</strong>، هذه أبرز الفرص والاختبارات والمعايشات النشطة حالياً على منصة الحلم:</p>
+            <td style="padding:22px 22px 10px;text-align:right;font-size:14px;color:#334155;background-color:#f8fafc;">
+              <p style="margin:0 0 16px;line-height:1.7;">أهلاً <strong>${safeName}</strong>، هذه أبرز الفرص والاختبارات والمعايشات النشطة حالياً على منصة الحلم:</p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 ${cardsHtml}
               </table>
-              <div style="text-align:center;margin:14px 0 6px;">
-                <a href="${escapeHtml(exploreAllUrl)}" style="display:inline-block;background-color:#047857;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 26px;border-radius:10px;">تصفح جميع الفرص المتاحة</a>
+              <div style="text-align:center;margin:8px 0 18px;">
+                <a href="${escapeHtml(exploreAllUrl)}" style="display:inline-block;background-color:#047857;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 28px;border-radius:10px;">تصفح جميع الفرص المتاحة</a>
               </div>
             </td>
           </tr>
           <tr>
-            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 24px;text-align:center;font-size:11px;color:#64748b;line-height:1.6;">
-              تصلك هذه النشرة اليومية لأنك سجّلت أو تقدّمت عبر منصة الحلم ببريدك الإلكتروني الحقيقي.
+            <td style="background-color:#ffffff;border-top:1px solid #e2e8f0;padding:18px 24px;text-align:center;font-size:11px;color:#64748b;line-height:1.7;">
+              <div style="margin-bottom:6px;">
+                <a href="${escapeHtml(EL7LM_PLAY_STORE_URL)}" style="color:#047857;font-weight:bold;text-decoration:none;">تطبيق الحلم على Google Play</a>
+                &nbsp;·&nbsp;
+                <a href="${escapeHtml(SITE_BASE_URL)}" style="color:#0f172a;font-weight:bold;text-decoration:none;">موقع منصة الحلم</a>
+              </div>
+              تصلك هذه النشرة لأنك سجّلت أو تقدّمت عبر منصة الحلم.
               <div style="margin-top:6px;">
                 <a href="${escapeHtml(params.unsubscribeUrl)}" style="color:#475569;text-decoration:underline;">إلغاء الاشتراك في النشرة اليومية</a>
               </div>
