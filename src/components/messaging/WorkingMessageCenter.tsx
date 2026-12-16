@@ -182,10 +182,10 @@ const WorkingMessageCenter: React.FC = () => {
 
       fetchConversations();
 
-      // Subscribe to realtime changes on conversations
+      // Subscribe only to messages sent to this user to avoid global unfiltered conversations fan-out
       const channel = supabase
         .channel(`working-conversations-${user.id}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, async () => {
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `receiverId=eq.${user.id}` }, async () => {
           await fetchConversations();
         })
         .subscribe();

@@ -76,39 +76,23 @@ const MessageNotifications: React.FC = () => {
   useEffect(() => {
     if (!user || !userData) return;
 
-    // Subscribe to conversations for unread count
-    const conversationsChannel = supabase
-      .channel('message-notifications-conversations')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, async () => {
-        // Re-fetch conversations to recalculate unread count
-        const { data: conversationsData } = await supabase
-          .from('conversations')
-          .select('*')
-          .filter('participants', 'cs', `["${user.id}"]`);
-
-        const totalUnreadCount = (conversationsData || []).reduce((total: number, conv: any) => {
-          return total + (conv.unreadCount?.[user.id] || 0);
-        }, 0);
-        setTotalUnread(totalUnreadCount);
-      })
-      .subscribe();
-
-    // Initial fetch for conversations
-    (async () => {
+    const recalculateUnread = async () => {
       const { data: conversationsData } = await supabase
         .from('conversations')
-        .select('*')
+        .select('id, unreadCount')
         .filter('participants', 'cs', `["${user.id}"]`);
 
       const totalUnreadCount = (conversationsData || []).reduce((total: number, conv: any) => {
         return total + (conv.unreadCount?.[user.id] || 0);
       }, 0);
       setTotalUnread(totalUnreadCount);
-    })();
+    };
 
-    // Subscribe to unread messages for notifications list
+    recalculateUnread();
+
+    // Subscribe only to messages addressed to this user (avoids global unfiltered conversations fan-out)
     const messagesChannel = supabase
-      .channel('message-notifications-messages')
+      .channel(`message-notifications-messages-${user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `receiverId=eq.${user.id}` }, async () => {
         const { data: messagesData } = await supabase
           .from('messages')
@@ -120,6 +104,7 @@ const MessageNotifications: React.FC = () => {
 
         setNotifications((messagesData || []) as MessageNotification[]);
         setLoading(false);
+        await recalculateUnread();
       })
       .subscribe();
 
@@ -138,7 +123,6 @@ const MessageNotifications: React.FC = () => {
     })();
 
     return () => {
-      supabase.removeChannel(conversationsChannel);
       supabase.removeChannel(messagesChannel);
     };
   }, [user, userData]);

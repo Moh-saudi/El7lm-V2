@@ -559,9 +559,11 @@ class DataService {
         final client = Supabase.instance.client;
         final from = (page - 1) * limit;
         final to = from + limit - 1;
+        const publicPlayerCols =
+            'id, uid, full_name, name, primary_position, secondary_position, position, birth_date, nationality, country, city, height, weight, preferred_foot, profile_image, profile_image_url, image, current_club, brief, isDeleted, isActive, created_at, updated_at, videos';
         var playerQuery = client
             .from('players')
-            .select()
+            .select(publicPlayerCols)
             .not('videos', 'is', null)
             .neq('videos', '[]');
         if (position != null && position.isNotEmpty) {
@@ -570,7 +572,9 @@ class DataService {
         if (country != null && country.isNotEmpty) {
           playerQuery = playerQuery.ilike('country', '%$country%');
         }
-        final rows = await playerQuery.range(from, to);
+        final rows = await playerQuery
+            .order('updated_at', ascending: false)
+            .range(from, to);
         return rows
             .map((r) => Player.fromJson(Map<String, dynamic>.from(r)))
             .where((p) => p.hasVideos)
@@ -621,7 +625,12 @@ class DataService {
         final client = Supabase.instance.client;
         final from = (page - 1) * limit;
         final to = from + limit - 1;
-        var playerQuery = client.from('players').select();
+        const publicPlayerCols =
+            'id, uid, full_name, name, primary_position, secondary_position, position, birth_date, nationality, country, city, height, weight, preferred_foot, profile_image, profile_image_url, image, current_club, brief, isDeleted, isActive, created_at, updated_at, videos';
+        var playerQuery = client
+            .from('players')
+            .select(publicPlayerCols)
+            .or('isDeleted.is.null,isDeleted.eq.false');
         if (position != null && position.isNotEmpty) {
           playerQuery = playerQuery.ilike('position', '%$position%');
         }
@@ -634,7 +643,10 @@ class DataService {
         if (search != null && search.isNotEmpty) {
           playerQuery = playerQuery.ilike('full_name', '%$search%');
         }
-        final playerRows = await playerQuery.range(from, to);
+        final playerRows = await playerQuery
+            .order('updated_at', ascending: false)
+            .order('id', ascending: false)
+            .range(from, to);
         List<Map<String, dynamic>> userRows = const [];
         try {
           final rows = await client

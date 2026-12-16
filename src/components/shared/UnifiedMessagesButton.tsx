@@ -40,7 +40,7 @@ export default function UnifiedMessagesButton() {
 
         const { data } = await supabase
             .from('conversations')
-            .select('*')
+            .select('id, participants, participantNames, participantAvatars, lastMessage, updatedAt, unreadCount')
             .filter('participants', 'cs', `["${user.id}"]`)
             .order('updatedAt', { ascending: false })
             .limit(10);
@@ -72,7 +72,7 @@ export default function UnifiedMessagesButton() {
 
         const channel = supabase
             .channel(`conversations-${user.id}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `receiverId=eq.${user.id}` }, () => {
                 loadConversations();
             })
             .subscribe();

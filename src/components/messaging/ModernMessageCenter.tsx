@@ -249,8 +249,8 @@ const ModernMessageCenter: React.FC = () => {
         loadConversations();
 
         const channel = supabase
-            .channel('conversations-channel')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
+            .channel(`conversations-channel-${user.id}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `receiverId=eq.${user.id}` }, () => {
                 loadConversations();
             })
             .subscribe();
@@ -303,7 +303,7 @@ const ModernMessageCenter: React.FC = () => {
 
         const channel = supabase
             .channel(`messages-${selectedConversation.id}`)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `conversationId=eq.${selectedConversation.id}` }, () => {
                 loadMessages();
             })
             .subscribe();

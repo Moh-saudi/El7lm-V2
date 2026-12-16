@@ -75,23 +75,40 @@ export default function UnifiedNotificationsButton() {
       localStorage.setItem(`bc_seen_${id}_${user.id}`, '1');
   };
 
-  const loadAndMerge = async () => {
+  const broadcastCacheRef = React.useRef<{ rows: any[]; fetchedAt: number }>({ rows: [], fetchedAt: 0 });
+
+  const loadAndMerge = async (refreshBroadcasts = false) => {
     if (!user?.id) return;
     const NOTIF_LIMIT = 20;
+    const BROADCAST_TTL_MS = 5 * 60 * 1000;
+    const shouldFetchBroadcasts =
+      refreshBroadcasts ||
+      broadcastCacheRef.current.fetchedAt === 0 ||
+      Date.now() - broadcastCacheRef.current.fetchedAt > BROADCAST_TTL_MS;
+
+    const notifPromise = supabase
+      .from('notifications')
+      .select('id, title, message, isRead, read, createdAt, senderId, senderName, senderAvatar, type, actionUrl, link, metadata')
+      .eq('userId', user.id)
+      .order('createdAt', { ascending: false, nullsFirst: false })
+      .limit(NOTIF_LIMIT);
+
+    const broadcastPromise = shouldFetchBroadcasts
+      ? supabase
+          .from('broadcasts')
+          .select('id, organizerName, opportunityTitle, createdAt, actionUrl')
+          .order('createdAt', { ascending: false, nullsFirst: false })
+          .limit(10)
+      : Promise.resolve({ data: broadcastCacheRef.current.rows });
 
     const [{ data: notifRows }, { data: broadcastRows }] = await Promise.all([
-      supabase
-        .from('notifications')
-        .select('id, title, message, isRead, read, createdAt, senderId, senderName, senderAvatar, type, actionUrl, link, metadata')
-        .eq('userId', user.id)
-        .order('createdAt', { ascending: false, nullsFirst: false })
-        .limit(NOTIF_LIMIT),
-      supabase
-        .from('broadcasts')
-        .select('id, organizerName, opportunityTitle, createdAt, actionUrl')
-        .order('createdAt', { ascending: false, nullsFirst: false })
-        .limit(10),
+      notifPromise,
+      broadcastPromise,
     ]);
+
+    if (shouldFetchBroadcasts && broadcastRows) {
+      broadcastCacheRef.current = { rows: broadcastRows as any[], fetchedAt: Date.now() };
+    }
 
     const broadcastItems = (broadcastRows || []).map((row: any) => ({
       id: `bc_${row.id}`,
@@ -163,8 +180,8 @@ export default function UnifiedNotificationsButton() {
 
     const channel = supabase
       .channel(`unified-notifs-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `userId=eq.${user.id}` }, () => loadAndMerge())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'broadcasts' }, () => loadAndMerge())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `userId=eq.${user.id}` }, () => loadAndMerge(false))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'broadcasts' }, () => loadAndMerge(true))
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };

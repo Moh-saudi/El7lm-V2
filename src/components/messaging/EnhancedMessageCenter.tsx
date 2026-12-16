@@ -473,7 +473,7 @@ const EnhancedMessageCenter: React.FC = () => {
 
       const channel = supabase
         .channel(`messages-${conversation.id}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `conversationId=eq.${conversation.id}` }, () => {
           loadMessages();
         })
         .subscribe();
