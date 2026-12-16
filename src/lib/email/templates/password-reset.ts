@@ -1,181 +1,94 @@
-/**
- * Professional Email Template for Password Reset
- * Arabic RTL Design with Modern Styling
- */
+import {
+  buildBrandedEmailHeader,
+  buildBrandedEmailFooter,
+  EL7LM_WHATSAPP_DISPLAY,
+  EL7LM_WHATSAPP_URL,
+} from '@/lib/email/opportunity-emails';
 
-interface EmailTemplateProps {
-    userName: string;
-    resetLink: string;
-    token: string;
-    expiresIn: string;
+interface PasswordResetParams {
+  userName?: string;
+  resetLink?: string;
+  token?: string;
+  expiresIn?: string;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function generatePasswordResetEmail({
-    userName,
-    resetLink,
-    token,
-    expiresIn
-}: EmailTemplateProps): string {
-    return `
-<!DOCTYPE html>
+  userName = 'اللاعب الكريم',
+  resetLink = 'https://www.el7lm.com/auth/reset-password',
+  token,
+  expiresIn = '60 دقيقة',
+}: PasswordResetParams): string {
+  const safeName = escapeHtml(userName);
+  const safeLink = escapeHtml(resetLink);
+  const safeExpiry = escapeHtml(expiresIn);
+  const tokenBlock = token
+    ? `<div style="margin:14px 0 0;padding:12px 16px;background-color:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;text-align:center;">
+         <div style="font-size:11px;color:#64748b;margin-bottom:4px;">أو استخدم رمز التحقق اليدوي</div>
+         <div style="font-family:monospace;font-size:16px;font-weight:bold;letter-spacing:2px;color:#0f172a;">${escapeHtml(token)}</div>
+       </div>`
+    : '';
+
+  return `<!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>إعادة تعيين كلمة المرور</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إعادة تعيين كلمة المرور - منصة الحلم</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); direction: rtl;">
-    <table role="presentation" style="width: 100%; border-collapse: collapse;">
-        <tr>
-            <td style="padding: 40px 20px;">
-                <!-- Main Container -->
-                <table role="presentation" style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); overflow: hidden;">
-                    
-                    <!-- Header with Gradient -->
-                    <tr>
-                        <td style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px 30px; text-align: center;">
-                            <div style="background: rgba(255,255,255,0.2); backdrop-filter: blur(10px); border-radius: 50%; width: 80px; height: 80px; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; padding: 20px;">
-                                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    <path d="M2 17L12 22L22 17" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                    <path d="M2 12L12 17L22 12" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                            </div>
-                            <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: bold;">منصة الحلم</h1>
-                            <p style="margin: 10px 0 0; color: rgba(255,255,255,0.9); font-size: 14px;">للتطوير الرياضي</p>
-                        </td>
-                    </tr>
-
-                    <!-- Content -->
-                    <tr>
-                        <td style="padding: 40px 30px;">
-                            <h2 style="margin: 0 0 20px; color: #1a202c; font-size: 24px; font-weight: bold;">مرحباً ${userName} 👋</h2>
-                            
-                            <p style="margin: 0 0 20px; color: #4a5568; font-size: 16px; line-height: 1.6;">
-                                تلقينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة الحلم.
-                            </p>
-
-                            <p style="margin: 0 0 30px; color: #4a5568; font-size: 16px; line-height: 1.6;">
-                                إذا لم تقم بهذا الطلب، يمكنك تجاهل هذه الرسالة بأمان.
-                            </p>
-
-                            <!-- Reset Button -->
-                            <table role="presentation" style="width: 100%; margin: 0 0 30px;">
-                                <tr>
-                                    <td style="text-align: center;">
-                                        <a href="${resetLink}" style="display: inline-block; padding: 16px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 12px; font-size: 16px; font-weight: bold; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4); transition: all 0.3s;">
-                                            🔐 إعادة تعيين كلمة المرور
-                                        </a>
-                                    </td>
-                                </tr>
-                            </table>
-
-                            <!-- Token Box -->
-                            <div style="background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%); border: 2px dashed #cbd5e0; border-radius: 12px; padding: 20px; margin: 0 0 30px; text-align: center;">
-                                <p style="margin: 0 0 10px; color: #718096; font-size: 14px; font-weight: 600;">
-                                    أو استخدم الرمز التالي:
-                                </p>
-                                <div style="background: #ffffff; border-radius: 8px; padding: 15px; display: inline-block;">
-                                    <code style="font-size: 24px; font-weight: bold; color: #667eea; letter-spacing: 4px; font-family: 'Courier New', monospace;">
-                                        ${token}
-                                    </code>
-                                </div>
-                            </div>
-
-                            <!-- Warning Box -->
-                            <div style="background: linear-gradient(135deg, #fff5f5 0%, #fed7d7 50%); border-right: 4px solid #fc8181; border-radius: 8px; padding: 15px; margin: 0 0 20px;">
-                                <p style="margin: 0; color: #742a2a; font-size: 14px; line-height: 1.5;">
-                                    <strong>⚠️ تنبيه أمني:</strong><br>
-                                    • الرابط صالح لمدة <strong>${expiresIn}</strong> فقط<br>
-                                    • لا تشارك هذا الرابط مع أي شخص<br>
-                                    • إذا لم تطلب إعادة التعيين، تجاهل هذه الرسالة
-                                </p>
-                            </div>
-
-                            <!-- Alternative Link -->
-                            <p style="margin: 0 0 10px; color: #718096; font-size: 13px; text-align: center;">
-                                إذا لم يعمل الزر أعلاه، انسخ الرابط التالي والصقه في متصفحك:
-                            </p>
-                            <p style="margin: 0 0 30px; text-align: center;">
-                                <a href="${resetLink}" style="color: #667eea; font-size: 12px; word-break: break-all;">
-                                    ${resetLink}
-                                </a>
-                            </p>
-                        </td>
-                    </tr>
-
-                    <!-- Footer -->
-                    <tr>
-                        <td style="background: #f7fafc; padding: 30px; text-align: center; border-top: 1px solid #e2e8f0;">
-                            <p style="margin: 0 0 10px; color: #4a5568; font-size: 14px; font-weight: 600;">
-                                منصة الحلم الرقمية
-                            </p>
-                            <p style="margin: 0 0 15px; color: #718096; font-size: 12px;">
-                                أول متجر إلكتروني لتسويق وبيع اللاعبين في الشرق الأوسط
-                            </p>
-                            
-                            <!-- Contact Info -->
-                            <div style="margin: 20px 0; padding: 15px; background: #ffffff; border-radius: 8px;">
-                                <p style="margin: 0 0 5px; color: #2d3748; font-size: 12px;">📱 قطر (واتساب الرسمي): +974 7054 2458</p>
-                                <p style="margin: 0 0 5px; color: #2d3748; font-size: 12px;">📱 مصر: +20 101 779 9580</p>
-                                <p style="margin: 0; color: #2d3748; font-size: 12px;">✉️ info@el7lm.com</p>
-                            </div>
-
-                            <p style="margin: 15px 0 0; color: #a0aec0; font-size: 11px;">
-                                من شركة ميسك القطرية • www.mesk.qa
-                            </p>
-                            <p style="margin: 5px 0 0; color: #cbd5e0; font-size: 10px;">
-                                © 2024 منصة الحلم. جميع الحقوق محفوظة.
-                            </p>
-                        </td>
-                    </tr>
-                </table>
-
-                <!-- Bottom Note -->
-                <table role="presentation" style="max-width: 600px; margin: 20px auto 0;">
-                    <tr>
-                        <td style="text-align: center;">
-                            <p style="margin: 0; color: rgba(255,255,255,0.8); font-size: 12px;">
-                                هذه رسالة آلية، يرجى عدم الرد عليها
-                            </p>
-                        </td>
-                    </tr>
-                </table>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
+          ${buildBrandedEmailHeader('منصة الحلم الرياضية · El7lm', 'إعادة تعيين كلمة المرور')}
+          <tr>
+            <td style="padding:26px;">
+              <h2 style="margin:0 0 10px;font-size:18px;color:#0f172a;">مرحباً ${safeName}،</h2>
+              <p style="margin:0 0 16px;font-size:14px;color:#475569;line-height:1.8;">
+                تلقينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة الحلم. اضغط على الزر التالي لاختيار كلمة مرور جديدة:
+              </p>
+              <div style="text-align:center;margin:22px 0;">
+                <a href="${safeLink}" style="display:inline-block;background-color:#059669;color:#ffffff;padding:13px 28px;border-radius:10px;font-size:14px;font-weight:bold;text-decoration:none;">
+                  تعيين كلمة مرور جديدة
+                </a>
+              </div>
+              <div style="padding:12px 16px;background-color:#fef3c7;border-right:3px solid #d97706;border-radius:8px;font-size:12px;color:#92400e;line-height:1.7;">
+                هذا الرابط صالح لمدة <strong>${safeExpiry}</strong> فقط. إذا لم تطلب تغيير كلمة المرور، يمكنك تجاهل هذه الرسالة بأمان.
+              </div>
+              ${tokenBlock}
+              <p style="margin:18px 0 0;font-size:11px;color:#94a3b8;word-break:break-all;line-height:1.6;">
+                إذا لم يعمل الزر، انسخ الرابط التالي في متصفحك:<br />
+                <a href="${safeLink}" style="color:#047857;">${safeLink}</a>
+              </p>
             </td>
-        </tr>
-    </table>
+          </tr>
+          ${buildBrandedEmailFooter({
+            reasonText: 'رسالة أمان آلية من منصة الحلم الرياضية (info@el7lm.com).',
+          })}
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
-</html>
-    `.trim();
+</html>`;
 }
 
-// Plain text version for email clients that don't support HTML
 export function generatePasswordResetEmailText({
-    userName,
-    resetLink,
-    token,
-    expiresIn
-}: EmailTemplateProps): string {
-    return `
-مرحباً ${userName}،
-
-تلقينا طلباً لإعادة تعيين كلمة المرور الخاصة بحسابك في منصة الحلم.
-
-لإعادة تعيين كلمة المرور، يرجى اتباع الرابط التالي:
-${resetLink}
-
-أو استخدم الرمز التالي: ${token}
-
-⚠️ تنبيه أمني:
-• الرابط صالح لمدة ${expiresIn} فقط
-• لا تشارك هذا الرابط مع أي شخص
-• إذا لم تطلب إعادة التعيين، تجاهل هذه الرسالة
-
---
-منصة الحلم للتطوير الرياضي
-© 2024 جميع الحقوق محفوظة
-    `.trim();
+  userName = 'اللاعب الكريم',
+  resetLink = 'https://www.el7lm.com/auth/reset-password',
+  token,
+  expiresIn = '60 دقيقة',
+}: PasswordResetParams): string {
+  return `مرحباً ${userName}،\n\nتلقينا طلباً لإعادة تعيين كلمة المرور لحسابك في منصة الحلم.\nاضغط على الرابط التالي (صالح لمدة ${expiresIn}):\n${resetLink}${token ? `\n\nرمز التحقق اليدوي: ${token}` : ''}\n\nللمساعدة عبر واتساب: ${EL7LM_WHATSAPP_URL} (${EL7LM_WHATSAPP_DISPLAY})`;
 }
 
-// Alias for backward compatibility
 export const generatePasswordResetPlainText = generatePasswordResetEmailText;

@@ -96,7 +96,7 @@ export function buildUnsubscribeUrl(email: string): string {
   )}`;
 }
 
-function buildBrandedEmailHeader(subtitle: string, title: string): string {
+export function buildBrandedEmailHeader(subtitle: string, title: string): string {
   return `
   <tr>
     <td style="background:linear-gradient(135deg,#0b1426 0%,#102542 100%);background-color:#0b1426;padding:24px 28px;text-align:right;border-bottom:3px solid #10b981;">
@@ -115,6 +115,205 @@ function buildBrandedEmailHeader(subtitle: string, title: string): string {
       </table>
     </td>
   </tr>`;
+}
+
+export const EL7LM_WHATSAPP_NUMBER = '+97470542458';
+export const EL7LM_WHATSAPP_DISPLAY = '+974 7054 2458';
+export const EL7LM_WHATSAPP_URL = 'https://wa.me/97470542458';
+
+export function buildBrandedEmailFooter(options?: {
+  unsubscribeUrl?: string;
+  reasonText?: string;
+}): string {
+  const reason = options?.reasonText || 'هذه الرسالة مرسلة من منصة الحلم الرياضية (info@el7lm.com).';
+  const unsubHtml = options?.unsubscribeUrl
+    ? `<div style="margin-top:8px;">
+        <a href="${escapeHtml(options.unsubscribeUrl)}" style="color:#475569;text-decoration:underline;">إلغاء الاشتراك في الإشعارات اليومية</a>
+      </div>`
+    : '';
+
+  return `<tr>
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 24px;text-align:center;font-size:11px;color:#64748b;line-height:1.7;">
+              <div style="margin-bottom:8px;">
+                <a href="${escapeHtml(EL7LM_PLAY_STORE_URL)}" style="color:#047857;font-weight:bold;text-decoration:none;">تطبيق الحلم على Google Play</a>
+                &nbsp;·&nbsp;
+                <a href="${escapeHtml(SITE_BASE_URL)}" style="color:#0f172a;font-weight:bold;text-decoration:none;">موقع منصة الحلم</a>
+                &nbsp;·&nbsp;
+                <a href="${EL7LM_WHATSAPP_URL}" style="color:#15803d;font-weight:bold;text-decoration:none;" dir="ltr">WhatsApp: ${EL7LM_WHATSAPP_DISPLAY}</a>
+              </div>
+              <div>${escapeHtml(reason)}</div>
+              <div style="margin-top:4px;color:#94a3b8;">© 2026 منصة الحلم El7lm · الدوحة، قطر</div>
+              ${unsubHtml}
+            </td>
+          </tr>`;
+}
+
+export function generateApplicationStatusEmail(params: {
+  playerName: string;
+  opportunityTitle: string;
+  opportunityId: string;
+  organizerName?: string;
+  status: 'accepted' | 'rejected' | 'waitlisted';
+  reviewNote?: string | null;
+  recipientEmail: string;
+}): { subject: string; html: string; text: string; unsubscribeUrl: string } {
+  const playerName = params.playerName?.trim() || 'اللاعب الكريم';
+  const organizerName = params.organizerName?.trim() || 'منصة الحلم';
+  const opportunityUrl = `${SITE_BASE_URL}/opportunities/${encodeURIComponent(params.opportunityId)}`;
+  const allOppsUrl = `${SITE_BASE_URL}/opportunities`;
+  const unsubscribeUrl = buildUnsubscribeUrl(params.recipientEmail);
+
+  const statusMeta = {
+    accepted: {
+      subject: `🎉 مبروك! تم قبول طلبك في: ${params.opportunityTitle}`,
+      headerTitle: 'تحديث حالة التقديم — تم القبول',
+      badgeBg: '#dcfce7',
+      badgeColor: '#166534',
+      badgeText: 'مقبول مبدئياً',
+      headline: `مبروك يا ${playerName}! تمت الموافقة على طلبك`,
+      message: `يسعدنا إبلاغك بأنه تم قبول تقديمك على فرصة "${params.opportunityTitle}" المقدمة من ${organizerName}. يمكنك التواصل معنا مباشرة عبر واتساب لتأكيد الخطوات القادمة.`,
+      ctaLabel: 'عرض تفاصيل الفرصة',
+      ctaUrl: opportunityUrl,
+    },
+    waitlisted: {
+      subject: `⏳ تحديث طلبك (قائمة الانتظار): ${params.opportunityTitle}`,
+      headerTitle: 'تحديث حالة التقديم — قائمة الانتظار',
+      badgeBg: '#fef3c7',
+      badgeColor: '#92400e',
+      badgeText: 'في قائمة الانتظار',
+      headline: `مرحباً ${playerName}، طلبك في قائمة الانتظار`,
+      message: `تم وضع طلبك على فرصة "${params.opportunityTitle}" (${organizerName}) ضمن قائمة الانتظار. سنقوم بالتواصل معك فور توفر مقعد، وننصحك باستكمال ملفك الرياضي وفيديوهاتك على المنصة.`,
+      ctaLabel: 'متابعة الفرصة وتحديث الملف',
+      ctaUrl: opportunityUrl,
+    },
+    rejected: {
+      subject: `تحديث بخصوص تقديمك على: ${params.opportunityTitle}`,
+      headerTitle: 'تحديث حالة التقديم على الفرصة',
+      badgeBg: '#f1f5f9',
+      badgeColor: '#334155',
+      badgeText: 'لم يتم الاختيار هذه المرة',
+      headline: `شكراً لتقديمك يا ${playerName}`,
+      message: `نشكرك على التقديم على فرصة "${params.opportunityTitle}". لم يحالفك الاختيار في هذه الفرصة تحديداً، ولكن تتوفر فرص ومعايشات دولية جديدة يومياً يمكنك التقديم عليها الآن.`,
+      ctaLabel: 'استعراض الفرص المتاحة',
+      ctaUrl: allOppsUrl,
+    },
+  }[params.status];
+
+  const noteBlock = params.reviewNote?.trim()
+    ? `<div style="margin:14px 0 0;padding:12px 14px;background-color:#f8fafc;border-right:3px solid #059669;border-radius:8px;font-size:13px;color:#334155;line-height:1.7;">
+         <strong style="color:#0f172a;">ملاحظة لجنة التقييم:</strong><br />
+         ${escapeHtml(params.reviewNote.trim())}
+       </div>`
+    : '';
+
+  const html = `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(statusMeta.subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
+          ${buildBrandedEmailHeader('منصة الحلم الرياضية · El7lm', statusMeta.headerTitle)}
+          <tr>
+            <td style="padding:26px;">
+              <div style="display:inline-block;padding:6px 12px;border-radius:999px;background-color:${statusMeta.badgeBg};color:${statusMeta.badgeColor};font-size:12px;font-weight:bold;margin-bottom:14px;">
+                ${escapeHtml(statusMeta.badgeText)}
+              </div>
+              <h2 style="margin:0 0 10px;font-size:18px;color:#0f172a;line-height:1.5;">${escapeHtml(statusMeta.headline)}</h2>
+              <p style="margin:0;font-size:14px;color:#475569;line-height:1.8;">${escapeHtml(statusMeta.message)}</p>
+              ${noteBlock}
+              <div style="margin:22px 0 8px;">
+                <a href="${escapeHtml(statusMeta.ctaUrl)}" style="display:inline-block;background-color:#059669;color:#ffffff;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:bold;text-decoration:none;margin-left:8px;">
+                  ${escapeHtml(statusMeta.ctaLabel)}
+                </a>
+                <a href="${EL7LM_WHATSAPP_URL}" style="display:inline-block;background-color:#0f172a;color:#ffffff;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:bold;text-decoration:none;">
+                  تواصل واتساب
+                </a>
+              </div>
+            </td>
+          </tr>
+          ${buildBrandedEmailFooter({
+            unsubscribeUrl,
+            reasonText: 'تصلك هذه الرسالة لمتابعة حالة تقديمك في منصة الحلم (info@el7lm.com).',
+          })}
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = `${statusMeta.headline}\n\n${statusMeta.message}${params.reviewNote?.trim() ? `\n\nملاحظة لجنة التقييم: ${params.reviewNote.trim()}` : ''}\n\nالرابط: ${statusMeta.ctaUrl}\nتواصل واتساب: ${EL7LM_WHATSAPP_URL} (${EL7LM_WHATSAPP_NUMBER})\nإلغاء الاشتراك: ${unsubscribeUrl}`;
+
+  return { subject: statusMeta.subject, html, text, unsubscribeUrl };
+}
+
+export function generateWelcomeEmail(params: {
+  userName: string;
+  recipientEmail: string;
+}): { subject: string; html: string; text: string; unsubscribeUrl: string } {
+  const userName = params.userName?.trim() || 'البطل';
+  const oppsUrl = `${SITE_BASE_URL}/opportunities`;
+  const unsubscribeUrl = buildUnsubscribeUrl(params.recipientEmail);
+  const subject = 'أهلاً بك في منصة الحلم الرياضية — ابدأ رحلتك الكروية الآن';
+
+  const html = `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
+          ${buildBrandedEmailHeader('منصة الحلم الرياضية · El7lm', 'أهلاً بك في منصة الحلم')}
+          <tr>
+            <td style="padding:26px;">
+              <h2 style="margin:0 0 10px;font-size:19px;color:#0f172a;">مرحباً ${escapeHtml(userName)}، سعداء بانضمامك!</h2>
+              <p style="margin:0 0 16px;font-size:14px;color:#475569;line-height:1.8;">
+                تم تفعيل حسابك على منصة الحلم بنجاح. يمكنك الآن استعراض أحدث البطولات ومعايشات الأندية الدولية والتقديم عليها بضغطة واحدة، بالإضافة إلى استكمال ملفك الرياضي ورفع فيديوهات مهاراتك ليشاهدها الكشافة والمدربون.
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:20px;">
+                <tr>
+                  <td style="padding:14px 18px;font-size:13px;color:#1e293b;line-height:1.9;">
+                    <div>• استعراض البطولات والمعايشات الدولية النشطة.</div>
+                    <div>• متابعة حالة طلباتك مباشرة عبر البريد والتطبيق.</div>
+                    <div>• تحميل تطبيق الحلم وإدارة ملفك عبر رقم الهاتف.</div>
+                  </td>
+                </tr>
+              </table>
+              <div>
+                <a href="${escapeHtml(oppsUrl)}" style="display:inline-block;background-color:#059669;color:#ffffff;padding:12px 24px;border-radius:10px;font-size:14px;font-weight:bold;text-decoration:none;margin-left:8px;">
+                  استعرض الفرص الآن
+                </a>
+                <a href="${escapeHtml(EL7LM_PLAY_STORE_URL)}" style="display:inline-block;background-color:#0f172a;color:#ffffff;padding:12px 18px;border-radius:10px;font-size:13px;font-weight:bold;text-decoration:none;">
+                  تحميل تطبيق Android
+                </a>
+              </div>
+            </td>
+          </tr>
+          ${buildBrandedEmailFooter({
+            unsubscribeUrl,
+            reasonText: 'تصلك هذه الرسالة لأنك أنشأت حساباً في منصة الحلم (info@el7lm.com).',
+          })}
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = `مرحباً ${userName}، أهلاً بك في منصة الحلم الرياضية!\n\nيمكنك الآن استعراض البطولات والمعايشات النشطة والتقديم عليها:\n${oppsUrl}\n\nتحميل تطبيق Android:\n${EL7LM_PLAY_STORE_URL}\n\nللاستفسار عبر واتساب: ${EL7LM_WHATSAPP_URL} (${EL7LM_WHATSAPP_NUMBER})\nإلغاء الاشتراك: ${unsubscribeUrl}`;
+
+  return { subject, html, text, unsubscribeUrl };
 }
 
 export function generateApplicationConfirmEmail(params: {
@@ -211,14 +410,10 @@ export function generateApplicationConfirmEmail(params: {
               </div>
             </td>
           </tr>
-          <tr>
-            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 26px;text-align:center;font-size:11px;color:#64748b;line-height:1.6;">
-              هذه الرسالة مرسلة من منصة الحلم (info@el7lm.com).
-              <div style="margin-top:6px;">
-                <a href="${escapeHtml(params.unsubscribeUrl)}" style="color:#475569;text-decoration:underline;">إلغاء الاشتراك في الإشعارات اليومية</a>
-              </div>
-            </td>
-          </tr>
+          ${buildBrandedEmailFooter({
+            unsubscribeUrl: params.unsubscribeUrl,
+            reasonText: 'هذه الرسالة مرسلة من منصة الحلم (info@el7lm.com).',
+          })}
         </table>
       </td>
     </tr>
@@ -355,19 +550,10 @@ export function generateDailyDigestEmail(params: {
               </div>
             </td>
           </tr>
-          <tr>
-            <td style="background-color:#ffffff;border-top:1px solid #e2e8f0;padding:18px 24px;text-align:center;font-size:11px;color:#64748b;line-height:1.7;">
-              <div style="margin-bottom:6px;">
-                <a href="${escapeHtml(EL7LM_PLAY_STORE_URL)}" style="color:#047857;font-weight:bold;text-decoration:none;">تطبيق الحلم على Google Play</a>
-                &nbsp;·&nbsp;
-                <a href="${escapeHtml(SITE_BASE_URL)}" style="color:#0f172a;font-weight:bold;text-decoration:none;">موقع منصة الحلم</a>
-              </div>
-              تصلك هذه النشرة لأنك سجّلت أو تقدّمت عبر منصة الحلم.
-              <div style="margin-top:6px;">
-                <a href="${escapeHtml(params.unsubscribeUrl)}" style="color:#475569;text-decoration:underline;">إلغاء الاشتراك في النشرة اليومية</a>
-              </div>
-            </td>
-          </tr>
+          ${buildBrandedEmailFooter({
+            unsubscribeUrl: params.unsubscribeUrl,
+            reasonText: 'تصلك هذه النشرة لأنك سجّلت أو تقدّمت عبر منصة الحلم.',
+          })}
         </table>
       </td>
     </tr>

@@ -186,6 +186,34 @@ async function resolveAndSyncGoogleAccount(
     console.warn('⚠️ [Auth Callback] Could not auto-sync users row:', err);
   }
 
+  if (profile.email) {
+    try {
+      const [{ sendEmail, isRealEmail }, { generateWelcomeEmail }] = await Promise.all([
+        import('@/lib/email/sender'),
+        import('@/lib/email/opportunity-emails'),
+      ]);
+      if (isRealEmail(profile.email)) {
+        const welcome = generateWelcomeEmail({
+          userName: displayName,
+          recipientEmail: profile.email,
+        });
+        await sendEmail({
+          to: profile.email,
+          subject: welcome.subject,
+          html: welcome.html,
+          text: welcome.text,
+          type: 'welcome',
+          userId,
+          userName: displayName,
+          headers: { 'List-Unsubscribe': `<${welcome.unsubscribeUrl}>` },
+          metadata: { source: 'google_oauth_signup' },
+        });
+      }
+    } catch (welcomeErr) {
+      console.warn('⚠️ [Auth Callback] Welcome email failed (non-blocking):', welcomeErr);
+    }
+  }
+
   return 'player';
 }
 
