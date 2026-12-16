@@ -6,9 +6,4 @@
   visibility: hidden !important;
 }
 
-/* Hidden utility class */
-.hidden {
-  display: none !important;
-  visibility: hidden !important;
-}
 

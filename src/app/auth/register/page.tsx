@@ -8,7 +8,6 @@ import {
   PhoneInputGroup,
   WhatsAppMark,
 } from '@/components/auth/AuthShell';
-import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import {
   detectCountryDialCode,
   getDashboardRoute,
@@ -34,7 +33,6 @@ import {
   User,
   X,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -459,7 +457,6 @@ export default function RegisterPage() {
   const selectedRoleMeta =
     ACCOUNT_ROLES.find((r) => r.value === accountType) || ACCOUNT_ROLES[0];
   const SelectedRoleIcon = selectedRoleMeta.Icon;
-  const logoSrc = branding?.logoUrl || '/assets/img/logo-emblem.png';
 
   const phoneStatusState = phoneExistsError
     ? 'error'
@@ -515,6 +512,12 @@ export default function RegisterPage() {
         asideTitle={t('auth.oneStepToPro')}
         asideDescription={t('auth.asideLoginDesc')}
         asidePoints={[t('auth.asidePoint1'), t('auth.asidePoint2'), t('auth.asidePoint3')]}
+        headerMeta={
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200/70 text-[11px] font-semibold text-slate-600">
+            <span>{t('auth.stepLabel')}</span>
+            <span>{step === 'phone' ? '1 / 2' : '2 / 2'}</span>
+          </span>
+        }
         footer={
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <Link href="/terms" className="hover:text-slate-700 transition-colors">
@@ -531,40 +534,6 @@ export default function RegisterPage() {
           </div>
         }
       >
-        {/* Top Bar: Mobile brand + Step pill + Language switcher */}
-        <div className="flex items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-2.5">
-            <Link href="/" className="inline-flex items-center gap-2 lg:hidden">
-              <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden p-1.5">
-                <Image
-                  src={logoSrc}
-                  alt={branding?.siteName || 'El7lm'}
-                  width={28}
-                  height={28}
-                  className="object-contain w-full h-full"
-                />
-              </div>
-            </Link>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600">
-              <span>{t('auth.stepLabel')}</span>
-              <span>{step === 'phone' ? '1 / 2' : '2 / 2'}</span>
-            </span>
-          </div>
-          <LanguageSwitcher variant="light" />
-        </div>
-
-        {/* Heading */}
-        <div className="mb-5">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {step === 'phone' ? t('auth.signUpTitle') : t('auth.verificationCode')}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {step === 'phone'
-              ? t('auth.chooseTypeAndEnterDetails')
-              : t('auth.welcomeRegistration').replace('{{name}}', name)}
-          </p>
-        </div>
-
         {step === 'phone' ? (
           <div className="space-y-4">
             {/* Uniform Role Grid */}
@@ -581,12 +550,15 @@ export default function RegisterPage() {
                       key={item.value}
                       type="button"
                       onClick={() => setAccountType(item.value)}
-                      className={`h-[72px] px-3 rounded-xl border text-center flex flex-col items-center justify-center gap-1.5 transition-all ${
+                      className={`relative h-[64px] px-3 rounded-xl border text-center flex flex-col items-center justify-center gap-1.5 transition-all ${
                         active
-                          ? 'border-[#0b1426] bg-[#0b1426] text-white shadow-xs'
+                          ? 'border-[#0b1426] bg-[#0b1426] text-white shadow-sm'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/70'
                       }`}
                     >
+                      {active && (
+                        <span className="absolute top-2 end-2 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      )}
                       <RoleIcon
                         className={`w-4 h-4 shrink-0 ${
                           active ? 'text-emerald-400' : 'text-slate-500'
@@ -705,7 +677,7 @@ export default function RegisterPage() {
                 Boolean(phoneExistsError) ||
                 checkingPhone
               }
-              className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -772,7 +744,7 @@ export default function RegisterPage() {
               type="button"
               onClick={() => handleVerifyOTP()}
               disabled={loading || otp.some((d) => !d)}
-              className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:opacity-45 flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center gap-2"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t('auth.verificationCode')}
             </button>

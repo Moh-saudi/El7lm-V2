@@ -8,7 +8,6 @@ import {
   PhoneInputGroup,
   WhatsAppMark,
 } from '@/components/auth/AuthShell';
-import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import WhatsAppOTPVerification from '@/components/shared/WhatsAppOTPVerification';
 import {
   detectCountryDialCode,
@@ -31,7 +30,6 @@ import {
   Mail,
   Phone,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
@@ -620,8 +618,6 @@ function LoginPageContent() {
     return null;
   })();
 
-  const logoSrc = branding?.logoUrl || '/assets/img/logo-emblem.png';
-
   return (
     <>
       <AuthShell
@@ -649,34 +645,6 @@ function LoginPageContent() {
           </div>
         }
       >
-        {/* Top bar: mobile brand + language switcher */}
-        <div className="flex items-center justify-between gap-3 mb-6">
-          <Link href="/" className="inline-flex items-center gap-2.5 lg:hidden">
-            <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden p-1.5">
-              <Image
-                src={logoSrc}
-                alt={branding?.siteName || 'El7lm'}
-                width={28}
-                height={28}
-                className="object-contain w-full h-full"
-              />
-            </div>
-            <span className="text-sm font-bold text-slate-900">
-              {branding?.siteName || 'El7lm'}
-            </span>
-          </Link>
-          <div className="hidden lg:block" />
-          <LanguageSwitcher variant="light" />
-        </div>
-
-        {/* Heading */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            {t('common.login')}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">{t('auth.welcomeBack')}</p>
-        </div>
-
         {/* Google Sign-In */}
         <button
           type="button"
@@ -911,7 +879,7 @@ function LoginPageContent() {
           <button
             type="submit"
             disabled={loading || googleLoading}
-            className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center gap-2"
           >
             {loading ? (
               <>

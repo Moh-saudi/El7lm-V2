@@ -3,15 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import {
-  CheckCircle2,
-  ChevronDown,
-  Globe,
-  Loader2,
-  ShieldCheck,
-  Sparkles,
-  UserCheck,
-} from 'lucide-react';
+import { CheckCircle2, ChevronDown, Loader2, UserCheck } from 'lucide-react';
 import { countries, getTranslatedCountryName } from '@/lib/constants/countries';
 import type { BrandingData } from '@/lib/content/branding-service';
 import type { Locale } from '@/lib/i18n';
@@ -87,12 +79,12 @@ export function PhoneInputGroup({
         className={`flex items-stretch h-11 rounded-xl border bg-white transition-all focus-within:ring-2 overflow-hidden ${borderClass}`}
         dir="ltr"
       >
-        <div className="relative flex items-center bg-slate-50/80 border-r border-slate-200 shrink-0">
+        <div className="relative flex items-center bg-slate-50 border-r border-slate-200 shrink-0">
           <select
             value={countryCode}
             onChange={(e) => onCountryChange(e.target.value)}
             aria-label="Country code"
-            className="h-full appearance-none bg-transparent pl-3 pr-7 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer w-[112px]"
+            className="h-full appearance-none bg-transparent pl-3 pr-7 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer w-[132px] truncate"
           >
             {countries.map((c) => (
               <option key={c.code} value={c.code}>
@@ -112,7 +104,7 @@ export function PhoneInputGroup({
           className="flex-1 min-w-0 h-full bg-transparent px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
         />
       </div>
-      {feedback && <div className="mt-1.5 min-h-[18px] text-xs">{feedback}</div>}
+      {feedback && <div className="mt-1.5 text-xs">{feedback}</div>}
     </div>
   );
 }
@@ -177,6 +169,7 @@ interface AuthShellProps {
   asideTitle: string;
   asideDescription: string;
   asidePoints: string[];
+  headerMeta?: React.ReactNode;
   children: React.ReactNode;
   footer: React.ReactNode;
   maxWidthClass?: string;
@@ -191,9 +184,10 @@ export function AuthShell({
   asideTitle,
   asideDescription,
   asidePoints,
+  headerMeta,
   children,
   footer,
-  maxWidthClass = 'max-w-[980px]',
+  maxWidthClass = 'max-w-[960px]',
 }: AuthShellProps) {
   const logoSrc = branding?.logoUrl || '/assets/img/logo-emblem.png';
 
@@ -203,25 +197,25 @@ export function AuthShell({
       dir={isRTL ? 'rtl' : 'ltr'}
     >
       <div
-        className={`w-full ${maxWidthClass} bg-white rounded-2xl border border-slate-200/90 shadow-[0_12px_40px_-16px_rgba(11,20,38,0.12)] overflow-hidden grid grid-cols-1 lg:grid-cols-12`}
+        className={`w-full ${maxWidthClass} bg-white rounded-2xl border border-slate-200/90 shadow-[0_14px_44px_-18px_rgba(11,20,38,0.14)] overflow-hidden grid grid-cols-1 lg:grid-cols-12`}
       >
         {/* Brand Architectural Anchor (Desktop) */}
-        <aside className="hidden lg:flex lg:col-span-5 bg-[#0b1426] text-white p-8 xl:p-9 flex-col justify-between relative overflow-hidden">
+        <aside className="hidden lg:flex lg:col-span-5 bg-[#0b1426] text-white p-8 xl:p-10 flex-col justify-between relative overflow-hidden">
           <svg
             aria-hidden="true"
-            viewBox="0 0 400 500"
-            className="absolute inset-0 w-full h-full opacity-[0.09] pointer-events-none"
+            viewBox="0 0 400 520"
+            className="absolute inset-0 w-full h-full opacity-[0.08] pointer-events-none"
             preserveAspectRatio="none"
           >
-            <circle cx="200" cy="250" r="145" fill="none" stroke="#10b981" strokeWidth="1.5" />
-            <line x1="0" y1="250" x2="400" y2="250" stroke="#10b981" strokeWidth="1.5" />
-            <rect x="65" y="0" width="270" height="70" fill="none" stroke="#94a3b8" strokeWidth="1" />
-            <rect x="65" y="430" width="270" height="70" fill="none" stroke="#94a3b8" strokeWidth="1" />
+            <circle cx="200" cy="260" r="145" fill="none" stroke="#10b981" strokeWidth="1.5" />
+            <line x1="0" y1="260" x2="400" y2="260" stroke="#10b981" strokeWidth="1.5" />
+            <rect x="65" y="0" width="270" height="72" fill="none" stroke="#94a3b8" strokeWidth="1" />
+            <rect x="65" y="448" width="270" height="72" fill="none" stroke="#94a3b8" strokeWidth="1" />
           </svg>
 
           <div className="relative z-10">
-            <Link href="/" className="inline-flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center overflow-hidden p-1.5">
+            <Link href="/" className="inline-flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center overflow-hidden p-1.5 shrink-0">
                 <Image
                   src={logoSrc}
                   alt={branding?.siteName || 'El7lm'}
@@ -234,13 +228,13 @@ export function AuthShell({
                 <span className="block text-base font-bold tracking-tight text-white">
                   {branding?.siteName || 'El7lm'}
                 </span>
-                <span className="block text-[11px] text-emerald-400/90 font-medium">
+                <span className="block text-[11px] text-emerald-400 font-medium">
                   {asideBadge}
                 </span>
               </div>
             </Link>
 
-            <div className="mt-10 space-y-3">
+            <div className="mt-12 space-y-3">
               <h2 className="text-2xl font-bold leading-snug text-white">{asideTitle}</h2>
               <p className="text-sm text-slate-300 leading-relaxed">{asideDescription}</p>
             </div>
@@ -248,7 +242,10 @@ export function AuthShell({
 
           <div className="relative z-10 pt-8 border-t border-white/10 space-y-3">
             {asidePoints.map((point, idx) => (
-              <div key={idx} className="flex items-start gap-2.5 text-xs text-slate-200 leading-relaxed">
+              <div
+                key={idx}
+                className="flex items-start gap-2.5 text-[13px] text-slate-200 leading-relaxed"
+              >
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                 <span>{point}</span>
               </div>
@@ -257,33 +254,34 @@ export function AuthShell({
         </aside>
 
         {/* Interactive Form Workspace */}
-        <main className="lg:col-span-7 p-6 sm:p-8 xl:p-9 flex flex-col justify-center">
+        <main className="lg:col-span-7 p-6 sm:p-8 xl:p-10 flex flex-col justify-center bg-white">
           <div className="flex items-center justify-between gap-3 mb-6">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2.5 lg:invisible lg:pointer-events-none"
-            >
-              <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center p-1.5">
-                <Image
-                  src={logoSrc}
-                  alt={branding?.siteName || 'El7lm'}
-                  width={28}
-                  height={28}
-                  className="object-contain w-full h-full"
-                />
-              </div>
-              <span className="text-sm font-bold text-slate-900">
-                {branding?.siteName || 'El7lm'}
-              </span>
-            </Link>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 lg:hidden shrink-0"
+              >
+                <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center p-1.5">
+                  <Image
+                    src={logoSrc}
+                    alt={branding?.siteName || 'El7lm'}
+                    width={28}
+                    height={28}
+                    className="object-contain w-full h-full"
+                  />
+                </div>
+                <span className="text-sm font-bold text-slate-900">
+                  {branding?.siteName || 'El7lm'}
+                </span>
+              </Link>
+              {headerMeta}
+            </div>
             <LanguageSwitcher variant="light" />
           </div>
 
           <div className="mb-6">
-            <h1 className="text-xl sm:text-[22px] font-bold text-slate-900 tracking-tight">
-              {title}
-            </h1>
-            <p className="text-[13px] text-slate-500 mt-1">{subtitle}</p>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{title}</h1>
+            <p className="text-sm text-slate-500 mt-1">{subtitle}</p>
           </div>
 
           {children}
@@ -307,9 +305,3 @@ export function AuthLoadingScreen({ isRTL = true }: { isRTL?: boolean }) {
     </div>
   );
 }
-
-export const AUTH_FEATURE_ICONS = {
-  Globe,
-  ShieldCheck,
-  Sparkles,
-};
