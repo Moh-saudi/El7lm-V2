@@ -36,6 +36,19 @@ import { OpportunitiesAuthGate } from './OpportunitiesAuthGate';
 export interface OpportunitiesExplorerProps {
   variant?: 'public' | 'dashboard';
   headerExtra?: React.ReactNode;
+  initialOpportunities?: Record<string, any>[];
+}
+
+function prepareOpportunities(rows: Record<string, any>[], locale: string): Opportunity[] {
+  const normalized = rows.map((row) => normalizeOpportunityRecord(row, locale));
+  normalized.sort((a: Opportunity, b: Opportunity) => {
+    const aExp = getDeadlineInfo(a.applicationDeadline).isExpired ? 1 : 0;
+    const bExp = getDeadlineInfo(b.applicationDeadline).isExpired ? 1 : 0;
+    if (aExp !== bExp) return aExp - bExp;
+    if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
+    return (b.createdAt || '').localeCompare(a.createdAt || '');
+  });
+  return normalized;
 }
 
 const EXPLORER_COPY: Record<string, Record<string, string>> = {
@@ -104,6 +117,7 @@ const EXPLORER_COPY: Record<string, Record<string, string>> = {
 export function OpportunitiesExplorer({
   variant = 'public',
   headerExtra,
+  initialOpportunities,
 }: OpportunitiesExplorerProps) {
   const { locale, isRTL } = useTranslation();
   const { user, userData } = useAuth();
@@ -115,8 +129,14 @@ export function OpportunitiesExplorer({
   const initialTypeParam = searchParams.get('type');
   const initialCountryParam = resolveCountryIso(searchParams.get('country'));
 
-  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [opportunities, setOpportunities] = useState<Opportunity[]>(() =>
+    Array.isArray(initialOpportunities) && initialOpportunities.length > 0
+      ? prepareOpportunities(initialOpportunities, locale)
+      : [],
+  );
+  const [loading, setLoading] = useState(
+    !(Array.isArray(initialOpportunities) && initialOpportunities.length > 0),
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState<OpportunityType | 'all'>(
     isValidOpportunityType(initialTypeParam) ? initialTypeParam : 'all',
@@ -161,28 +181,23 @@ export function OpportunitiesExplorer({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (!initialOpportunities || initialOpportunities.length === 0) {
+      setLoading(true);
+    }
     fetch(`/api/opportunities?explore=true&limit=50&locale=${encodeURIComponent(locale)}`)
       .then((r) => (r.ok ? r.json() : { data: [] }))
       .then((json) => {
         if (cancelled) return;
         const rows = Array.isArray(json?.data) ? json.data : [];
-        const normalized = rows.map((row: Record<string, any>) =>
-          normalizeOpportunityRecord(row, locale),
-        );
-        normalized.sort((a: Opportunity, b: Opportunity) => {
-          const aExp = getDeadlineInfo(a.applicationDeadline).isExpired ? 1 : 0;
-          const bExp = getDeadlineInfo(b.applicationDeadline).isExpired ? 1 : 0;
-          if (aExp !== bExp) return aExp - bExp;
-          if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
-          return (b.createdAt || '').localeCompare(a.createdAt || '');
-        });
-        setOpportunities(normalized);
+        if (rows.length > 0 || !initialOpportunities?.length) {
+          const normalized = prepareOpportunities(rows, locale);
+          setOpportunities(normalized);
 
-        const deepId = searchParams.get('id') || searchParams.get('opportunity');
-        if (deepId) {
-          const match = normalized.find((o: Opportunity) => o.id === deepId);
-          if (match) setSelectedOpp(match);
+          const deepId = searchParams.get('id') || searchParams.get('opportunity');
+          if (deepId) {
+            const match = normalized.find((o: Opportunity) => o.id === deepId);
+            if (match) setSelectedOpp(match);
+          }
         }
       })
       .catch(() => {})

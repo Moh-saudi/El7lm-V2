@@ -39,7 +39,7 @@ export function WebsiteShell({ children, title, className = '', contentClassName
       setLang(preferred);
       setLangIndex(idx);
       if (appLocale !== preferred) {
-        changeLanguage(preferred as Locale);
+        changeLanguage(preferred as Locale, { reload: false });
       }
       document.documentElement.lang = preferred;
       document.documentElement.dir = LANGUAGES[idx].dir;

@@ -35,7 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .from('opportunities')
         .select('id, updatedAt, createdAt')
         .eq('isActive', true)
-        .eq('status', 'published')
+        .in('status', ['active', 'published'])
         .order('createdAt', { ascending: false })
         .limit(200),
       db

@@ -16,7 +16,7 @@ interface TranslationContextProps {
   isRTL: boolean;
   t: (key: string) => string;
   getTranslations: <T = unknown>(key: string) => T;
-  changeLanguage: (locale: Locale) => void;
+  changeLanguage: (locale: Locale, options?: { reload?: boolean }) => void;
 }
 
 const TranslationContext = createContext<TranslationContextProps | undefined>(undefined);
@@ -26,17 +26,31 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // 1. Check local storage (locale or mk_lang)
-    const savedLocale = (localStorage.getItem('locale') || localStorage.getItem('mk_lang')) as Locale;
-    if (savedLocale && translations[savedLocale]) {
-      setLocale(savedLocale);
+    // 1. Check ?lang= query param, then local storage (locale or mk_lang)
+    let urlLang = '';
+    try {
+      urlLang = new URLSearchParams(window.location.search).get('lang')?.slice(0, 2).toLowerCase() || '';
+    } catch {}
+    if (urlLang && translations[urlLang]) {
+      setLocale(urlLang as Locale);
+      try {
+        localStorage.setItem('locale', urlLang);
+        localStorage.setItem('mk_lang', urlLang);
+      } catch {}
     } else {
-      // 2. Detect browser language
-      const browserLang = navigator.language.split('-')[0] as Locale;
-      if (translations[browserLang]) {
-        setLocale(browserLang);
-        localStorage.setItem('locale', browserLang);
-        localStorage.setItem('mk_lang', browserLang);
+      const savedLocale = (localStorage.getItem('locale') || localStorage.getItem('mk_lang')) as Locale;
+      if (savedLocale && translations[savedLocale]) {
+        setLocale(savedLocale);
+      } else {
+        // 2. Detect browser language
+        const browserLang = navigator.language.split('-')[0] as Locale;
+        if (translations[browserLang]) {
+          setLocale(browserLang);
+          try {
+            localStorage.setItem('locale', browserLang);
+            localStorage.setItem('mk_lang', browserLang);
+          } catch {}
+        }
       }
     }
     setMounted(true);
@@ -104,12 +118,16 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return typeof result === 'string' ? result : key;
   };
 
-  const changeLanguage = (newLocale: Locale) => {
-    localStorage.setItem('locale', newLocale);
-    localStorage.setItem('mk_lang', newLocale);
+  const changeLanguage = (newLocale: Locale, options?: { reload?: boolean }) => {
+    try {
+      localStorage.setItem('locale', newLocale);
+      localStorage.setItem('mk_lang', newLocale);
+    } catch {}
     setLocale(newLocale);
-    // Reload is used to reset layout fonts, alignments and avoid hydration mismatches
-    window.location.reload();
+    // Skip full reload during automatic mount sync (important for first-visit UX and crawlers)
+    if (options?.reload !== false) {
+      window.location.reload();
+    }
   };
 
   const value = {
@@ -119,11 +137,6 @@ export const TranslationProvider: React.FC<{ children: React.ReactNode }> = ({ c
     getTranslations,
     changeLanguage,
   };
-
-  // Prevent flash of unlocalized content during SSR hydration
-  if (!mounted) {
-    return <div style={{ visibility: 'hidden' }}>{children}</div>;
-  }
 
   return (
     <TranslationContext.Provider value={value}>

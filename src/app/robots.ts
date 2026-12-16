@@ -5,12 +5,12 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ['/', '/api/opportunities'],
         disallow: ['/dashboard/', '/admin/', '/api/', '/auth/', '/fix-admin', '/debug'],
       },
       {
         userAgent: ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'ClaudeBot', 'Google-Extended'],
-        allow: '/',
+        allow: ['/', '/api/opportunities'],
         disallow: ['/dashboard/', '/admin/', '/api/', '/auth/'],
       },
     ],
