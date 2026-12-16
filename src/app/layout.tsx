@@ -60,9 +60,6 @@ export const metadata: Metadata = {
   publisher: 'El7lm',
   metadataBase: new URL('https://www.el7lm.com'),
   manifest: '/manifest.json',
-  alternates: {
-    canonical: 'https://www.el7lm.com/',
-  },
   icons: {
     icon: [
       { url: '/favicon.ico' },
