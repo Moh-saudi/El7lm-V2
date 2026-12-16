@@ -1,273 +1,229 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Gift, CheckCircle2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, Gift, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { organizationReferralService } from '@/lib/organization/organization-referral-service';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/lib/i18n';
+import { organizationReferralService } from '@/lib/organization/organization-referral-service';
+import {
+  claimDashboardPrompt,
+  releaseDashboardPrompt,
+} from '@/lib/ui/dashboard-prompt-queue';
 
 interface ReferralWelcomeModalProps {
-    playerId: string;
-    playerName: string;
-    onClose: () => void;
+  playerId: string;
+  playerName: string;
+  onClose: () => void;
 }
 
-export default function ReferralWelcomeModal({ playerId, playerName, onClose }: ReferralWelcomeModalProps) {
-    const { t, isRTL } = useTranslation();
-    const rt = (key: string) => t(`sharedComponents.referrals.${key}`);
-    const [isVisible, setIsVisible] = useState(true);
-    const [referralCode, setReferralCode] = useState('');
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [dontShowAgain, setDontShowAgain] = useState(false);
+const PROMPT_ID = 'referral-welcome';
+const AUTO_CLOSE_MS = 8000;
 
-    useEffect(() => {
-        // إغلاق تلقائي بعد 7 ثواني
-        const timer = setTimeout(() => {
-            handleClose();
-        }, 7000);
+export default function ReferralWelcomeModal({
+  playerId,
+  playerName,
+  onClose,
+}: ReferralWelcomeModalProps) {
+  const { t, isRTL } = useTranslation();
+  const rt = (key: string) => t(`sharedComponents.referrals.${key}`);
+  const [isVisible, setIsVisible] = useState(true);
+  const [referralCode, setReferralCode] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [dontShowAgain, setDontShowAgain] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
 
-        return () => clearTimeout(timer);
-    }, []);
+  const handleClose = useCallback(() => {
+    if (dontShowAgain) {
+      localStorage.setItem(`never_show_referral_modal_${playerId}`, 'true');
+    }
+    setIsVisible(false);
+    releaseDashboardPrompt(PROMPT_ID);
+    setTimeout(onClose, 250);
+  }, [dontShowAgain, playerId, onClose]);
 
-    const handleClose = () => {
-        // حفظ الخيار إذا اختار "لا تظهر مرة أخرى"
-        if (dontShowAgain) {
-            localStorage.setItem(`never_show_referral_modal_${playerId}`, 'true');
-        }
-        setIsVisible(false);
-        setTimeout(onClose, 300); // انتظر انتهاء الأنيميشن
-    };
+  useEffect(() => {
+    claimDashboardPrompt(PROMPT_ID, 'modal');
+    return () => releaseDashboardPrompt(PROMPT_ID);
+  }, []);
 
-    const handleSubmit = async () => {
-        if (!referralCode.trim()) {
-            toast.error(rt('codeRequired'));
-            return;
-        }
+  useEffect(() => {
+    if (!isVisible || isPaused) return;
+    const timer = setTimeout(() => {
+      handleClose();
+    }, AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [isVisible, isPaused, handleClose]);
 
-        try {
-            setIsSubmitting(true);
+  const handleSubmit = async () => {
+    if (!referralCode.trim()) {
+      toast.error(rt('codeRequired'));
+      return;
+    }
 
-            // إنشاء طلب انضمام
-            await organizationReferralService.createJoinRequest(
-                playerId,
-                { name: playerName, enteredAt: new Date().toISOString() },
-                referralCode.trim()
-            );
+    try {
+      setIsSubmitting(true);
+      await organizationReferralService.createJoinRequest(
+        playerId,
+        { name: playerName, enteredAt: new Date().toISOString() },
+        referralCode.trim()
+      );
+      toast.success(rt('requestSent'));
+      handleClose();
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : rt('codeSendFailed');
+      console.error('Error submitting referral code:', error);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-            toast.success(`🎉 ${rt('requestSent')}`);
-            handleClose();
-        } catch (error: any) {
-            console.error('Error submitting referral code:', error);
-            toast.error(error.message || rt('codeSendFailed'));
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
+  return (
+    <AnimatePresence>
+      {isVisible && (
+        <div
+          className="fixed inset-0 z-[10050] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px]"
+          dir={isRTL ? 'rtl' : 'ltr'}
+          onClick={handleClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            onClick={(e) => e.stopPropagation()}
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => {
+              if (!referralCode.trim()) setIsPaused(false);
+            }}
+            className="w-full max-w-[460px] max-h-[90dvh] overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-2xl"
+          >
+            {/* Calm Dark Navy Header */}
+            <div className="bg-[#0b1426] text-white px-6 py-5 relative">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label={t('sharedComponents.otp.close')}
+                className="absolute top-4 end-4 w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
 
-    return (
-        <AnimatePresence>
-            {isVisible && (
-                <>
-                    {/* Overlay */}
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
-                        onClick={handleClose}
+              <div className="flex items-center gap-3.5 pe-8">
+                <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <Gift className="w-5 h-5 text-emerald-400" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-white leading-snug">{rt('welcome')}</h2>
+                  <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                    {rt('haveReferralCode')}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {/* Key Benefits */}
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 space-y-2.5">
+                <div className="flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-slate-900">{rt('joinAcademy')}:</strong>{' '}
+                    {rt('joinAcademyBenefit')}
+                  </span>
+                </div>
+                <div className="flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-slate-900">{rt('betterOpportunities')}:</strong>{' '}
+                    {rt('betterOpportunitiesBenefit')}
+                  </span>
+                </div>
+                <div className="flex items-start gap-2.5 text-xs text-slate-700 leading-relaxed">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-slate-900">{rt('fullSupport')}:</strong>{' '}
+                    {rt('fullSupportBenefit')}
+                  </span>
+                </div>
+              </div>
+
+              {/* Referral Code Entry */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Input
+                    placeholder={rt('codePlaceholder')}
+                    value={referralCode}
+                    onFocus={() => setIsPaused(true)}
+                    onChange={(e) => {
+                      setIsPaused(true);
+                      setReferralCode(e.target.value.toUpperCase());
+                    }}
+                    className="flex-1 h-11 rounded-xl border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 text-sm font-mono uppercase"
+                    disabled={isSubmitting}
+                  />
+                  <Button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={isSubmitting || !referralCode.trim()}
+                    className="h-11 px-5 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white font-semibold text-sm disabled:bg-slate-200 disabled:text-slate-400"
+                  >
+                    {isSubmitting ? rt('sending') : rt('joinNow')}
+                  </Button>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleClose}
+                  className="w-full h-10 rounded-xl border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold"
+                >
+                  {rt('noCodeNow')}
+                </Button>
+
+                <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="dontShowAgain"
+                      checked={dontShowAgain}
+                      onCheckedChange={(checked) => setDontShowAgain(Boolean(checked))}
+                      className="border-slate-300 data-[state=checked]:bg-[#0b1426] data-[state=checked]:border-[#0b1426]"
                     />
-
-                    {/* Modal */}
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                        className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[95%] max-w-lg"
+                    <label
+                      htmlFor="dontShowAgain"
+                      className="text-xs text-slate-500 cursor-pointer hover:text-slate-800 transition-colors"
                     >
-                        <div className="relative bg-gradient-to-br from-emerald-500 via-green-500 to-teal-600 rounded-2xl shadow-2xl overflow-hidden">
-                            {/* Close Button */}
-                            <button
-                                onClick={handleClose}
-                                className="absolute top-4 right-4 p-2 rounded-full bg-white/20 hover:bg-white/30 transition-all duration-200 backdrop-blur-sm z-10"
-                            >
-                                <X className="h-5 w-5 text-white" />
-                            </button>
+                      {rt('doNotShowAgain')}
+                    </label>
+                  </div>
+                  <span className="text-[11px] text-slate-400">{rt('addCodeLater')}</span>
+                </div>
+              </div>
 
-                            {/* Decorative Elements */}
-                            <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-                                <motion.div
-                                    animate={{
-                                        rotate: 360,
-                                        scale: [1, 1.2, 1],
-                                    }}
-                                    transition={{
-                                        duration: 20,
-                                        repeat: Infinity,
-                                        ease: 'linear',
-                                    }}
-                                    className="absolute -top-24 -right-24 w-48 h-48 bg-white/10 rounded-full blur-3xl"
-                                />
-                                <motion.div
-                                    animate={{
-                                        rotate: -360,
-                                        scale: [1, 1.3, 1],
-                                    }}
-                                    transition={{
-                                        duration: 15,
-                                        repeat: Infinity,
-                                        ease: 'linear',
-                                    }}
-                                    className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-3xl"
-                                />
-                            </div>
-
-                            {/* Content */}
-                            <div className="relative p-8 text-white" dir={isRTL ? 'rtl' : 'ltr'}>
-                                {/* Header */}
-                                <div className="text-center mb-6">
-                                    <motion.div
-                                        initial={{ scale: 0 }}
-                                        animate={{ scale: 1 }}
-                                        transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-                                        className="inline-flex items-center justify-center w-20 h-20 bg-white/20 backdrop-blur-md rounded-full mb-4 shadow-lg"
-                                    >
-                                        <Gift className="h-10 w-10 text-white" />
-                                    </motion.div>
-
-                                    <motion.h2
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: 0.3 }}
-                                        className="text-3xl font-bold mb-2"
-                                    >
-                                        🎉 {rt('welcome')}
-                                    </motion.h2>
-
-                                    <motion.p
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: 0.4 }}
-                                        className="text-white/90 text-lg"
-                                    >
-                                        {rt('haveReferralCode')}
-                                    </motion.p>
-                                </div>
-
-                                {/* Benefits */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 20 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.5 }}
-                                    className="bg-white/10 backdrop-blur-md rounded-xl p-4 mb-6 space-y-3"
-                                >
-                                    <div className="flex items-start gap-3">
-                                        <CheckCircle2 className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
-                                        <p className="text-white/95 text-sm">
-                                            <strong>{rt('joinAcademy')}:</strong> {rt('joinAcademyBenefit')}
-                                        </p>
-                                    </div>
-                                    <div className="flex items-start gap-3">
-                                        <CheckCircle2 className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
-                                        <p className="text-white/95 text-sm">
-                                            <strong>{rt('betterOpportunities')}:</strong> {rt('betterOpportunitiesBenefit')}
-                                        </p>
-                                    </div>
-                                    <div className="flex items-start gap-3">
-                                        <CheckCircle2 className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
-                                        <p className="text-white/95 text-sm">
-                                            <strong>{rt('fullSupport')}:</strong> {rt('fullSupportBenefit')}
-                                        </p>
-                                    </div>
-                                </motion.div>
-
-                                {/* Input */}
-                                <motion.div
-                                    initial={{ opacity: 0, y: 20 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.6 }}
-                                    className="space-y-3"
-                                >
-                                    <div className="flex gap-2">
-                                        <Input
-                                            placeholder={rt('codePlaceholder')}
-                                            value={referralCode}
-                                            onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                                            className="flex-1 bg-white/20 border-white/30 text-white placeholder:text-white/60 focus:bg-white/30 focus:border-white/50 transition-all"
-                                            disabled={isSubmitting}
-                                        />
-                                        <Button
-                                            onClick={handleSubmit}
-                                            disabled={isSubmitting || !referralCode.trim()}
-                                            className="bg-white text-emerald-600 hover:bg-white/90 font-semibold px-6 shadow-lg"
-                                        >
-                                            {isSubmitting ? rt('sending') : rt('joinNow')}
-                                        </Button>
-                                    </div>
-
-                                    <Button
-                                        variant="ghost"
-                                        onClick={handleClose}
-                                        className="w-full text-white/80 hover:text-white hover:bg-white/10"
-                                    >
-                                        {rt('noCodeNow')}
-                                    </Button>
-
-                                    {/* Don't show again checkbox */}
-                                    <div className="flex items-center gap-2 justify-center mt-2">
-                                        <Checkbox
-                                            id="dontShowAgain"
-                                            checked={dontShowAgain}
-                                            onCheckedChange={(checked) => setDontShowAgain(checked as boolean)}
-                                            className="border-white/40 data-[state=checked]:bg-white data-[state=checked]:text-emerald-600"
-                                        />
-                                        <label
-                                            htmlFor="dontShowAgain"
-                                            className="text-sm text-white/70 cursor-pointer hover:text-white/90 transition-colors"
-                                        >
-                                            {rt('doNotShowAgain')}
-                                        </label>
-                                    </div>
-                                </motion.div>
-
-                                {/* Footer Note */}
-                                <motion.p
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    transition={{ delay: 0.7 }}
-                                    className="text-center text-white/70 text-xs mt-4"
-                                >
-                                    💡 {rt('addCodeLater')}
-                                </motion.p>
-
-                                {/* Auto-close timer indicator */}
-                                <motion.div
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    transition={{ delay: 0.8 }}
-                                    className="mt-4"
-                                >
-                                    <div className="w-full h-1 bg-white/20 rounded-full overflow-hidden">
-                                        <motion.div
-                                            initial={{ width: '100%' }}
-                                            animate={{ width: '0%' }}
-                                            transition={{ duration: 7, ease: 'linear' }}
-                                            className="h-full bg-white/60"
-                                        />
-                                    </div>
-                                    <p className="text-center text-white/50 text-xs mt-1">
-                                        {rt('closesInSevenSeconds')}
-                                    </p>
-                                </motion.div>
-                            </div>
-                        </div>
-                    </motion.div>
-                </>
-            )}
-        </AnimatePresence>
-    );
+              {/* Subtle Auto-Close Progress */}
+              {!isPaused && (
+                <div className="pt-1">
+                  <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
+                    <motion.div
+                      initial={{ width: '100%' }}
+                      animate={{ width: '0%' }}
+                      transition={{ duration: AUTO_CLOSE_MS / 1000, ease: 'linear' }}
+                      className="h-full bg-emerald-500"
+                    />
+                  </div>
+                  <p className="text-center text-slate-400 text-[11px] mt-1.5">
+                    {rt('closesInSevenSeconds')}
+                  </p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
 }

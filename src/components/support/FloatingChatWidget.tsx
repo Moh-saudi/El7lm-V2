@@ -23,6 +23,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ar, enUS, es, ptBR } from 'date-fns/locale';
 import { buildSenderInfo, normalizeNotificationPayload } from '@/lib/notifications/sender-utils';
 import { useTranslation } from '@/lib/i18n';
+import { getActiveDashboardPrompt, subscribeDashboardPrompt } from '@/lib/ui/dashboard-prompt-queue';
 
 interface SupportMessage {
   id: string;
@@ -80,7 +81,16 @@ const FloatingChatWidget: React.FC = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [category, setCategory] = useState<string>('general');
   const [priority, setPriority] = useState<string>('medium');
+  const [hasBlockingPrompt, setHasBlockingPrompt] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const active = getActiveDashboardPrompt();
+    setHasBlockingPrompt(Boolean(active));
+    return subscribeDashboardPrompt((next) => {
+      setHasBlockingPrompt(Boolean(next));
+    });
+  }, []);
 
   const hiddenPages = [
     '/auth/login',
@@ -357,14 +367,12 @@ const FloatingChatWidget: React.FC = () => {
 
   return (
     <>
-      {!shouldHideWidget() && (
-        <div className="fixed bottom-6 left-6 z-[9999] md:bottom-6 bottom-[76px]">
+      {!shouldHideWidget() && !hasBlockingPrompt && (
+        <div className="fixed bottom-[82px] left-4 md:bottom-5 md:left-5 z-40">
           <div className="relative">
-            <div className="absolute inset-0 bg-green-400 rounded-full animate-ping opacity-20"></div>
-
             <Button
               onClick={() => setIsOpen(!isOpen)}
-              className="relative w-16 h-16 text-white bg-gradient-to-r from-green-500 to-emerald-600 rounded-full shadow-2xl transition-all duration-500 ease-out hover:from-green-600 hover:to-emerald-700 hover:shadow-3xl hover:scale-[1.02] border-2 border-white"
+              className="relative w-14 h-14 text-white bg-gradient-to-r from-emerald-600 to-green-600 rounded-full shadow-lg transition-all duration-300 ease-out hover:from-emerald-700 hover:to-green-700 hover:scale-[1.03] border-2 border-white"
               aria-label={t('sharedComponents.supportWidget.open')}
             >
               <MessageCircle className="w-7 h-7" />

@@ -1,55 +1,115 @@
 'use client';
 
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, Check, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { useTranslation } from '@/lib/i18n';
 import { useAuth } from '@/lib/supabase/auth-provider';
 import {
   getFCMToken,
   getNotificationPermission,
   isNotificationSupported,
   setupForegroundNotifications,
-  testLocalNotification
+  testLocalNotification,
 } from '@/lib/supabase/push-notifications';
-import { Bell, BellOff, Check, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
-import { useTranslation } from '@/lib/i18n';
+import {
+  claimDashboardPrompt,
+  getActiveDashboardPrompt,
+  releaseDashboardPrompt,
+  subscribeDashboardPrompt,
+} from '@/lib/ui/dashboard-prompt-queue';
+
+const PROMPT_ID = 'push-notifications';
+const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+const INITIAL_DELAY_MS = 6000;
+const AUTO_CLOSE_MS = 14000;
 
 export default function PushNotificationSetup() {
   const { user } = useAuth();
   const { t, isRTL } = useTranslation();
   const [isSupported, setIsSupported] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [isLoading, setIsLoading] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
-  const [fcmToken, setFcmToken] = useState<string | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleDismiss = useCallback(() => {
+    setShowPrompt(false);
+    releaseDashboardPrompt(PROMPT_ID);
+    try {
+      localStorage.setItem('notification-prompt-dismissed', Date.now().toString());
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
-    // التحقق من دعم المتصفح
     const supported = isNotificationSupported();
     setIsSupported(supported);
-
-    if (supported) {
-      const currentPermission = getNotificationPermission();
-      setPermission(currentPermission);
-
-      // عرض الـ prompt بعد 8 ثوانٍ إذا لم يختر المستخدم بعد
-      if (currentPermission === 'default' && user) {
-        const dismissed = localStorage.getItem('notification-prompt-dismissed');
-        const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-        if (!dismissed || Number(dismissed) < weekAgo) {
-          const timer = setTimeout(() => setShowPrompt(true), 8000);
-          return () => clearTimeout(timer);
-        }
-      }
+    if (typeof navigator !== 'undefined') {
+      setIsAndroid(/Android/i.test(navigator.userAgent));
     }
-  }, [user]);
+
+    if (!supported || !user) return;
+
+    const currentPermission = getNotificationPermission();
+    setPermission(currentPermission);
+
+    if (currentPermission !== 'default') return;
+
+    const dismissedAt = Number(localStorage.getItem('notification-prompt-dismissed') || 0);
+    if (dismissedAt && Date.now() - dismissedAt < DISMISS_COOLDOWN_MS) return;
+
+    let cancelled = false;
+
+    const scheduleShow = (delayMs: number) => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        if (cancelled) return;
+        const claimed = claimDashboardPrompt(PROMPT_ID, 'nudge');
+        if (claimed) {
+          setShowPrompt(true);
+        }
+      }, delayMs);
+    };
+
+    if (!getActiveDashboardPrompt()) {
+      scheduleShow(INITIAL_DELAY_MS);
+    }
+
+    const unsubscribe = subscribeDashboardPrompt((active) => {
+      if (cancelled || showPrompt) return;
+      if (!active) {
+        scheduleShow(3000);
+      } else if (active.id !== PROMPT_ID && timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      if (timerRef.current) clearTimeout(timerRef.current);
+      releaseDashboardPrompt(PROMPT_ID);
+    };
+  }, [user, showPrompt]);
+
+  // Auto-close after 14s when not hovered/focused
+  useEffect(() => {
+    if (!showPrompt || isPaused || isLoading) return;
+    const autoClose = setTimeout(() => {
+      handleDismiss();
+    }, AUTO_CLOSE_MS);
+    return () => clearTimeout(autoClose);
+  }, [showPrompt, isPaused, isLoading, handleDismiss]);
 
   useEffect(() => {
-    // إعداد معالج الإشعارات في الواجهة
     if (user && permission === 'granted') {
       const unsubscribe = setupForegroundNotifications((payload) => {
-        console.log('📨 New notification received:', payload);
+        console.log('New notification received:', payload);
       });
-
       return () => {
         if (unsubscribe) unsubscribe();
       };
@@ -64,23 +124,18 @@ export default function PushNotificationSetup() {
 
     setIsLoading(true);
     try {
-      // الحصول على FCM Token
       const token = await getFCMToken(user.id);
-
       if (token) {
-        setFcmToken(token);
         setPermission('granted');
         setShowPrompt(false);
-
+        releaseDashboardPrompt(PROMPT_ID);
         toast.success(t('sharedComponents.pushNotifications.enabled'), {
-          description: t('sharedComponents.pushNotifications.enabledDescription')
+          description: t('sharedComponents.pushNotifications.enabledDescription'),
         });
-
-        // إرسال إشعار تجريبي
         await testLocalNotification();
       } else {
         toast.error(t('sharedComponents.pushNotifications.enableFailed'), {
-          description: t('sharedComponents.pushNotifications.permissionHint')
+          description: t('sharedComponents.pushNotifications.permissionHint'),
         });
       }
     } catch (error) {
@@ -91,102 +146,94 @@ export default function PushNotificationSetup() {
     }
   };
 
-  const handleDismiss = () => {
-    setShowPrompt(false);
-    // حفظ في localStorage لعدم إظهاره مرة أخرى لمدة أسبوع
-    localStorage.setItem('notification-prompt-dismissed', Date.now().toString());
-  };
-
-  // عدم عرض أي شيء إذا:
-  // 1. المتصفح لا يدعم الإشعارات
-  // 2. المستخدم غير مسجل دخول
-  // 3. تم منح الإذن بالفعل
-  // 4. تم رفض الإذن بشكل دائم
-  if (!isSupported || !user || permission === 'granted' || permission === 'denied') {
+  if (!isSupported || !user || permission === 'granted' || permission === 'denied' || !showPrompt) {
     return null;
   }
 
-  // عرض بطاقة الـ prompt
-  if (showPrompt) {
-    return (
-      <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-50 animate-slide-up" dir={isRTL ? 'rtl' : 'ltr'}>
-        <div className="bg-white rounded-xl shadow-2xl border border-purple-100 p-4">
-          {/* Header */}
-          <div className="flex items-start justify-between mb-3">
-            <div className="flex items-center gap-3">
-              <div className="bg-purple-100 p-2 rounded-lg">
-                <Bell className="h-5 w-5 text-purple-600" />
-              </div>
-              <div>
-                <h3 className="font-bold text-gray-900">{t('sharedComponents.pushNotifications.title')}</h3>
-                <p className="text-xs text-gray-500 mt-0.5">{t('sharedComponents.pushNotifications.subtitle')}</p>
-              </div>
+  return (
+    <div
+      className="fixed bottom-[88px] inset-x-4 md:inset-x-auto md:bottom-5 md:end-5 md:w-[360px] z-[10020] animate-in slide-in-from-bottom-4 duration-300"
+      dir={isRTL ? 'rtl' : 'ltr'}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        {/* Header */}
+        <div className="bg-[#0b1426] text-white px-4 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4 text-emerald-400" />
             </div>
-            <button
-              onClick={handleDismiss}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
-              aria-label={t('sharedComponents.otp.close')}
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-white truncate">
+                {t('sharedComponents.pushNotifications.title')}
+              </h3>
+              <p className="text-[11px] text-slate-300 truncate">
+                {t('sharedComponents.pushNotifications.subtitle')}
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label={t('sharedComponents.otp.close')}
+            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-          {/* Body */}
-          <p className="text-sm text-gray-600 mb-4">
-            {t('sharedComponents.pushNotifications.receiveWhen')}
-          </p>
-          <ul className="text-sm text-gray-600 mb-4 space-y-2">
+        <div className="p-4">
+          <ul className="text-xs text-slate-600 mb-4 space-y-2">
             <li className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{t('sharedComponents.pushNotifications.newMessages')}</span>
             </li>
             <li className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{t('sharedComponents.pushNotifications.accountUpdates')}</span>
             </li>
             <li className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{t('sharedComponents.pushNotifications.newOffers')}</span>
             </li>
           </ul>
 
-          {/* Actions */}
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={handleEnableNotifications}
               disabled={isLoading}
-              className="flex-1 bg-purple-600 text-white px-4 py-2.5 rounded-lg font-medium hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="flex-1 h-10 bg-[#0b1426] hover:bg-[#13203b] text-white px-4 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
             >
               {isLoading ? (
                 <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                  <div className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-white border-t-transparent" />
                   <span>{t('sharedComponents.pushNotifications.enabling')}</span>
                 </>
               ) : (
                 <>
-                  <Bell className="h-4 w-4" />
+                  <Bell className="w-3.5 h-3.5 text-emerald-400" />
                   <span>{t('sharedComponents.pushNotifications.enableNow')}</span>
                 </>
               )}
             </button>
             <button
+              type="button"
               onClick={handleDismiss}
-              className="px-4 py-2.5 rounded-lg font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+              className="h-10 px-3.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
             >
               {t('sharedComponents.pushNotifications.later')}
             </button>
           </div>
 
-          {/* Android Only Notice */}
-          <p className="text-xs text-gray-400 mt-3 text-center">
-            {t('sharedComponents.pushNotifications.androidOnly')}
-          </p>
+          {isAndroid && (
+            <p className="text-[11px] text-slate-400 mt-2.5 text-center">
+              {t('sharedComponents.pushNotifications.androidOnly')}
+            </p>
+          )}
         </div>
       </div>
-    );
-  }
-
-  // تم تعطيل الزر العائم - المستخدم يفعل الإشعارات مرة واحدة فقط ثم تصل تلقائياً
-  // يمكن إضافة زر التفعيل في صفحة الإعدادات إذا لزم الأمر
-  return null;
+    </div>
+  );
 }

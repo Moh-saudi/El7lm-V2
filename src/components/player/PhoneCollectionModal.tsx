@@ -1,458 +1,491 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Smartphone, Check, MessageCircle, X, ChevronsUpDown, Search } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, ChevronsUpDown, MessageCircle, Smartphone, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from "@/components/ui/command"
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/components/ui/popover"
-import { COUNTRIES_FROM_REGISTER, Country } from '@/data/countries-from-register';
+  COUNTRIES_FROM_REGISTER,
+  type Country,
+  getLocalizedRegisterCountryName,
+} from '@/data/countries-from-register';
 import { useAuth } from '@/lib/firebase/auth-provider';
-import { supabase } from '@/lib/supabase/config';
-import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
-import { cn } from '@/lib/utils';
 import { useTranslation } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase/config';
+import {
+  claimDashboardPrompt,
+  releaseDashboardPrompt,
+} from '@/lib/ui/dashboard-prompt-queue';
+import { cn } from '@/lib/utils';
 
 interface PhoneCollectionModalProps {
-    isOpen: boolean;
-    onClose: () => void;
-    forceOpen?: boolean;
+  isOpen: boolean;
+  onClose: () => void;
+  forceOpen?: boolean;
 }
 
-export default function PhoneCollectionModal({ isOpen, onClose, forceOpen = true }: PhoneCollectionModalProps) {
-    const { t, isRTL } = useTranslation();
-    const pt = (key: string) => t(`sharedComponents.phoneCollection.${key}`);
-    const { user, userData, refreshUserData } = useAuth();
-    const [loading, setLoading] = useState(false);
-    const router = useRouter();
+const PROMPT_ID = 'phone-collection';
 
-    // State
-    const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
-    const [whatsappCountry, setWhatsappCountry] = useState<Country | null>(null);
-    const [phoneNumber, setPhoneNumber] = useState('');
-    const [whatsappNumber, setWhatsappNumber] = useState('');
-    const [hasDifferentWhatsapp, setHasDifferentWhatsapp] = useState(false);
-    const [error, setError] = useState('');
+export default function PhoneCollectionModal({
+  isOpen,
+  onClose,
+  forceOpen = false,
+}: PhoneCollectionModalProps) {
+  const { t, locale, isRTL } = useTranslation();
+  const pt = (key: string) => t(`sharedComponents.phoneCollection.${key}`);
+  const { user, userData, refreshUserData } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
 
-    // Popover states
-    const [openCountry, setOpenCountry] = useState(false);
-    const [openWaCountry, setOpenWaCountry] = useState(false);
+  const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
+  const [whatsappCountry, setWhatsappCountry] = useState<Country | null>(null);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [hasDifferentWhatsapp, setHasDifferentWhatsapp] = useState(false);
+  const [error, setError] = useState('');
 
-    // Initial Country Setup
-    useEffect(() => {
-        if (!selectedCountry) {
-            const defaultCode = '+974'; // Default to Qatar
-            const defaultCountry = COUNTRIES_FROM_REGISTER.find(c => c.code === defaultCode) || COUNTRIES_FROM_REGISTER[0];
-            setSelectedCountry(defaultCountry);
-            if (!whatsappCountry) {
-                setWhatsappCountry(defaultCountry);
-            }
-        }
-    }, [selectedCountry, whatsappCountry]);
+  const [openCountry, setOpenCountry] = useState(false);
+  const [openWaCountry, setOpenWaCountry] = useState(false);
 
-    // Sync Logic
-    useEffect(() => {
-        if (!hasDifferentWhatsapp) {
-            setWhatsappNumber(phoneNumber);
-            setWhatsappCountry(selectedCountry);
-        }
-    }, [phoneNumber, hasDifferentWhatsapp, selectedCountry]);
+  // Coordinate exclusive modal slot
+  useEffect(() => {
+    if (!isOpen) {
+      releaseDashboardPrompt(PROMPT_ID);
+      return;
+    }
+    claimDashboardPrompt(PROMPT_ID, 'modal');
+    return () => releaseDashboardPrompt(PROMPT_ID);
+  }, [isOpen]);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setError('');
+  // Default country selection
+  useEffect(() => {
+    if (!selectedCountry) {
+      const defaultCountry =
+        COUNTRIES_FROM_REGISTER.find((c) => c.code === '+974') ||
+        COUNTRIES_FROM_REGISTER[0];
+      setSelectedCountry(defaultCountry);
+      if (!whatsappCountry) setWhatsappCountry(defaultCountry);
+    }
+  }, [selectedCountry, whatsappCountry]);
 
-        if (!user) return;
-        if (!selectedCountry) {
-            setError(pt('countryRequired'));
-            return;
-        }
+  // Sync WhatsApp fields when using same number
+  useEffect(() => {
+    if (!hasDifferentWhatsapp) {
+      setWhatsappNumber(phoneNumber);
+      setWhatsappCountry(selectedCountry);
+    }
+  }, [phoneNumber, hasDifferentWhatsapp, selectedCountry]);
 
-        const cleanPhone = phoneNumber.replace(/\D/g, '');
-        const cleanWhatsApp = whatsappNumber.replace(/\D/g, '');
+  const handleDismiss = () => {
+    if (user?.id && typeof window !== 'undefined') {
+      sessionStorage.setItem(`phone_prompt_snoozed_${user.id}`, 'true');
+    }
+    releaseDashboardPrompt(PROMPT_ID);
+    onClose();
+  };
 
-        if (!cleanPhone) {
-            setError(pt('phoneRequired'));
-            return;
-        }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
 
-        // Validate Main Phone
-        const phonePattern = new RegExp(selectedCountry.phonePattern);
-        if (!phonePattern.test(cleanPhone)) {
-            if (cleanPhone.length !== selectedCountry.phoneLength) {
-                setError(pt('phoneLength').replace('{{count}}', String(selectedCountry.phoneLength)).replace('{{country}}', selectedCountry.name));
-                return;
-            }
-        }
+    if (!user) return;
+    if (!selectedCountry) {
+      setError(pt('countryRequired'));
+      return;
+    }
 
-        if (hasDifferentWhatsapp) {
-            if (!cleanWhatsApp) {
-                setError(pt('whatsappRequired'));
-                return;
-            }
-            if (!whatsappCountry) {
-                setError(pt('whatsappCountryRequired'));
-                return;
-            }
+    const cleanPhone = phoneNumber.replace(/\D/g, '').replace(/^0+/, '');
+    const cleanWhatsApp = whatsappNumber.replace(/\D/g, '').replace(/^0+/, '');
 
-            const waPattern = new RegExp(whatsappCountry.phonePattern);
-            if (!waPattern.test(cleanWhatsApp)) {
-                if (cleanWhatsApp.length !== whatsappCountry.phoneLength) {
-                    setError(pt('whatsappLength').replace('{{count}}', String(whatsappCountry.phoneLength)).replace('{{country}}', whatsappCountry.name));
-                    return;
-                }
-            }
-        }
+    if (!cleanPhone) {
+      setError(pt('phoneRequired'));
+      return;
+    }
 
+    const selectedName = getLocalizedRegisterCountryName(selectedCountry.name, locale);
+    const phonePattern = new RegExp(selectedCountry.phonePattern);
+    if (!phonePattern.test(cleanPhone) && cleanPhone.length !== selectedCountry.phoneLength) {
+      setError(
+        pt('phoneLength')
+          .replace('{{count}}', String(selectedCountry.phoneLength))
+          .replace('{{country}}', selectedName)
+      );
+      return;
+    }
+
+    if (hasDifferentWhatsapp) {
+      if (!cleanWhatsApp) {
+        setError(pt('whatsappRequired'));
+        return;
+      }
+      if (!whatsappCountry) {
+        setError(pt('whatsappCountryRequired'));
+        return;
+      }
+
+      const waName = getLocalizedRegisterCountryName(whatsappCountry.name, locale);
+      const waPattern = new RegExp(whatsappCountry.phonePattern);
+      if (!waPattern.test(cleanWhatsApp) && cleanWhatsApp.length !== whatsappCountry.phoneLength) {
+        setError(
+          pt('whatsappLength')
+            .replace('{{count}}', String(whatsappCountry.phoneLength))
+            .replace('{{country}}', waName)
+        );
+        return;
+      }
+    }
+
+    try {
+      setLoading(true);
+      const fullPhone = `${selectedCountry.code}${cleanPhone}`;
+      const waCode = hasDifferentWhatsapp ? whatsappCountry?.code : selectedCountry.code;
+      const fullWa = `${waCode || selectedCountry.code}${cleanWhatsApp || cleanPhone}`;
+
+      const updateData = {
+        phone: fullPhone,
+        country: selectedCountry.name,
+        countryCode: selectedCountry.code,
+        whatsapp: fullWa,
+        whatsappCountry: hasDifferentWhatsapp ? whatsappCountry?.name : selectedCountry.name,
+        whatsappCountryCode: waCode,
+        phoneNumber: fullPhone,
+        updatedAt: new Date().toISOString(),
+        phoneVerified: false,
+        profileUpdateRequested: false,
+      };
+
+      const accountType = userData?.accountType as string;
+      const collectionName = accountType === 'user' ? 'users' : `${accountType || 'player'}s`;
+
+      await supabase.from(collectionName).upsert({ id: user.id, ...updateData });
+
+      if (collectionName !== 'users') {
         try {
-            setLoading(true);
-
-            const updateData = {
-                phone: cleanPhone,
-                country: selectedCountry.name,
-                countryCode: selectedCountry.code,
-                whatsapp: cleanWhatsApp,
-                whatsappCountry: hasDifferentWhatsapp ? whatsappCountry?.name : selectedCountry.name,
-                whatsappCountryCode: hasDifferentWhatsapp ? whatsappCountry?.code : selectedCountry.code,
-                phoneNumber: cleanPhone,
-                updatedAt: new Date().toISOString(),
-                phoneVerified: false,
-                profileUpdateRequested: false // Reset the flag
-            };
-
-            const accountType = userData?.accountType as string;
-            const collectionName = accountType === 'user' ? 'users' : `${accountType || 'player'}s`;
-            const finalCollection = collectionName === 'users' ? 'users' : collectionName;
-
-            await supabase.from(finalCollection).upsert({ id: user.id, ...updateData });
-
-            if (finalCollection !== 'users') {
-                try {
-                    await supabase.from('users').upsert({ id: user.id, ...updateData });
-                } catch (e) {
-                    console.warn('Could not sync to users collection', e);
-                }
-            }
-
-            toast.success(pt('saved'));
-            if (refreshUserData) {
-                await refreshUserData();
-            }
-            onClose();
-            router.refresh();
-
-        } catch (err: any) {
-            console.error('Error updating phone:', err);
-            setError(pt('saveFailed'));
-        } finally {
-            setLoading(false);
+          await supabase.from('users').upsert({ id: user.id, ...updateData });
+        } catch (syncErr) {
+          console.warn('Could not sync to users collection', syncErr);
         }
-    };
+      }
 
-    if (!isOpen) return null;
+      toast.success(pt('saved'));
+      if (refreshUserData) {
+        await refreshUserData();
+      }
+      releaseDashboardPrompt(PROMPT_ID);
+      onClose();
+      router.refresh();
+    } catch (err: unknown) {
+      console.error('Error updating phone:', err);
+      setError(pt('saveFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return (
-        <AnimatePresence>
-            {isOpen && (
-                <>
-                    {/* Overlay */}
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
-                        onClick={() => !forceOpen && onClose()}
-                    />
+  if (!isOpen) return null;
 
-                    {/* Modal */}
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.9, x: "-50%", y: "-40%" }}
-                        animate={{ opacity: 1, scale: 1, x: "-50%", y: "-50%" }}
-                        exit={{ opacity: 0, scale: 0.9, x: "-50%", y: "-40%" }}
-                        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                        className="fixed top-1/2 left-1/2 z-50 w-[95%] max-w-lg max-h-[90vh] overflow-y-auto scrollbar-hide"
+  const selectedLabel = selectedCountry
+    ? getLocalizedRegisterCountryName(selectedCountry.name, locale)
+    : pt('selectCountry');
+
+  const whatsappLabel = whatsappCountry
+    ? getLocalizedRegisterCountryName(whatsappCountry.name, locale)
+    : pt('selectCountry');
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-[10050] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px]"
+          dir={isRTL ? 'rtl' : 'ltr'}
+          onClick={() => !forceOpen && handleDismiss()}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[460px] max-h-[90dvh] overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-2xl"
+          >
+            {/* Navy Executive Header */}
+            <div className="bg-[#0b1426] text-white px-6 py-5 relative">
+              <button
+                type="button"
+                onClick={handleDismiss}
+                aria-label={t('sharedComponents.otp.close')}
+                className="absolute top-4 end-4 w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center gap-3.5 pe-8">
+                <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                  <Smartphone className="w-5 h-5 text-emerald-400" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-white leading-snug">{pt('title')}</h2>
+                  <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">{pt('description')}</p>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              {/* Localized Country Selector */}
+              <div>
+                <Label className="block text-[13px] font-semibold text-slate-700 mb-1.5">
+                  {pt('country')}
+                </Label>
+                <Popover open={openCountry} onOpenChange={setOpenCountry}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={openCountry}
+                      className="w-full justify-between h-11 rounded-xl border-slate-200 bg-white text-slate-900 hover:bg-slate-50 px-3.5 font-medium"
                     >
-                        <div className="relative bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 rounded-2xl shadow-2xl overflow-hidden text-white min-h-full">
-
-                            {/* Decorative Elements */}
-                            <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-                                <motion.div
-                                    animate={{ rotate: 360, scale: [1, 1.2, 1] }}
-                                    transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
-                                    className="absolute -top-24 -right-24 w-48 h-48 bg-white/10 rounded-full blur-3xl"
-                                />
-                                <motion.div
-                                    animate={{ rotate: -360, scale: [1, 1.3, 1] }}
-                                    transition={{ duration: 15, repeat: Infinity, ease: 'linear' }}
-                                    className="absolute -bottom-20 -left-20 w-40 h-40 bg-white/10 rounded-full blur-3xl"
-                                />
-                            </div>
-
-                            {/* Close Button */}
-                            {!forceOpen && (
-                                <button
-                                    onClick={onClose}
-                                    className="absolute top-4 right-4 p-2 rounded-full bg-white/20 hover:bg-white/30 transition-all duration-200 backdrop-blur-sm z-10"
-                                >
-                                    <X className="h-5 w-5 text-white" />
-                                </button>
-                            )}
-
-                            {/* Content */}
-                            <div className="relative p-5 md:p-8" dir={isRTL ? 'rtl' : 'ltr'}>
-                                {/* Header */}
-                                <div className="text-center mb-6">
-                                    <motion.div
-                                        initial={{ scale: 0 }}
-                                        animate={{ scale: 1 }}
-                                        transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-                                        className="inline-flex items-center justify-center w-16 h-16 md:w-20 md:h-20 bg-white/20 backdrop-blur-md rounded-full mb-4 shadow-lg ring-1 ring-white/30"
-                                    >
-                                        <Smartphone className="h-8 w-8 md:h-10 md:w-10 text-white" />
-                                    </motion.div>
-
-                                    <motion.h2
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: 0.3 }}
-                                        className="text-2xl md:text-3xl font-bold mb-2"
-                                    >
-                                        {pt('title')}
-                                    </motion.h2>
-
-                                    <motion.p
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ delay: 0.4 }}
-                                        className="text-white/90 text-sm md:text-lg"
-                                    >
-                                        {pt('description')}
-                                    </motion.p>
-                                </div>
-
-                                <motion.form
-                                    initial={{ opacity: 0, y: 20 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.5 }}
-                                    onSubmit={handleSubmit}
-                                    className="space-y-5"
-                                >
-                                    {/* Country Searchable Select */}
-                                    <div className="space-y-2">
-                                        <Label className="text-white/90">{pt('country')}</Label>
-                                        <Popover open={openCountry} onOpenChange={setOpenCountry}>
-                                            <PopoverTrigger asChild>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    aria-expanded={openCountry}
-                                                    className="w-full justify-between h-12 bg-white/10 border-white/20 text-white hover:bg-white/20 hover:text-white backdrop-blur-sm"
-                                                >
-                                                    {selectedCountry ? (
-                                                        <div className="flex items-center justify-between w-full">
-                                                            <span>{selectedCountry.name}</span>
-                                                            <span className="text-white/60 text-xs ltr bg-white/10 px-2 py-0.5 rounded ml-2">
-                                                                {selectedCountry.code}
-                                                            </span>
-                                                        </div>
-                                                    ) : pt('selectCountry')}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[300px] p-0" align="start">
-                                                <Command>
-                                                    <CommandInput placeholder={pt('searchCountry')} className={isRTL ? 'h-9 text-right' : 'h-9 text-left'} />
-                                                    <CommandList>
-                                                        <CommandEmpty>{pt('countryNotFound')}</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {COUNTRIES_FROM_REGISTER.map((country) => (
-                                                                <CommandItem
-                                                                    key={country.name}
-                                                                    value={country.name}
-                                                                    onSelect={(currentValue) => {
-                                                                        const c = COUNTRIES_FROM_REGISTER.find(item => item.name === currentValue);
-                                                                        if (c) setSelectedCountry(c);
-                                                                        setOpenCountry(false);
-                                                                    }}
-                                                                    className="flex items-center justify-between cursor-pointer"
-                                                                >
-                                                                    <div className="flex items-center gap-2">
-                                                                        <Check
-                                                                            className={cn(
-                                                                                "h-4 w-4",
-                                                                                selectedCountry?.name === country.name ? "opacity-100" : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        <span>{country.name}</span>
-                                                                    </div>
-                                                                    <span className="text-xs text-muted-foreground ltr">{country.code}</span>
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                    </div>
-
-                                    {/* Phone Number */}
-                                    <div className="space-y-2">
-                                        <Label className="text-white/90">{pt('phone')}</Label>
-                                        <div className="relative group">
-                                            <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none text-white/70 bg-white/10 border-r border-white/10 px-3 rounded-l-xl z-20 backdrop-blur-sm font-mono">
-                                                {selectedCountry?.code || '+966'}
-                                            </div>
-                                            <Input
-                                                type="tel"
-                                                placeholder="5xxxxxxx"
-                                                value={phoneNumber}
-                                                onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
-                                                className="pl-[4.5rem] pr-4 text-left direction-ltr h-12 bg-white/10 border-white/20 text-white placeholder:text-white/40 rounded-xl focus:bg-white/20 focus:ring-1 focus:ring-white/50 transition-all text-lg font-medium backdrop-blur-sm"
-                                                required
-                                            />
-                                        </div>
-                                    </div>
-
-                                    {/* WhatsApp Toggle */}
-                                    <div className="bg-white/5 rounded-xl p-4 border border-white/10 backdrop-blur-sm">
-                                        <div className="flex items-center justify-between mb-2">
-                                            <div className="flex items-center gap-3">
-                                                <div className="bg-white/20 p-2 rounded-lg text-white">
-                                                    <MessageCircle className="w-5 h-5" />
-                                                </div>
-                                                <div>
-                                                    <Label htmlFor="whatsapp-switch" className="text-sm font-semibold text-white cursor-pointer block">
-                                                        {pt('differentWhatsapp')}
-                                                    </Label>
-                                                    <p className="text-[11px] text-white/50 mt-0.5">
-                                                        {pt('differentWhatsappDescription')}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <Switch
-                                                id="whatsapp-switch"
-                                                checked={hasDifferentWhatsapp}
-                                                onCheckedChange={setHasDifferentWhatsapp}
-                                                className="data-[state=checked]:bg-green-500 border-white/30"
-                                            />
-                                        </div>
-
-                                        <AnimatePresence>
-                                            {hasDifferentWhatsapp && (
-                                                <motion.div
-                                                    initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                                                    animate={{ opacity: 1, height: 'auto', marginTop: 16 }}
-                                                    exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                                                    className="overflow-hidden space-y-3"
-                                                >
-                                                    {/* WhatsApp Country Searchable Select */}
-                                                    <div className="space-y-1">
-                                                        <Label className="text-xs text-white/70">{pt('whatsappCountry')}</Label>
-                                                        <Popover open={openWaCountry} onOpenChange={setOpenWaCountry}>
-                                                            <PopoverTrigger asChild>
-                                                                <Button
-                                                                    variant="outline"
-                                                                    role="combobox"
-                                                                    aria-expanded={openWaCountry}
-                                                                    className="w-full justify-between h-10 bg-white/10 border-white/20 text-white hover:bg-white/20 hover:text-white backdrop-blur-sm text-sm"
-                                                                >
-                                                                    {whatsappCountry?.name || pt('selectCountry')}
-                                                                    <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
-                                                                </Button>
-                                                            </PopoverTrigger>
-                                                            <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
-                                                                <Command>
-                                                                    <CommandInput placeholder={pt('searchCountry')} className={isRTL ? 'h-9 text-right' : 'h-9 text-left'} />
-                                                                    <CommandList>
-                                                                        <CommandEmpty>{pt('countryNotFound')}</CommandEmpty>
-                                                                        <CommandGroup>
-                                                                            {COUNTRIES_FROM_REGISTER.map((country) => (
-                                                                                <CommandItem
-                                                                                    key={country.name}
-                                                                                    value={country.name}
-                                                                                    onSelect={(currentValue) => {
-                                                                                        const c = COUNTRIES_FROM_REGISTER.find(item => item.name === currentValue);
-                                                                                        if (c) setWhatsappCountry(c);
-                                                                                        setOpenWaCountry(false);
-                                                                                    }}
-                                                                                    className="flex items-center justify-between cursor-pointer"
-                                                                                >
-                                                                                    <div className="flex items-center gap-2">
-                                                                                        <Check
-                                                                                            className={cn(
-                                                                                                "h-4 w-4",
-                                                                                                whatsappCountry?.name === country.name ? "opacity-100" : "opacity-0"
-                                                                                            )}
-                                                                                        />
-                                                                                        <span>{country.name}</span>
-                                                                                    </div>
-                                                                                    <span className="text-xs text-muted-foreground ltr">{country.code}</span>
-                                                                                </CommandItem>
-                                                                            ))}
-                                                                        </CommandGroup>
-                                                                    </CommandList>
-                                                                </Command>
-                                                            </PopoverContent>
-                                                        </Popover>
-                                                    </div>
-
-                                                    <div className="relative group pt-1">
-                                                        <div className="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none text-white/70 bg-white/10 border-r border-white/10 px-3 rounded-l-xl z-20 backdrop-blur-sm font-mono">
-                                                            {whatsappCountry?.code || selectedCountry?.code || '+00'}
-                                                        </div>
-                                                        <Input
-                                                            type="tel"
-                                                            placeholder="5xxxxxxx"
-                                                            value={whatsappNumber}
-                                                            onChange={(e) => setWhatsappNumber(e.target.value.replace(/\D/g, ''))}
-                                                            className="pl-[4.5rem] pr-4 text-left direction-ltr h-11 bg-white/10 border-white/20 text-white placeholder:text-white/40 rounded-xl focus:bg-white/20 focus:ring-1 focus:ring-white/50 transition-all text-base"
-                                                        />
-                                                    </div>
-                                                </motion.div>
-                                            )}
-                                        </AnimatePresence>
-                                    </div>
-
-                                    {error && (
-                                        <motion.div
-                                            initial={{ opacity: 0, y: -10 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            className="p-3 text-sm text-red-200 bg-red-900/40 rounded-xl border border-red-500/30 flex items-center gap-2 backdrop-blur-sm"
-                                        >
-                                            <div className="w-1.5 h-1.5 bg-red-400 rounded-full" />
-                                            {error}
-                                        </motion.div>
+                      <span className="truncate">{selectedLabel}</span>
+                      <span className="flex items-center gap-2 shrink-0">
+                        {selectedCountry && (
+                          <span
+                            className="text-xs font-mono font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md"
+                            dir="ltr"
+                          >
+                            {selectedCountry.code}
+                          </span>
+                        )}
+                        <ChevronsUpDown className="h-4 w-4 text-slate-400" />
+                      </span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[300px] p-0 z-[10060]" align="start">
+                    <Command>
+                      <CommandInput
+                        placeholder={pt('searchCountry')}
+                        className={isRTL ? 'h-9 text-right' : 'h-9 text-left'}
+                      />
+                      <CommandList>
+                        <CommandEmpty>{pt('countryNotFound')}</CommandEmpty>
+                        <CommandGroup>
+                          {COUNTRIES_FROM_REGISTER.map((country) => {
+                            const localizedName = getLocalizedRegisterCountryName(country.name, locale);
+                            const isSelected = selectedCountry?.name === country.name;
+                            return (
+                              <CommandItem
+                                key={country.name}
+                                value={`${localizedName} ${country.name} ${country.code}`}
+                                onSelect={() => {
+                                  setSelectedCountry(country);
+                                  setOpenCountry(false);
+                                }}
+                                className="flex items-center justify-between cursor-pointer"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Check
+                                    className={cn(
+                                      'h-4 w-4 shrink-0 text-emerald-600',
+                                      isSelected ? 'opacity-100' : 'opacity-0'
                                     )}
+                                  />
+                                  <span className="truncate">{localizedName}</span>
+                                </div>
+                                <span className="text-xs font-mono text-slate-400 shrink-0" dir="ltr">
+                                  {country.code}
+                                </span>
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
 
-                                    <Button
-                                        type="submit"
-                                        className="w-full h-12 bg-white text-purple-600 hover:bg-white/90 rounded-xl font-bold shadow-lg shadow-black/10 active:scale-[0.98] transition-all duration-200"
-                                        disabled={loading}
-                                    >
-                                        {loading ? pt('saving') : pt('saveConfirm')}
-                                    </Button>
+              {/* Phone Number */}
+              <div>
+                <Label className="block text-[13px] font-semibold text-slate-700 mb-1.5">
+                  {pt('phone')}
+                </Label>
+                <div className="flex items-center gap-2" dir="ltr">
+                  <div className="h-11 px-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-xs font-mono font-semibold text-slate-700 shrink-0 min-w-[72px]">
+                    {selectedCountry?.code || '+974'}
+                  </div>
+                  <Input
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="5xxxxxxx"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
+                    className="flex-1 h-11 rounded-xl border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 text-sm font-medium focus:border-[#0b1426]"
+                    required
+                  />
+                </div>
+              </div>
 
-                                </motion.form>
-                            </div>
+              {/* Different WhatsApp Number Toggle */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                      <MessageCircle className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <Label
+                        htmlFor="whatsapp-switch"
+                        className="text-xs font-bold text-slate-800 cursor-pointer block"
+                      >
+                        {pt('differentWhatsapp')}
+                      </Label>
+                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                        {pt('differentWhatsappDescription')}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    id="whatsapp-switch"
+                    checked={hasDifferentWhatsapp}
+                    onCheckedChange={setHasDifferentWhatsapp}
+                    className="data-[state=checked]:bg-emerald-600 shrink-0"
+                  />
+                </div>
+
+                <AnimatePresence>
+                  {hasDifferentWhatsapp && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                      animate={{ opacity: 1, height: 'auto', marginTop: 12 }}
+                      exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                      className="overflow-hidden space-y-3"
+                    >
+                      <div>
+                        <Label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {pt('whatsappCountry')}
+                        </Label>
+                        <Popover open={openWaCountry} onOpenChange={setOpenWaCountry}>
+                          <PopoverTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              role="combobox"
+                              aria-expanded={openWaCountry}
+                              className="w-full justify-between h-10 rounded-xl border-slate-200 bg-white text-slate-900 hover:bg-slate-50 text-xs font-medium"
+                            >
+                              <span className="truncate">{whatsappLabel}</span>
+                              <ChevronsUpDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            className="w-[var(--radix-popover-trigger-width)] p-0 z-[10060]"
+                            align="start"
+                          >
+                            <Command>
+                              <CommandInput
+                                placeholder={pt('searchCountry')}
+                                className={isRTL ? 'h-9 text-right' : 'h-9 text-left'}
+                              />
+                              <CommandList>
+                                <CommandEmpty>{pt('countryNotFound')}</CommandEmpty>
+                                <CommandGroup>
+                                  {COUNTRIES_FROM_REGISTER.map((country) => {
+                                    const localizedName = getLocalizedRegisterCountryName(
+                                      country.name,
+                                      locale
+                                    );
+                                    const isSelected = whatsappCountry?.name === country.name;
+                                    return (
+                                      <CommandItem
+                                        key={country.name}
+                                        value={`${localizedName} ${country.name} ${country.code}`}
+                                        onSelect={() => {
+                                          setWhatsappCountry(country);
+                                          setOpenWaCountry(false);
+                                        }}
+                                        className="flex items-center justify-between cursor-pointer"
+                                      >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <Check
+                                            className={cn(
+                                              'h-4 w-4 shrink-0 text-emerald-600',
+                                              isSelected ? 'opacity-100' : 'opacity-0'
+                                            )}
+                                          />
+                                          <span className="truncate">{localizedName}</span>
+                                        </div>
+                                        <span className="text-xs font-mono text-slate-400 shrink-0" dir="ltr">
+                                          {country.code}
+                                        </span>
+                                      </CommandItem>
+                                    );
+                                  })}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+
+                      <div className="flex items-center gap-2" dir="ltr">
+                        <div className="h-10 px-3 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-xs font-mono font-semibold text-slate-700 shrink-0 min-w-[68px]">
+                          {whatsappCountry?.code || selectedCountry?.code || '+974'}
                         </div>
+                        <Input
+                          type="tel"
+                          inputMode="numeric"
+                          placeholder="5xxxxxxx"
+                          value={whatsappNumber}
+                          onChange={(e) => setWhatsappNumber(e.target.value.replace(/\D/g, ''))}
+                          className="flex-1 h-10 rounded-xl border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 text-sm"
+                        />
+                      </div>
                     </motion.div>
-                </>
-            )}
-        </AnimatePresence>
-    );
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {error && (
+                <div className="p-3 text-xs font-medium text-rose-700 bg-rose-50 rounded-xl border border-rose-200">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2.5 pt-1">
+                <Button
+                  type="submit"
+                  className="flex-1 h-11 bg-[#0b1426] hover:bg-[#13203b] text-white rounded-xl font-semibold text-sm transition-colors"
+                  disabled={loading}
+                >
+                  {loading ? pt('saving') : pt('saveConfirm')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleDismiss}
+                  disabled={loading}
+                  className="h-11 px-4 rounded-xl border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-medium"
+                >
+                  {t('sharedComponents.pushNotifications.later')}
+                </Button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
 }

@@ -47,22 +47,35 @@ export default function PlayerDashboard() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const needsPhonePrompt = Boolean(
+    userData &&
+      !isCheckingAuth &&
+      (!userData.phone || userData.profileUpdateRequested) &&
+      (typeof window === 'undefined' ||
+        sessionStorage.getItem(`phone_prompt_snoozed_${user?.id}`) !== 'true')
+  );
+
   useEffect(() => {
-    if (!userData || isCheckingAuth || (userData.phone && !userData.profileUpdateRequested)) return;
-    const timer = window.setTimeout(() => setShowPhoneModal(true), 1500);
+    if (!needsPhonePrompt) {
+      setShowPhoneModal(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowPhoneModal(true), 1200);
     return () => window.clearTimeout(timer);
-  }, [userData, isCheckingAuth]);
+  }, [needsPhonePrompt]);
 
   useEffect(() => {
     if (!user || !userData || userData.accountType !== 'player') return;
+    if (needsPhonePrompt || showPhoneModal) return;
     if (localStorage.getItem(`never_show_referral_modal_${user.id}`) === 'true') return;
     if (localStorage.getItem(`welcome_modal_${user.id}`)) return;
+
     const timer = window.setTimeout(() => {
       setShowWelcomeModal(true);
       localStorage.setItem(`welcome_modal_${user.id}`, 'true');
-    }, 1000);
+    }, 1500);
     return () => window.clearTimeout(timer);
-  }, [user, userData]);
+  }, [user, userData, needsPhonePrompt, showPhoneModal]);
 
   if (isCheckingAuth) {
     return (

@@ -279,3 +279,54 @@ export const searchCities = (query: string, countryName?: string): string[] => {
   Object.values(CITIES_BY_COUNTRY).forEach(cities => all.push(...cities, 'أخرى'));
   return all.filter(c => c.toLowerCase().includes(q));
 };
+
+export const COUNTRY_NAME_TO_ISO: Record<string, string> = {
+  'السعودية': 'SA', 'الإمارات': 'AE', 'الكويت': 'KW', 'قطر': 'QA',
+  'البحرين': 'BH', 'عمان': 'OM', 'مصر': 'EG', 'الأردن': 'JO',
+  'لبنان': 'LB', 'العراق': 'IQ', 'سوريا': 'SY', 'المغرب': 'MA',
+  'الجزائر': 'DZ', 'تونس': 'TN', 'ليبيا': 'LY', 'السودان': 'SD',
+  'السنغال': 'SN', 'ساحل العاج': 'CI', 'جيبوتي': 'DJ', 'إسبانيا': 'ES',
+  'فرنسا': 'FR', 'إنجلترا': 'GB', 'البرتغال': 'PT', 'إيطاليا': 'IT',
+  'اليونان': 'GR', 'قبرص': 'CY', 'تركيا': 'TR', 'تايلاند': 'TH',
+  'اليمن': 'YE', 'أمريكا': 'US', 'الفلبين': 'PH', 'اليابان': 'JP',
+  'الهند': 'IN', 'الصين': 'CN', 'كوريا': 'KR', 'إيران': 'IR',
+  'باكستان': 'PK', 'أوزبكستان': 'UZ', 'أفغانستان': 'AF', 'روسيا': 'RU',
+  'أوكرانيا': 'UA', 'ألمانيا': 'DE', 'هولندا': 'NL', 'بلجيكا': 'BE',
+  'سويسرا': 'CH', 'النمسا': 'AT', 'السويد': 'SE', 'النرويج': 'NO',
+  'الدنمارك': 'DK', 'فنلندا': 'FI', 'بولندا': 'PL', 'التشيك': 'CZ',
+  'المجر': 'HU', 'رومانيا': 'RO', 'بلغاريا': 'BG', 'كرواتيا': 'HR',
+  'صربيا': 'RS', 'ألبانيا': 'AL', 'كندا': 'CA', 'المكسيك': 'MX',
+  'البرازيل': 'BR', 'الأرجنتين': 'AR', 'تشيلي': 'CL', 'كولومبيا': 'CO',
+  'بيرو': 'PE', 'فنزويلا': 'VE', 'أستراليا': 'AU', 'نيوزيلندا': 'NZ',
+  'جنوب أفريقيا': 'ZA', 'كينيا': 'KE', 'نيجيريا': 'NG', 'غانا': 'GH',
+  'تنزانيا': 'TZ', 'أوغندا': 'UG', 'إثيوبيا': 'ET', 'إندونيسيا': 'ID',
+  'ماليزيا': 'MY', 'سنغافورة': 'SG', 'فيتنام': 'VN', 'كمبوديا': 'KH',
+  'لاوس': 'LA', 'ميانمار': 'MM', 'بنغلاديش': 'BD', 'سريلانكا': 'LK',
+  'نيبال': 'NP', 'بوتان': 'BT', 'منغوليا': 'MN', 'كازاخستان': 'KZ',
+  'قيرغيزستان': 'KG', 'طاجيكستان': 'TJ', 'تركمانستان': 'TM', 'أذربيجان': 'AZ',
+  'أرمينيا': 'AM', 'جورجيا': 'GE', 'بيلاروسيا': 'BY', 'مولدوفا': 'MD',
+  'ليتوانيا': 'LT', 'لاتفيا': 'LV', 'إستونيا': 'EE', 'سلوفاكيا': 'SK',
+  'سلوفينيا': 'SI', 'البوسنة والهرسك': 'BA', 'الجبل الأسود': 'ME', 'مقدونيا': 'MK',
+  'أيسلندا': 'IS', 'أيرلندا': 'IE', 'لوكسمبورغ': 'LU', 'مالطا': 'MT',
+};
+
+const displayNamesCache = new Map<string, Intl.DisplayNames>();
+
+export function getLocalizedRegisterCountryName(arabicName: string, locale: string): string {
+  if (!arabicName) return '';
+  if (locale === 'ar') return arabicName;
+
+  const iso = COUNTRY_NAME_TO_ISO[arabicName];
+  if (!iso) return arabicName;
+
+  try {
+    let formatter = displayNamesCache.get(locale);
+    if (!formatter && typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+      formatter = new Intl.DisplayNames([locale], { type: 'region' });
+      displayNamesCache.set(locale, formatter);
+    }
+    return formatter?.of(iso) || arabicName;
+  } catch {
+    return arabicName;
+  }
+}
