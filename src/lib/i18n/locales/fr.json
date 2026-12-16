@@ -1808,7 +1808,18 @@
     "loginTestimonial3Role": "Direction sportive du club",
     "loginTestimonial4Quote": "J’entraîne de jeunes joueurs et El7lm est la fenêtre à travers laquelle ils construisent leur avenir professionnel au quotidien.",
     "loginTestimonial4Author": "Coach Mahmoud El Sayed",
-    "loginTestimonial4Role": "Entraîneur de jeunes"
+    "loginTestimonial4Role": "Entraîneur de jeunes",
+    "rememberMe": "Se souvenir de moi",
+    "authMethodTitle": "Méthode de connexion",
+    "otpMethodDesc": "Code rapide par WhatsApp",
+    "passwordMethodTitle": "Mot de passe",
+    "passwordMethodDesc": "Connexion directe par mot de passe",
+    "asideBadge": "Plateforme d’opportunités",
+    "asideLoginDesc": "Accès unifié pour joueurs, clubs, académies et agents afin de gérer profils, détections et contacts.",
+    "asidePoint1": "Connexion sécurisée via WhatsApp OTP ou Google",
+    "asidePoint2": "Vérification instantanée du compte et du rôle",
+    "asidePoint3": "Suivez les détections et opportunités vérifiées",
+    "stepLabel": "Étape"
   },
   "sidebar": {
     "payment": "Payment & Subscriptions",

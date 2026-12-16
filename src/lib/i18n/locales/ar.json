@@ -1799,7 +1799,18 @@
     "loginTestimonial3Role": "إدارة نادي رياضي",
     "loginTestimonial4Quote": "أقوم بتدريب لاعبين صغار، ومنصة الحلم هي النافذة التي يرون بها مستقبلهم الاحترافي. إنها تلهمهم كل يوم.",
     "loginTestimonial4Author": "كابتن محمود السيد",
-    "loginTestimonial4Role": "مدرب فئات سنية"
+    "loginTestimonial4Role": "مدرب فئات سنية",
+    "rememberMe": "تذكرني",
+    "authMethodTitle": "طريقة الدخول",
+    "otpMethodDesc": "رمز سريع على واتساب",
+    "passwordMethodTitle": "كلمة المرور",
+    "passwordMethodDesc": "دخول مباشر بكلمة المرور",
+    "asideBadge": "منصة الفرص الكروية",
+    "asideLoginDesc": "وصول موحّد للاعبين والأندية والأكاديميات والوكلاء لإدارة الملفات والفرص والتواصل المباشر.",
+    "asidePoint1": "دخول آمن برمز WhatsApp أو Google",
+    "asidePoint2": "تحقق فوري من الحساب والأدوار",
+    "asidePoint3": "متابعة الفرص والمعايشات المعتمدة",
+    "stepLabel": "خطوة"
   },
   "sidebar": {
     "payment": "الدفع والاشتراكات",

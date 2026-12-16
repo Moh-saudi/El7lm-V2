@@ -1,154 +1,135 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/supabase/auth-provider';
-import { supabase } from '@/lib/supabase/config';
-import { getBrandingData, BrandingData } from '@/lib/content/branding-service';
-import { countries, getTranslatedCountryName } from '@/lib/constants/countries';
-import { validatePhoneForCountry } from '@/lib/validation/phone-validation';
-import { toast, Toaster } from 'sonner';
-import Image from 'next/image';
-import { Loader2, Star, ChevronRight, ChevronLeft, X } from 'lucide-react';
-import type { UserRole } from '@/types';
-import { useTranslation } from '@/lib/i18n';
+import {
+  AlreadyLoggedInCard,
+  AuthLoadingScreen,
+  AuthShell,
+  GoogleMark,
+  PhoneInputGroup,
+  WhatsAppMark,
+} from '@/components/auth/AuthShell';
 import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
+import {
+  detectCountryDialCode,
+  getDashboardRoute,
+  ROLE_LABELS_KEYS,
+} from '@/lib/auth/auth-helpers';
+import { countries } from '@/lib/constants/countries';
+import { getBrandingData, type BrandingData } from '@/lib/content/branding-service';
+import { useAuth } from '@/lib/firebase/auth-provider';
+import { useTranslation } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase/config';
+import { validatePhoneForCountry } from '@/lib/validation/phone-validation';
+import type { UserRole } from '@/types';
+import {
+  AlertCircle,
+  Briefcase,
+  CheckCircle2,
+  ClipboardList,
+  GraduationCap,
+  Loader2,
+  Megaphone,
+  RefreshCw,
+  Shield,
+  User,
+  X,
+} from 'lucide-react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 
-type Step = 'phone' | 'otp';
-
-const getDashboardRoute = (accountType: string) => {
-  const routes: Record<string, string> = {
-    player: '/dashboard/player',
-    club: '/dashboard/club',
-    agent: '/dashboard/agent',
-    academy: '/dashboard/academy',
-    trainer: '/dashboard/trainer',
-    marketer: '/dashboard/marketer',
-    admin: '/dashboard/admin',
-  };
-  return routes[accountType] || '/dashboard';
-};
-
-const accountTypes = [
-  { value: 'player',   labelKey: 'auth.rolePlayer',     emoji: '⚽', descKey: 'auth.rolePlayerDesc' },
-  { value: 'club',     labelKey: 'auth.roleClub',       emoji: '🏟️', descKey: 'auth.roleClubDesc' },
-  { value: 'academy',  labelKey: 'auth.roleAcademy',    emoji: '🎓', descKey: 'auth.roleAcademyDesc' },
-  { value: 'agent',    labelKey: 'auth.roleAgent',      emoji: '🤝', descKey: 'auth.roleAgentDesc' },
-  { value: 'trainer',  labelKey: 'auth.roleTrainer',    emoji: '💪', descKey: 'auth.roleTrainerDesc' },
-  { value: 'marketer', labelKey: 'auth.roleMarketer',   emoji: '📢', descKey: 'auth.roleMarketerDesc' },
+const ACCOUNT_ROLES: Array<{
+  value: UserRole;
+  labelKey: string;
+  descKey: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { value: 'player', labelKey: 'auth.rolePlayer', descKey: 'auth.rolePlayerDesc', Icon: User },
+  { value: 'club', labelKey: 'auth.roleClub', descKey: 'auth.roleClubDesc', Icon: Shield },
+  { value: 'academy', labelKey: 'auth.roleAcademy', descKey: 'auth.roleAcademyDesc', Icon: GraduationCap },
+  { value: 'agent', labelKey: 'auth.roleAgent', descKey: 'auth.roleAgentDesc', Icon: Briefcase },
+  { value: 'trainer', labelKey: 'auth.roleTrainer', descKey: 'auth.roleTrainerDesc', Icon: ClipboardList },
+  { value: 'marketer', labelKey: 'auth.roleMarketer', descKey: 'auth.roleMarketerDesc', Icon: Megaphone },
 ];
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { signInWithGoogle, user, userData, loading: authLoading } = useAuth();
+  const { signInWithGoogle, logout, user, userData, loading: authLoading } = useAuth();
   const { t, locale, isRTL } = useTranslation();
 
-  const [branding, setBranding] = useState<BrandingData | null>(null);
-  const [step, setStep] = useState<Step>('phone');
+  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [accountType, setAccountType] = useState<UserRole>('player');
+  const [name, setName] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState(countries[0]);
+  const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
+  const [branding, setBranding] = useState<BrandingData | null>(null);
+  const [forceRegister, setForceRegister] = useState(false);
+  const [welcomeRedirect, setWelcomeRedirect] = useState<{
+    role: string;
+    name: string;
+  } | null>(null);
 
-  // Step 1
-  const [name, setName] = useState('');
-  const [accountType, setAccountType] = useState<UserRole>('player');
-  const [selectedCountry, setSelectedCountry] = useState(
-    () => countries.find(c => c.code === '+20') || countries[0]
-  );
-  const [phone, setPhone] = useState('');
-  const [agreedToTerms, setAgreedToTerms] = useState(false);
-
-  // Step 2 — OTP
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [resendSeconds, setResendSeconds] = useState(30);
-  const [canResend, setCanResend] = useState(false);
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const resendTimer = useRef<NodeJS.Timeout | null>(null);
-  const [verifyLoading, setVerifyLoading] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
-  const [welcomeVisible, setWelcomeVisible] = useState(false);
-  const [welcomeName, setWelcomeName] = useState('');
-  const [phoneFormatError, setPhoneFormatError] = useState<string | null>(null);
   const [phoneExistsError, setPhoneExistsError] = useState<string | null>(null);
   const [checkingPhone, setCheckingPhone] = useState(false);
-  const phoneCheckTimer = useRef<NodeJS.Timeout | null>(null);
+  const [phoneFormatError, setPhoneFormatError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const check = () => setIsDesktop(window.innerWidth >= 640);
-    check();
-    window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const verifyingRef = useRef(false);
+  const phoneCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Load branding and auto-detect country dial code
   useEffect(() => {
     getBrandingData().then(setBranding).catch(() => {});
+
+    let active = true;
+    detectCountryDialCode().then((dial) => {
+      if (!active || !dial) return;
+      const found = countries.find((c) => c.code === dial);
+      if (found) setSelectedCountry(found);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const [forceRegister, setForceRegister] = useState(false);
-
-  // Auto-detect country
+  // Resend countdown timer
   useEffect(() => {
-    fetch('https://ipapi.co/json/')
-      .then(r => r.json())
-      .then(data => {
-        const map: Record<string, string> = {
-          SA: '+966', AE: '+971', KW: '+965', QA: '+974', BH: '+973',
-          OM: '+968', EG: '+20', JO: '+962', LB: '+961', IQ: '+964',
-          SY: '+963', MA: '+212', DZ: '+213', TN: '+216', LY: '+218',
-          SD: '+249', YE: '+967', TR: '+90', FR: '+33', GB: '+44',
-        };
-        const code = map[data.country_code];
-        if (code) {
-          const c = countries.find(x => x.code === code);
-          if (c) setSelectedCountry(c);
-        }
-      })
-      .catch(() => {});
-  }, []);
+    if (resendTimer <= 0) return;
+    const timer = setTimeout(() => setResendTimer((prev) => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendTimer]);
 
-  const startResendTimer = useCallback(() => {
-    setResendSeconds(30);
-    setCanResend(false);
-    if (resendTimer.current) clearInterval(resendTimer.current);
-    resendTimer.current = setInterval(() => {
-      setResendSeconds(prev => {
-        if (prev <= 1) { clearInterval(resendTimer.current!); setCanResend(true); return 0; }
-        return prev - 1;
-      });
-    }, 1000);
-  }, []);
-
-  useEffect(() => () => { if (resendTimer.current) clearInterval(resendTimer.current); }, []);
-
-  const fullPhone = `${selectedCountry.code}${phone.replace(/^0+/, '').trim()}`;
-
-  const showWelcomePopup = (name: string, route: string) => {
-    setWelcomeName((name || '').split(' ')[0]);
-    setWelcomeVisible(true);
-    setTimeout(() => { window.location.href = route; }, 3200);
-  };
-
-  // 🛡️ Real-time phone format validation
+  // Debounced phone format validation & existence check
   useEffect(() => {
-    const cleanPhone = phone.replace(/^0+/, '').trim().replace(/\D/g, '');
-    if (cleanPhone.length < 4) {
-      setPhoneFormatError(null);
-      return;
-    }
-    const error = validatePhoneForCountry(cleanPhone, selectedCountry.code);
-    setPhoneFormatError(error);
-  }, [phone, selectedCountry]);
+    if (phoneCheckTimerRef.current) clearTimeout(phoneCheckTimerRef.current);
 
-  // 🛡️ Debounced phone existence check
-  useEffect(() => {
-    const cleanPhone = phone.replace(/^0+/, '').trim().replace(/\D/g, '');
-    if (cleanPhone.length < 7 || phoneFormatError) {
+    if (!phone.trim() || phone.trim().length < 7) {
       setPhoneExistsError(null);
+      setPhoneFormatError(null);
+      setCheckingPhone(false);
       return;
     }
-    if (phoneCheckTimer.current) clearTimeout(phoneCheckTimer.current);
+
+    const cleanPhone = phone.replace(/\D/g, '').replace(/^0+/, '');
+    const formatErr = validatePhoneForCountry(cleanPhone, selectedCountry.code);
+    if (formatErr) {
+      setPhoneFormatError(formatErr);
+      setPhoneExistsError(null);
+      setCheckingPhone(false);
+      return;
+    }
+
+    setPhoneFormatError(null);
     setCheckingPhone(true);
-    phoneCheckTimer.current = setTimeout(async () => {
+    phoneCheckTimerRef.current = setTimeout(async () => {
       try {
         const res = await fetch('/api/auth/check-user', {
           method: 'POST',
@@ -156,22 +137,8 @@ export default function RegisterPage() {
           body: JSON.stringify({ phoneNumber: `${selectedCountry.code}${cleanPhone}` }),
         });
         const data = await res.json();
-        if (data.exists) {
-          const typeLabels: Record<string, string> = {
-            player: t('auth.rolePlayer'),
-            club: t('auth.roleClub'),
-            academy: t('auth.roleAcademy'),
-            agent: t('auth.roleAgent'),
-            trainer: t('auth.roleTrainer'),
-            marketer: t('auth.roleMarketer'),
-            admin: t('auth.roleAdmin'),
-          };
-          const typeName = typeLabels[data.accountType] || data.accountType || '';
-          setPhoneExistsError(
-            typeName
-              ? t('auth.phoneRegisteredAs').replace('{{role}}', typeName)
-              : t('auth.phoneRegisteredGeneric')
-          );
+        if (data?.exists) {
+          setPhoneExistsError(t('auth.phoneRegisteredGeneric'));
         } else {
           setPhoneExistsError(null);
         }
@@ -180,296 +147,700 @@ export default function RegisterPage() {
       } finally {
         setCheckingPhone(false);
       }
-    }, 700);
-    return () => { if (phoneCheckTimer.current) clearTimeout(phoneCheckTimer.current); };
-  }, [phone, selectedCountry, phoneFormatError]);
+    }, 800);
 
-  /* ─── Step 1: Send OTP ─── */
+    return () => {
+      if (phoneCheckTimerRef.current) clearTimeout(phoneCheckTimerRef.current);
+    };
+  }, [phone, selectedCountry.code, t]);
+
+  const getCleanFullPhone = useCallback(() => {
+    const cleanPhone = phone.replace(/\D/g, '').replace(/^0+/, '');
+    return {
+      cleanPhone,
+      fullPhone: `${selectedCountry.code}${cleanPhone}`,
+    };
+  }, [phone, selectedCountry.code]);
+
+  const completeSessionSignIn = async (
+    uid: string,
+    role: string,
+    authEmail: string,
+    authPassword: string,
+    displayName: string
+  ) => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('otp_firebase_uid', uid);
+      sessionStorage.setItem('otp_account_type', role || 'player');
+    }
+
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: authEmail,
+      password: authPassword,
+    });
+
+    if (signInError) {
+      throw new Error(signInError.message || t('auth.loginFailed'));
+    }
+
+    setWelcomeRedirect({ role, name: displayName });
+    setTimeout(() => {
+      router.replace(getDashboardRoute(role));
+    }, 1500);
+  };
+
   const handleSendOTP = async () => {
     if (!agreedToTerms) {
       toast.error(t('auth.agreeToTermsFirst'));
       return;
     }
-    if (!name.trim()) {
+    if (!name.trim() || name.trim().length < 2) {
       toast.error(t('auth.enterFullName'));
       return;
     }
-    const cleanPhone = phone.replace(/^0+/, '').trim();
-    if (cleanPhone.length < 7) {
-      toast.error(t('auth.enterValidWhatsapp'));
-      return;
-    }
 
-    // 🛡️ Security: Validate phone format matches the selected country code
-    const formatError = validatePhoneForCountry(cleanPhone, selectedCountry.code);
-    if (formatError) {
-      toast.error(`⚠️ ${formatError}`);
+    const { cleanPhone, fullPhone } = getCleanFullPhone();
+    const formatErr = validatePhoneForCountry(cleanPhone, selectedCountry.code);
+    if (formatErr) {
+      toast.error(formatErr);
       return;
     }
-    // 🛡️ Security: Block registration with already-registered phone
     if (phoneExistsError) {
       toast.error(phoneExistsError);
       return;
     }
+
     setLoading(true);
     try {
-      const res = await fetch('/api/otp/send', {
+      const response = await fetch('/api/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber: fullPhone, purpose: 'registration', channel: 'whatsapp' }),
+        body: JSON.stringify({
+          phoneNumber: fullPhone,
+          name: name.trim(),
+          purpose: 'registration',
+          channel: 'whatsapp',
+        }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || t('auth.otpSendFailed'));
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || t('auth.otpSendFailed'));
+      }
 
       toast.success(t('auth.otpSentSuccess'));
-      setOtp(['', '', '', '', '', '']);
       setStep('otp');
-      startResendTimer();
-      setTimeout(() => otpRefs.current[0]?.focus(), 150);
-    } catch (err: any) {
-      toast.error(err.message);
+      setResendTimer(30);
+      setOtp(['', '', '', '', '', '']);
+      setTimeout(() => otpRefs.current[0]?.focus(), 100);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('auth.otpSendFailed');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  /* ─── Step 2: OTP handlers ─── */
-  const handleOTPChange = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1);
-    const newOtp = [...otp];
-    newOtp[index] = digit;
-    setOtp(newOtp);
-    if (digit && index < 5) otpRefs.current[index + 1]?.focus();
-    if (newOtp.every(Boolean) && newOtp.join('').length === 6) handleVerifyOTP(newOtp.join(''));
-  };
+  const handleVerifyOTP = useCallback(
+    async (codeOverride?: string) => {
+      const code = codeOverride || otp.join('');
+      if (code.length !== 6 || verifyingRef.current) return;
 
-  const handleOTPKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) otpRefs.current[index - 1]?.focus();
-  };
+      verifyingRef.current = true;
+      setLoading(true);
 
-  const handleOTPPaste = (e: React.ClipboardEvent) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
-    if (!pasted) return;
-    const newOtp = Array(6).fill('');
-    for (let i = 0; i < pasted.length; i++) newOtp[i] = pasted[i];
-    setOtp(newOtp);
-    if (pasted.length === 6) handleVerifyOTP(pasted);
-    else otpRefs.current[Math.min(pasted.length, 5)]?.focus();
-  };
+      const { fullPhone } = getCleanFullPhone();
 
-  /* ─── Step 2: Verify OTP → route ─── */
-  const handleVerifyOTP = async (otpCode: string) => {
-    if (verifyLoading) return;
-    setVerifyLoading(true);
-    try {
-      const res = await fetch('/api/auth/verify-otp-and-check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber: fullPhone, otp: otpCode }),
-      });
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        toast.error(data.error || t('auth.forgotPasswordOtpIncorrect'));
-        setOtp(['', '', '', '', '', '']);
-        setTimeout(() => otpRefs.current[0]?.focus(), 50);
-        setVerifyLoading(false);
-        return;
-      }
-
-      if (!data.isNew) {
-        // Existing user — check if selected type matches
-        if (data.accountType && data.accountType !== accountType) {
-          const typeLabels: Record<string, string> = {
-            player: t('auth.rolePlayer'),
-            club: t('auth.roleClub'),
-            academy: t('auth.roleAcademy'),
-            agent: t('auth.roleAgent'),
-            trainer: t('auth.roleTrainer'),
-            marketer: t('auth.roleMarketer'),
-            admin: t('auth.roleAdmin'),
-          };
-          const typeName = typeLabels[data.accountType] || data.accountType;
-          const msg = t('auth.phoneRegisteredRedirect').replace('{{role}}', typeName);
-          toast.error(msg);
-        }
-        if (data.uid) sessionStorage.setItem('otp_firebase_uid', data.uid);
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: data.authEmail,
-          password: data.authPassword,
+      try {
+        const verifyRes = await fetch('/api/auth/verify-otp-and-check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phoneNumber: fullPhone, otp: code }),
         });
-        if (signInError) throw new Error(signInError.message);
-        showWelcomePopup(data.userName || '', getDashboardRoute(data.accountType));
-      } else {
+        const verifyData = await verifyRes.json();
+
+        if (!verifyRes.ok || !verifyData.success) {
+          toast.error(verifyData.error || t('auth.otpVerificationFailed'));
+          setOtp(['', '', '', '', '', '']);
+          setTimeout(() => otpRefs.current[0]?.focus(), 50);
+          return;
+        }
+
+        if (!verifyData.isNew) {
+          const existingRole = verifyData.accountType || 'player';
+          const roleLabel = ROLE_LABELS_KEYS[existingRole]
+            ? t(ROLE_LABELS_KEYS[existingRole])
+            : existingRole;
+
+          toast(
+            t('auth.phoneRegisteredRedirect').replace('{{role}}', roleLabel),
+            { duration: 3500 }
+          );
+
+          await completeSessionSignIn(
+            verifyData.uid,
+            existingRole,
+            verifyData.authEmail,
+            verifyData.authPassword,
+            verifyData.userName || name.trim()
+          );
+          return;
+        }
+
+        // Create new account
         const createRes = await fetch('/api/auth/create-user-with-phone', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phoneNumber: fullPhone, accountType, name: name.trim() }),
+          body: JSON.stringify({
+            phoneNumber: fullPhone,
+            accountType,
+            name: name.trim(),
+          }),
         });
         const createData = await createRes.json();
-        if (!createRes.ok || !createData.success) throw new Error(createData.error || t('auth.createAccountFailed'));
 
-        if (createData.uid) sessionStorage.setItem('otp_firebase_uid', createData.uid);
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: createData.authEmail,
-          password: createData.authPassword,
-        });
-        if (signInError) throw new Error(signInError.message);
-        showWelcomePopup(createData.userName || name.trim(), getDashboardRoute(createData.accountType || accountType));
+        if (!createRes.ok || !createData.success) {
+          toast.error(createData.error || t('auth.createAccountFailed'));
+          return;
+        }
+
+        await completeSessionSignIn(
+          createData.uid,
+          createData.accountType || accountType,
+          createData.authEmail,
+          createData.authPassword,
+          name.trim()
+        );
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : t('auth.otpVerificationFailed');
+        toast.error(msg);
+      } finally {
+        setLoading(false);
+        verifyingRef.current = false;
       }
-    } catch (err: any) {
-      toast.error(err.message);
-      setVerifyLoading(false);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [otp, accountType, name, getCleanFullPhone, t]
+  );
+
+  const handleOtpDigitChange = (index: number, raw: string) => {
+    const clean = raw.replace(/\D/g, '');
+    if (!clean) {
+      const next = [...otp];
+      next[index] = '';
+      setOtp(next);
+      return;
+    }
+
+    if (clean.length > 1) {
+      const digits = clean.slice(0, 6).split('');
+      const next = ['', '', '', '', '', ''];
+      digits.forEach((d, i) => {
+        next[i] = d;
+      });
+      setOtp(next);
+      if (digits.length === 6) {
+        handleVerifyOTP(digits.join(''));
+      } else {
+        otpRefs.current[digits.length]?.focus();
+      }
+      return;
+    }
+
+    const next = [...otp];
+    next[index] = clean;
+    setOtp(next);
+
+    if (index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    } else if (next.every((d) => d !== '')) {
+      handleVerifyOTP(next.join(''));
     }
   };
 
-  /* ─── Resend OTP ─── */
-  const handleResend = async () => {
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleResendOTP = async () => {
+    if (resendTimer > 0 || loading) return;
+    const { fullPhone } = getCleanFullPhone();
     setLoading(true);
     try {
       const res = await fetch('/api/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber: fullPhone, purpose: 'registration', channel: 'whatsapp' }),
+        body: JSON.stringify({
+          phoneNumber: fullPhone,
+          name: name.trim(),
+          purpose: 'registration',
+          channel: 'whatsapp',
+        }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || t('auth.resendFailed'));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || t('auth.resendFailed'));
+      }
       toast.success(t('auth.resendSuccess'));
-      setOtp(['', '', '', '', '', '']);
-      startResendTimer();
-      setTimeout(() => otpRefs.current[0]?.focus(), 50);
-    } catch (err: any) {
-      toast.error(err.message);
+      setResendTimer(30);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('auth.resendFailed');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  /* ─── Google ─── */
   const handleGoogleSignIn = async () => {
-    if (!agreedToTerms) {
-      toast.error(t('auth.agreeToTermsFirst'));
-      return;
-    }
     setGoogleLoading(true);
     try {
       const result = await signInWithGoogle(accountType);
-      showWelcomePopup(result.userData.full_name || (result.userData as any).name || '', getDashboardRoute(result.userData.accountType || accountType));
-    } catch (err: any) {
-      toast.error(err.message || t('auth.errorGoogleSignIn'));
-    } finally {
+      if (result?.user) {
+        router.replace(getDashboardRoute(result.userData?.accountType || accountType));
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('auth.errorGoogleSignIn');
+      toast.error(msg);
       setGoogleLoading(false);
     }
   };
 
   if (authLoading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen bg-[#f7f7f8]">
-        <Loader2 className="w-8 h-8 text-slate-400 animate-spin" />
-      </div>
-    );
+    return <AuthLoadingScreen isRTL={isRTL} />;
   }
 
-  // Already logged in — show options instead of auto-redirecting
-  if (user && userData && !forceRegister) {
-    const dashRoute = getDashboardRoute(userData.accountType);
+  if (welcomeRedirect) {
+    const roleLabel = ROLE_LABELS_KEYS[welcomeRedirect.role]
+      ? t(ROLE_LABELS_KEYS[welcomeRedirect.role])
+      : welcomeRedirect.role;
+
     return (
-      <div className="min-h-screen bg-[#f7f7f8] flex flex-col items-center justify-center px-4 font-cairo" dir={isRTL ? 'rtl' : 'ltr'}>
-        <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-7 text-center">
-          <div className="w-16 h-16 rounded-full bg-slate-900 flex items-center justify-center mx-auto mb-4">
-            <span className="text-3xl">👋</span>
+      <div
+        className="min-h-screen bg-[#f4f6f9] flex items-center justify-center p-4 font-cairo"
+        dir={isRTL ? 'rtl' : 'ltr'}
+      >
+        <div className="w-full max-w-[400px] bg-white rounded-2xl border border-slate-200/90 shadow-sm p-8 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto mb-5">
+            <CheckCircle2 className="w-7 h-7" />
           </div>
-          <h2 className="text-lg font-bold text-slate-900 mb-1">{t('auth.alreadyLoggedIn')}</h2>
-          <p className="text-sm text-slate-500 mb-6">
-            {(userData as any).full_name ? `${t('auth.toastGreeting')} ${(userData as any).full_name}` : t('auth.goToDashboard')}
+          <h2 className="text-xl font-bold text-slate-900">
+            {t('auth.toastWelcome')} {welcomeRedirect.name}
+          </h2>
+          <p className="text-sm text-slate-500 mt-1.5">
+            {roleLabel} · {t('auth.redirectingToDashboard')}
           </p>
-          <button
-            onClick={() => router.replace(dashRoute)}
-            className="w-full h-11 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors mb-3"
-          >
-            {t('auth.goToDashboard')}
-          </button>
-          <button
-            onClick={async () => { await supabase.auth.signOut(); setForceRegister(true); }}
-            className="w-full h-11 border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-medium rounded-lg transition-colors"
-          >
-            {t('auth.newRegistration')}
-          </button>
+          <div className="mt-6 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-full bg-emerald-600 rounded-full animate-pulse w-3/4" />
+          </div>
         </div>
       </div>
     );
   }
+
+  if (user && userData && !forceRegister) {
+    return (
+      <AlreadyLoggedInCard
+        title={t('auth.alreadyLoggedIn')}
+        subtitle={userData.name || user.email || ''}
+        primaryLabel={t('auth.goToDashboard')}
+        secondaryLabel={t('auth.newRegistration')}
+        onPrimary={() => router.replace(getDashboardRoute(userData.accountType))}
+        onSecondary={async () => {
+          setForceRegister(true);
+          await logout();
+        }}
+        isRTL={isRTL}
+      />
+    );
+  }
+
+  const selectedRoleMeta =
+    ACCOUNT_ROLES.find((r) => r.value === accountType) || ACCOUNT_ROLES[0];
+  const SelectedRoleIcon = selectedRoleMeta.Icon;
+  const logoSrc = branding?.logoUrl || '/assets/img/logo-emblem.png';
+
+  const phoneStatusState = phoneExistsError
+    ? 'error'
+    : phoneFormatError
+      ? 'invalid'
+      : checkingPhone
+        ? 'checking'
+        : 'idle';
+
+  const phoneFeedback = (() => {
+    if (checkingPhone) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-slate-500">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          {t('auth.checkingPhone')}
+        </span>
+      );
+    }
+    if (phoneFormatError) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-amber-600 font-medium">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          {phoneFormatError}
+        </span>
+      );
+    }
+    if (phoneExistsError) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-rose-600 font-medium">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          {phoneExistsError} —{' '}
+          <Link href="/auth/login" className="underline font-bold hover:text-rose-700">
+            {t('common.login')}
+          </Link>
+        </span>
+      );
+    }
+    return null;
+  })();
 
   return (
-    <div className="min-h-screen bg-[#f7f7f8] flex flex-col items-center justify-center py-4 sm:py-10 px-4 font-cairo relative" dir={isRTL ? 'rtl' : 'ltr'}>
-      <Toaster position="top-center" dir={isRTL ? 'rtl' : 'ltr'} richColors />
+    <>
+      <AuthShell
+        branding={branding}
+        title={step === 'phone' ? t('auth.signUpTitle') : t('auth.verificationCode')}
+        subtitle={
+          step === 'phone'
+            ? t('auth.chooseTypeAndEnterDetails')
+            : t('auth.welcomeRegistration').replace('{{name}}', name)
+        }
+        isRTL={isRTL}
+        asideBadge={t('auth.asideBadge')}
+        asideTitle={t('auth.oneStepToPro')}
+        asideDescription={t('auth.asideLoginDesc')}
+        asidePoints={[t('auth.asidePoint1'), t('auth.asidePoint2'), t('auth.asidePoint3')]}
+        footer={
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <Link href="/terms" className="hover:text-slate-700 transition-colors">
+              {t('auth.terms')}
+            </Link>
+            <span className="text-slate-300">·</span>
+            <Link href="/privacy" className="hover:text-slate-700 transition-colors">
+              {t('auth.privacy')}
+            </Link>
+            <span className="text-slate-300">·</span>
+            <Link href="/support" className="hover:text-slate-700 transition-colors">
+              {t('auth.support')}
+            </Link>
+          </div>
+        }
+      >
+        {/* Top Bar: Mobile brand + Step pill + Language switcher */}
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <div className="flex items-center gap-2.5">
+            <Link href="/" className="inline-flex items-center gap-2 lg:hidden">
+              <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden p-1.5">
+                <Image
+                  src={logoSrc}
+                  alt={branding?.siteName || 'El7lm'}
+                  width={28}
+                  height={28}
+                  className="object-contain w-full h-full"
+                />
+              </div>
+            </Link>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600">
+              <span>{t('auth.stepLabel')}</span>
+              <span>{step === 'phone' ? '1 / 2' : '2 / 2'}</span>
+            </span>
+          </div>
+          <LanguageSwitcher variant="light" />
+        </div>
 
-      {/* Welcome Popup */}
-      {welcomeVisible && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="relative bg-white rounded-3xl shadow-2xl px-8 py-10 flex flex-col items-center text-center max-w-xs w-full mx-4 animate-in zoom-in-95 duration-300">
-            {/* Confetti dots */}
-            <div className="absolute -top-3 -right-3 w-6 h-6 rounded-full bg-yellow-400 opacity-80" />
-            <div className="absolute -top-1 left-4 w-4 h-4 rounded-full bg-emerald-400 opacity-80" />
-            <div className="absolute -bottom-2 -left-2 w-5 h-5 rounded-full bg-blue-400 opacity-70" />
-            <div className="absolute bottom-4 -right-2 w-3 h-3 rounded-full bg-pink-400 opacity-80" />
+        {/* Heading */}
+        <div className="mb-5">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            {step === 'phone' ? t('auth.signUpTitle') : t('auth.verificationCode')}
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            {step === 'phone'
+              ? t('auth.chooseTypeAndEnterDetails')
+              : t('auth.welcomeRegistration').replace('{{name}}', name)}
+          </p>
+        </div>
 
-            {/* Icon */}
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-slate-900 to-slate-700 flex items-center justify-center mb-5 shadow-lg">
-              <span className="text-4xl">🏆</span>
+        {step === 'phone' ? (
+          <div className="space-y-4">
+            {/* Uniform Role Grid */}
+            <div>
+              <p className="text-[13px] font-semibold text-slate-700 mb-2">
+                {t('auth.registerStepTitle')}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {ACCOUNT_ROLES.map((item) => {
+                  const active = accountType === item.value;
+                  const RoleIcon = item.Icon;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setAccountType(item.value)}
+                      className={`h-[72px] px-3 rounded-xl border text-center flex flex-col items-center justify-center gap-1.5 transition-all ${
+                        active
+                          ? 'border-[#0b1426] bg-[#0b1426] text-white shadow-xs'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <RoleIcon
+                        className={`w-4 h-4 shrink-0 ${
+                          active ? 'text-emerald-400' : 'text-slate-500'
+                        }`}
+                      />
+                      <span className="text-xs font-semibold leading-tight">
+                        {t(item.labelKey)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Text */}
-            <h2 className="text-xl font-extrabold text-slate-900 mb-2">
-              {welcomeName ? `${t('auth.toastGreeting')} ${welcomeName}!` : `${t('auth.toastGreeting')}!`}
-            </h2>
-            <p className="text-2xl font-black text-slate-900 leading-snug mb-3">
-              {t('auth.oneStep')}<br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-500 to-orange-500">
-                {t('auth.professionalAway')}
-              </span>
-            </p>
-            <p className="text-sm text-slate-500 mb-6">
-              {t('auth.welcomeBackMessage')}
-            </p>
+            {/* Google Sign-Up */}
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={googleLoading || loading}
+              className="w-full h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50"
+            >
+              {googleLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+              ) : (
+                <>
+                  <GoogleMark className="w-4 h-4 shrink-0" />
+                  <span>{t('auth.registerWithGoogle')}</span>
+                </>
+              )}
+            </button>
 
-            {/* Progress bar */}
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-slate-800 to-slate-600 rounded-full"
-                style={{ animation: 'progress-fill 3s linear forwards' }}
+            {/* Divider */}
+            <div className="relative flex items-center">
+              <div className="flex-1 h-px bg-slate-200" />
+              <span className="px-3 text-xs font-medium text-slate-400">
+                {t('auth.whatsappOtpText')}
+              </span>
+              <div className="flex-1 h-px bg-slate-200" />
+            </div>
+
+            {/* Full Name */}
+            <div>
+              <label
+                htmlFor="register-name"
+                className="block text-[13px] font-semibold text-slate-700 mb-1.5"
+              >
+                {t('auth.fullNamePlaceholder')}
+              </label>
+              <input
+                id="register-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendOTP()}
+                placeholder={t('auth.fullNamePlaceholder')}
+                maxLength={60}
+                className="w-full h-11 rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/10 focus:border-[#0b1426] transition-all"
               />
             </div>
-            <p className="text-[10px] text-slate-400 mt-2">{t('auth.redirectingToDashboard')}</p>
-          </div>
-        </div>
-      )}
 
-      <style>{`
-        @keyframes progress-fill {
-          from { width: 0% }
-          to { width: 100% }
-        }
-      `}</style>
+            {/* Country + Phone */}
+            <PhoneInputGroup
+              label={t('auth.whatsappPlaceholder')}
+              countryCode={selectedCountry.code}
+              onCountryChange={(code) => {
+                const c = countries.find((x) => x.code === code);
+                if (c) {
+                  setSelectedCountry(c);
+                  setPhone('');
+                  setPhoneExistsError(null);
+                  setPhoneFormatError(null);
+                }
+              }}
+              phone={phone}
+              onPhoneChange={(val) => setPhone(val)}
+              locale={locale}
+              placeholder={t('auth.whatsappPlaceholder')}
+              statusState={phoneStatusState}
+              feedback={phoneFeedback}
+            />
+
+            {/* Terms Agreement */}
+            <div className="flex items-start gap-2.5 pt-0.5">
+              <input
+                id="register-terms"
+                type="checkbox"
+                checked={agreedToTerms}
+                onChange={(e) => setAgreedToTerms(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#0b1426] focus:ring-[#0b1426]"
+              />
+              <label
+                htmlFor="register-terms"
+                className="text-xs sm:text-[13px] text-slate-600 leading-snug cursor-pointer"
+              >
+                {t('auth.agreeTo')}{' '}
+                <button
+                  type="button"
+                  onClick={() => setShowTermsModal(true)}
+                  className="font-semibold text-[#0b1426] underline underline-offset-2 hover:text-emerald-700 transition-colors"
+                >
+                  {t('auth.termsAndConditions')}
+                </button>
+              </label>
+            </div>
+
+            {/* Send OTP Submit */}
+            <button
+              type="button"
+              onClick={handleSendOTP}
+              disabled={
+                loading ||
+                googleLoading ||
+                !agreedToTerms ||
+                phone.length < 7 ||
+                Boolean(phoneFormatError) ||
+                Boolean(phoneExistsError) ||
+                checkingPhone
+              }
+              className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  <WhatsAppMark className="w-4 h-4 text-emerald-400" />
+                  <span>{t('auth.sendVerificationCode')}</span>
+                </>
+              )}
+            </button>
+
+            <p className="pt-1 text-center text-xs sm:text-sm text-slate-500">
+              {t('auth.alreadyHaveAccount')}{' '}
+              <Link
+                href="/auth/login"
+                className="font-bold text-[#0b1426] hover:text-emerald-700 transition-colors"
+              >
+                {t('common.login')}
+              </Link>
+            </p>
+          </div>
+        ) : (
+          /* Step 2: 6-Digit WhatsApp OTP */
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <SelectedRoleIcon className="w-4 h-4 text-emerald-600" />
+                <span>{t(selectedRoleMeta.labelKey)}</span>
+              </div>
+              <span className="text-xs font-mono font-semibold text-slate-600" dir="ltr">
+                {selectedCountry.code} {phone}
+              </span>
+            </div>
+
+            {/* 6 Digit OTP Boxes */}
+            <div className="flex items-center justify-between gap-2 max-w-[340px] mx-auto" dir="ltr">
+              {otp.map((digit, index) => (
+                <input
+                  key={index}
+                  ref={(el) => {
+                    otpRefs.current[index] = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={digit}
+                  onChange={(e) => handleOtpDigitChange(index, e.target.value)}
+                  onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                  disabled={loading}
+                  aria-label={`Digit ${index + 1}`}
+                  className="w-11 h-12 rounded-xl border border-slate-200 bg-white text-center text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/15 focus:border-[#0b1426] transition-all disabled:opacity-50"
+                />
+              ))}
+            </div>
+
+            {loading && (
+              <div className="flex items-center justify-center gap-2 text-xs font-medium text-slate-500">
+                <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                <span>{t('auth.verifyingAndCreating')}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handleVerifyOTP()}
+              disabled={loading || otp.some((d) => !d)}
+              className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:opacity-45 flex items-center justify-center gap-2"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t('auth.verificationCode')}
+            </button>
+
+            <div className="flex items-center justify-between gap-3 pt-1 text-xs">
+              <button
+                type="button"
+                onClick={handleResendOTP}
+                disabled={resendTimer > 0 || loading}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#0b1426] hover:text-emerald-700 disabled:text-slate-400 transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>
+                  {resendTimer > 0
+                    ? `${t('auth.resendCountdown')} ${resendTimer}s`
+                    : t('auth.resendCode')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('phone');
+                  setOtp(['', '', '', '', '', '']);
+                }}
+                disabled={loading}
+                className="font-medium text-slate-500 hover:text-slate-800 transition-colors"
+              >
+                {t('auth.changeNumberOrRole')}
+              </button>
+            </div>
+          </div>
+        )}
+      </AuthShell>
 
       {/* Terms Modal */}
       {showTermsModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px] font-cairo"
+          dir={isRTL ? 'rtl' : 'ltr'}
+        >
+          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-              <h2 className="text-sm font-bold text-slate-900">{t('auth.termsAndConditions')}</h2>
-              <button onClick={() => setShowTermsModal(false)} className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 transition-colors" aria-label="Close" title="Close">
+              <h2 className="text-sm font-bold text-slate-900">
+                {t('auth.termsModalTitle')}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowTermsModal(false)}
+                aria-label={t('common.close')}
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="px-5 py-4 max-h-[55vh] overflow-y-auto">
-              <pre className="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap font-cairo">{t('auth.registrationTermsText')}</pre>
+              <pre className="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap font-cairo">
+                {t('auth.registrationTermsText')}
+              </pre>
             </div>
-            <div className="px-5 py-4 border-t border-slate-100">
+            <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/60">
               <button
-                onClick={() => { setAgreedToTerms(true); setShowTermsModal(false); }}
-                className="w-full h-11 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors"
+                type="button"
+                onClick={() => {
+                  setAgreedToTerms(true);
+                  setShowTermsModal(false);
+                }}
+                className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors"
               >
                 {t('auth.agreeAndClose')}
               </button>
@@ -477,340 +848,6 @@ export default function RegisterPage() {
           </div>
         </div>
       )}
-
-      {/* Progress dots */}
-      <div className="flex items-center gap-2 mb-4">
-        <div className={`transition-all duration-300 rounded-full ${step === 'phone' ? 'w-6 h-2 bg-slate-900' : 'w-2 h-2 bg-slate-400'}`} />
-        <div className={`transition-all duration-300 rounded-full ${step === 'otp' ? 'w-6 h-2 bg-slate-900' : 'w-2 h-2 bg-slate-200'}`} />
-      </div>
-
-      {/* Card */}
-      <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8">
-
-        {/* Logo & Language Switcher Row */}
-        <div className="flex justify-between items-center mb-6">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden relative flex items-center justify-center bg-slate-100">
-            {branding?.logoUrl ? (
-              <Image src={branding.logoUrl} alt={branding.siteName || 'El7lm'} fill className="object-contain p-1.5" />
-            ) : (
-              <Star className="w-5 h-5 sm:w-6 sm:h-6 text-slate-700 fill-slate-700" />
-            )}
-          </div>
-          <LanguageSwitcher variant="light" />
-        </div>
-
-        {/* Heading */}
-        <div className="flex flex-col items-center mb-5 sm:mb-7 text-center">
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-            {step === 'phone' ? t('auth.signUpTitle') : t('auth.verificationCode')}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            {step === 'phone'
-              ? t('auth.chooseTypeAndEnterDetails')
-              : t('auth.welcomeRegistration').replace('{{name}}', name)}
-          </p>
-        </div>
-
-        {/* ══ STEP 1 ══ */}
-        {step === 'phone' && (
-          <div className="space-y-3 sm:space-y-4">
-
-            {/* Account type — pills on mobile / cards on desktop */}
-            <div>
-              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 mb-2 uppercase tracking-widest">{t('auth.registerStepTitle')}</p>
-
-              {isDesktop ? (
-                /* Desktop: 3×2 cards */
-                <div className="grid grid-cols-3 gap-2">
-                  {accountTypes.map(item => {
-                    const active = accountType === item.value;
-                    return (
-                      <button
-                        key={item.value}
-                        type="button"
-                        onClick={() => setAccountType(item.value as UserRole)}
-                        className={`relative flex flex-col items-center justify-center gap-1.5 py-3 rounded-xl border-2 transition-all hover:scale-[1.02] ${
-                          active
-                            ? 'border-slate-900 bg-slate-900'
-                            : 'border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50'
-                        }`}
-                      >
-                        {active && (
-                          <svg className="absolute top-1.5 left-1.5 w-3 h-3 text-white/60" fill="currentColor" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                          </svg>
-                        )}
-                        <span className="text-xl leading-none">{item.emoji}</span>
-                        <span className={`text-xs font-semibold ${active ? 'text-white' : 'text-slate-600'}`}>
-                          {t(item.labelKey)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                /* Mobile: horizontal pills */
-                <div className="flex flex-wrap gap-1.5">
-                  {accountTypes.map(item => {
-                    const active = accountType === item.value;
-                    return (
-                      <button
-                        key={item.value}
-                        type="button"
-                        onClick={() => setAccountType(item.value as UserRole)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all active:scale-95 ${
-                          active
-                            ? 'bg-slate-900 border-slate-900 text-white'
-                            : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'
-                        }`}
-                      >
-                        <span className="text-sm leading-none">{item.emoji}</span>
-                        <span>{t(item.labelKey)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Divider */}
-            <div className="h-px bg-slate-100" />
-
-            {/* Google */}
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={googleLoading}
-              className="w-full h-10 sm:h-11 flex items-center justify-center gap-2.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
-            >
-              {googleLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-                <>
-                  <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                  </svg>
-                  <span>{t('auth.registerWithGoogle')}</span>
-                </>
-              )}
-            </button>
-
-            {/* Divider */}
-            <div className="flex items-center gap-3">
-              <div className="flex-1 h-px bg-slate-200" />
-              <span className="text-xs text-slate-400">{t('auth.whatsappOtpText')}</span>
-              <div className="flex-1 h-px bg-slate-200" />
-            </div>
-
-            {/* Full Name */}
-            <input
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleSendOTP()}
-              placeholder={t('auth.fullNamePlaceholder')}
-              maxLength={60}
-              className="w-full h-10 sm:h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all"
-            />
-
-            {/* Country + Phone */}
-            <div className="flex gap-2">
-              <select
-                value={selectedCountry.code}
-                onChange={e => {
-                  const c = countries.find(x => x.code === e.target.value);
-                  if (c) { setSelectedCountry(c); setPhone(''); setPhoneExistsError(null); }
-                }}
-                className="w-24 sm:w-28 h-10 sm:h-11 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-700 px-2 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all"
-              >
-                {countries.map(c => (
-                  <option key={c.code} value={c.code}>{c.code} {getTranslatedCountryName(c.code, locale)}</option>
-                ))}
-              </select>
-              <input
-                type="tel"
-                value={phone}
-                onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}
-                onKeyDown={e => e.key === 'Enter' && handleSendOTP()}
-                placeholder={t('auth.whatsappPlaceholder')}
-                dir="ltr"
-                maxLength={selectedCountry.phoneLength + 1}
-                className={`flex-1 h-10 sm:h-11 rounded-lg border bg-white px-3 text-sm text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:border-transparent transition-all ${
-                  phoneExistsError
-                    ? 'border-red-400 focus:ring-red-400'
-                    : phoneFormatError
-                    ? 'border-orange-400 focus:ring-orange-400'
-                    : 'border-slate-200 focus:ring-slate-900'
-                }`}
-              />
-            </div>
-            {/* 🛡️ Phone format validation feedback */}
-            {phoneFormatError && !phoneExistsError && (
-              <p className="text-xs text-orange-600 font-medium mt-1">⚠️ {phoneFormatError}</p>
-            )}
-            {/* 🛡️ Phone already registered feedback */}
-            {checkingPhone && phone.length >= 7 && !phoneFormatError && (
-              <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
-                <Loader2 className="w-3 h-3 animate-spin" /> {t('auth.checkingPhone')}
-              </p>
-            )}
-            {phoneExistsError && (
-              <p className="text-xs text-red-600 font-medium mt-1">
-                🚫 {phoneExistsError}{' '}
-                <button
-                  type="button"
-                  onClick={() => router.push('/auth/login')}
-                  className="underline font-bold hover:text-red-800"
-                >
-                  {t('common.login')}
-                </button>
-              </p>
-            )}
-
-            {/* Terms */}
-            <label className="flex items-center gap-2.5 cursor-pointer select-none">
-              <div
-                onClick={() => setAgreedToTerms(v => !v)}
-                className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 rounded sm:rounded-md border-2 flex items-center justify-center transition-all ${
-                  agreedToTerms ? 'bg-slate-900 border-slate-900' : 'border-slate-300 hover:border-slate-500'
-                }`}
-              >
-                {agreedToTerms && (
-                  <svg className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-white" fill="none" viewBox="0 0 12 12" stroke="currentColor" strokeWidth={2.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2 6l3 3 5-5" />
-                  </svg>
-                )}
-              </div>
-              <span className="text-xs sm:text-sm text-slate-500">
-                {t('auth.agreeTo')}{' '}
-                <button
-                  type="button"
-                  onClick={e => { e.stopPropagation(); setShowTermsModal(true); }}
-                  className="text-slate-900 font-semibold underline underline-offset-2 hover:text-slate-700"
-                >
-                  {t('auth.termsAndConditions')}
-                </button>
-              </span>
-            </label>
-
-            {/* Submit */}
-            <button
-              type="button"
-              onClick={handleSendOTP}
-              disabled={loading || !agreedToTerms || phone.length < 7 || !!phoneFormatError || !!phoneExistsError || checkingPhone}
-              className="w-full h-10 sm:h-11 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t('auth.sendVerificationCode')}
-            </button>
-
-            <p className="text-center text-xs sm:text-sm text-slate-500">
-              {t('auth.alreadyHaveAccount')}{' '}
-              <button
-                type="button"
-                onClick={() => router.push('/auth/login')}
-                className="text-slate-900 font-semibold hover:underline"
-              >
-                {t('common.login')}
-              </button>
-            </p>
-          </div>
-        )}
-
-        {/* ══ STEP 2: OTP ══ */}
-        {step === 'otp' && (
-          <div className="space-y-4 sm:space-y-5">
-
-            {/* Type badge */}
-            <div className="flex justify-center">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-full text-xs text-slate-600 font-medium">
-                <span>{accountTypes.find(item => item.value === accountType)?.emoji}</span>
-                <span>
-                  {(() => {
-                    const found = accountTypes.find(item => item.value === accountType);
-                    return found ? t(found.labelKey) : '';
-                  })()}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => { setStep('phone'); setOtp(['', '', '', '', '', '']); }}
-                  className="text-slate-400 hover:text-slate-700 transition-colors"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-
-            {/* OTP boxes */}
-            <div className="flex justify-center gap-2 sm:gap-2.5" dir="ltr">
-              {otp.map((digit, i) => (
-                <input
-                  key={i}
-                  ref={el => { otpRefs.current[i] = el; }}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={1}
-                  value={digit}
-                  onChange={e => handleOTPChange(i, e.target.value)}
-                  onKeyDown={e => handleOTPKeyDown(i, e)}
-                  onPaste={i === 0 ? handleOTPPaste : undefined}
-                  disabled={verifyLoading || loading}
-                  className={`w-10 h-12 sm:w-11 sm:h-13 text-center text-lg font-bold rounded-xl border-2 transition-all focus:outline-none ${
-                    digit
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-white text-slate-900 focus:border-slate-900'
-                  } disabled:opacity-50`}
-                />
-              ))}
-            </div>
-
-            {verifyLoading ? (
-              <div className="flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
-                <p className="text-xs text-slate-400">{t('auth.verifyingAndCreating')}</p>
-              </div>
-            ) : (
-              <div className="text-center">
-                {canResend ? (
-                  <button
-                    type="button"
-                    onClick={handleResend}
-                    disabled={loading}
-                    className="text-sm text-slate-900 font-semibold hover:underline disabled:opacity-50"
-                  >
-                    {t('auth.resendCode')}
-                  </button>
-                ) : (
-                  <p className="text-sm text-slate-400">
-                    {t('auth.resendCountdown')}{' '}
-                    <span className="font-mono font-bold text-slate-600">
-                      0:{String(resendSeconds).padStart(2, '0')}
-                    </span>
-                  </p>
-                )}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => { setStep('phone'); setOtp(['', '', '', '', '', '']); }}
-              className="w-full flex items-center justify-center gap-1 text-sm text-slate-400 hover:text-slate-700 transition-colors"
-            >
-              {isRTL ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-              {t('auth.changeNumberOrRole')}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Footer */}
-      <div className="flex items-center gap-4 mt-5 text-xs text-slate-400">
-        <button type="button" onClick={() => setShowTermsModal(true)} className="hover:text-slate-600 transition-colors">{t('auth.terms')}</button>
-        <span>·</span>
-        <a href="/privacy" className="hover:text-slate-600 transition-colors">{t('auth.privacy')}</a>
-        <span>·</span>
-        <a href="/support" className="hover:text-slate-600 transition-colors">{t('auth.support')}</a>
-      </div>
-    </div>
+    </>
   );
 }

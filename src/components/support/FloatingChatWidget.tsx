@@ -86,8 +86,6 @@ const FloatingChatWidget: React.FC = () => {
     '/auth/login',
     '/auth/register',
     '/admin/login',
-    '/admin/login-advanced',
-    '/admin/login-new',
     '/',
     '/about',
     '/contact',

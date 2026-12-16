@@ -1,1192 +1,890 @@
 'use client';
 
-import { useAuth } from '@/lib/supabase/auth-provider';
-import { supabase } from '@/lib/supabase/config';
 import {
+  AlreadyLoggedInCard,
+  AuthLoadingScreen,
+  AuthShell,
+  GoogleMark,
+  PhoneInputGroup,
+  WhatsAppMark,
+} from '@/components/auth/AuthShell';
+import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
+import WhatsAppOTPVerification from '@/components/shared/WhatsAppOTPVerification';
+import {
+  detectCountryDialCode,
+  generateEmailFromPhone,
+  getDashboardRoute,
+} from '@/lib/auth/auth-helpers';
+import { getBrandingData, type BrandingData } from '@/lib/content/branding-service';
+import { countries } from '@/lib/constants/countries';
+import { useAuth } from '@/lib/firebase/auth-provider';
+import { useTranslation } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase/config';
+import { validatePhoneForCountry } from '@/lib/validation/phone-validation';
+import {
+  AlertCircle,
+  CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
-  Lock,
   Mail,
   Phone,
-  Star,
 } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, useRef } from 'react';
-import { toast, Toaster } from 'sonner';
-import WhatsAppOTPVerification from '@/components/shared/WhatsAppOTPVerification';
-import { getBrandingData, BrandingData } from '@/lib/content/branding-service';
 import Image from 'next/image';
-import { validatePhoneForCountry } from '@/lib/validation/phone-validation';
-import { useTranslation } from '@/lib/i18n';
-import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
-import { countries, getTranslatedCountryName } from '@/lib/constants/countries';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 
-type LoginMethod = 'phone' | 'email';
-
-export default function LoginPage() {
-  const { t, locale, isRTL } = useTranslation();
-  const testimonials = [1, 2, 3, 4].map((index) => ({
-    quote: t(`auth.loginTestimonial${index}Quote`),
-    author: t(`auth.loginTestimonial${index}Author`),
-    role: t(`auth.loginTestimonial${index}Role`),
-  }));
+function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login, logout, signInWithGoogle, user, userData, loading: authLoading } = useAuth();
+  const { t, locale, isRTL } = useTranslation();
 
-  const [branding, setBranding] = useState<BrandingData | null>(null);
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>('phone');
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    getBrandingData().then(setBranding).catch(console.error);
-    // Save promo from URL to localStorage so it survives login redirect
-    const promoFromUrl = searchParams.get('promo');
-    if (promoFromUrl && typeof window !== 'undefined') {
-      localStorage.setItem('pendingPromoCode', promoFromUrl);
-    }
-  }, []);
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const [loginMethod, setLoginMethod] = useState<'phone' | 'email'>('phone');
+  const [countryCode, setCountryCode] = useState('+966');
+  const [formData, setFormData] = useState({
+    phone: '',
+    email: '',
+    password: '',
+    rememberMe: false,
+  });
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [countryCode, setCountryCode] = useState('+20');
-  const [password, setPassword] = useState('');
-  const [phoneFormatError, setPhoneFormatError] = useState<string | null>(null);
-  const [isLoginAttempt, setIsLoginAttempt] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
-  const [testimonialIndex, setTestimonialIndex] = useState(0);
-  const [showOTPModal, setShowOTPModal] = useState(false);
-  const [otpPhone, setOtpPhone] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [useOTP, setUseOTP] = useState(true);
-  const [phoneStatus, setPhoneStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle');
-  const phoneCheckTimer = useRef<NodeJS.Timeout | null>(null);
+  const [showOTPModal, setShowOTPModal] = useState(false);
+  const [phoneForOTP, setPhoneForOTP] = useState('');
+  const [branding, setBranding] = useState<BrandingData | null>(null);
 
-  const handleWhatsAppOTPSuccess = async (_phoneNumber: string) => {
-    // التحقق والدخول تم في handleVerifyOTP
-  };
+  const [checkingPhone, setCheckingPhone] = useState(false);
+  const [phoneExists, setPhoneExists] = useState<boolean | null>(null);
+  const [phoneFormatError, setPhoneFormatError] = useState<string | null>(null);
 
-  const showWelcomeToast = (name: string, isNew: boolean) => {
-    const firstName = (name || '').split(' ')[0] || '';
-    const greeting = firstName ? `${t('auth.toastGreeting')} ${firstName}` : t('auth.toastWelcome');
-    const message = isNew
-      ? t('auth.toastAccountReady')
-      : t('auth.toastWelcomeBack');
+  const isLoginAttemptRef = useRef(false);
+  const phoneCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    toast.custom(() => (
-      <div
-        className="flex items-start gap-3 bg-white rounded-2xl shadow-lg border border-slate-100 px-5 py-4 min-w-[260px] max-w-[320px] font-cairo"
-        dir={isRTL ? "rtl" : "ltr"}
-      >
-        <div className="text-2xl mt-0.5 select-none">🌟</div>
-        <div>
-          <p className="text-sm font-bold text-slate-900 leading-snug">{greeting}!</p>
-          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{message}</p>
-        </div>
-      </div>
-    ), { duration: 2500, position: 'top-center' });
-  };
-
-  const handleVerifyOTP = async (otp: string) => {
-    try {
-      toast.loading(t('auth.loggingIn'), { id: 'otp-login' });
-
-      const res = await fetch('/api/auth/otp-login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber: otpPhone, otp }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        toast.dismiss('otp-login');
-        throw new Error(data.error || t('auth.otpVerificationFailed'));
-      }
-
-      // حفظ Firebase UID في sessionStorage كـ fallback للـ fetchUserData
-      if (data.uid) {
-        sessionStorage.setItem('otp_firebase_uid', data.uid);
-        sessionStorage.setItem('otp_account_type', data.accountType || 'player');
-      }
-
-      // تسجيل الدخول باستخدام كلمة المرور المؤقتة
-      if (data.authEmail && data.authPassword) {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email: data.authEmail,
-          password: data.authPassword,
-        });
-        if (signInError) {
-          console.error('signInWithPassword error:', signInError);
-          throw new Error(`${t('auth.loginFailed')}: ${signInError.message}`);
-        }
-      }
-
-      toast.dismiss('otp-login');
-      showWelcomeToast(data.userName || '', false);
-
-      const dashboardRoute = getDashboardRoute(data.accountType);
-      setTimeout(() => { window.location.href = dashboardRoute; }, 2200);
-
-    } catch (error: any) {
-      console.error('OTP login error:', error);
-      throw error;
-    }
-  };
-
-
-  // Auto-detect country from IP on page load (عبر server-side route لتجنب CORS)
+  // Save referral promo code if present in URL
   useEffect(() => {
-    const detectCountry = async () => {
+    const promoFromUrl = searchParams.get('promo');
+    if (promoFromUrl?.trim()) {
       try {
-        const response = await fetch('/api/geo');
-        const data = await response.json();
-        if (!data.country_code) return;
-
-        const countryMap: Record<string, string> = {
-          'SA': '+966', 'AE': '+971', 'KW': '+965', 'QA': '+974',
-          'BH': '+973', 'OM': '+968', 'EG': '+20', 'JO': '+962',
-          'LB': '+961', 'IQ': '+964', 'SY': '+963', 'MA': '+212',
-          'DZ': '+213', 'TN': '+216', 'LY': '+218', 'SD': '+249',
-          'SN': '+221', 'CI': '+225', 'DJ': '+253', 'ES': '+34',
-          'FR': '+33', 'GB': '+44', 'PT': '+351', 'IT': '+39',
-          'GR': '+30', 'CY': '+357', 'TR': '+90', 'TH': '+66', 'YE': '+967'
-        };
-
-        const detectedCode = countryMap[data.country_code];
-        if (detectedCode) {
-          setCountryCode(detectedCode);
-        }
+        localStorage.setItem('pendingPromoCode', promoFromUrl.trim().toUpperCase());
       } catch {
-        // Keep default (+20)
+        // Ignore storage errors
       }
+    }
+  }, [searchParams]);
+
+  // Geo dial-code auto-detection when no saved phone exists
+  useEffect(() => {
+    if (typeof window !== 'undefined' && localStorage.getItem('userPhone')) return;
+    let active = true;
+    detectCountryDialCode().then((dial) => {
+      if (active && dial) setCountryCode(dial);
+    });
+    return () => {
+      active = false;
     };
-
-    detectCountry();
   }, []);
 
+  // Load branding and remembered credentials
   useEffect(() => {
-    const interval = setInterval(() => {
-      setTestimonialIndex((prev) => (prev + 1) % testimonials.length);
-    }, 5000);
-    return () => clearInterval(interval);
+    getBrandingData().then(setBranding).catch(() => {});
+
+    try {
+      const remembered = localStorage.getItem('rememberMe') === 'true';
+      if (!remembered) return;
+
+      const savedPhone = localStorage.getItem('userPhone');
+      const savedEmail = localStorage.getItem('userEmail');
+      const updates: Partial<typeof formData> = { rememberMe: true };
+
+      if (savedPhone) {
+        const match = countries.find((c) => savedPhone.startsWith(c.code));
+        if (match) {
+          setCountryCode(match.code);
+          updates.phone = savedPhone.slice(match.code.length);
+        } else {
+          updates.phone = savedPhone;
+        }
+        setLoginMethod('phone');
+      } else if (savedEmail) {
+        updates.email = savedEmail;
+        setLoginMethod('email');
+      }
+
+      setFormData((prev) => ({ ...prev, ...updates }));
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
 
-  // Debounced phone validation against the database + format validation
+  // Debounced phone validation + existence check
   useEffect(() => {
-    if (loginMethod !== 'phone') return;
-    const cleanPhone = phone.trim().replace(/^0+/, '').replace(/\s+/g, '');
-    if (cleanPhone.length < 7) {
-      setPhoneStatus('idle');
+    if (phoneCheckTimerRef.current) clearTimeout(phoneCheckTimerRef.current);
+
+    if (loginMethod !== 'phone' || !formData.phone.trim()) {
+      setPhoneExists(null);
       setPhoneFormatError(null);
+      setCheckingPhone(false);
       return;
     }
 
-    // 🛡️ Validate phone number format matches the selected country code
-    const formatError = validatePhoneForCountry(cleanPhone, countryCode);
-    setPhoneFormatError(formatError);
-    if (formatError) {
-      setPhoneStatus('idle');
+    const cleanPhone = formData.phone.replace(/\D/g, '').replace(/^0+/, '');
+    if (cleanPhone.length < 6) {
+      setPhoneExists(null);
+      setPhoneFormatError(null);
+      setCheckingPhone(false);
       return;
     }
 
-    setPhoneStatus('checking');
-    if (phoneCheckTimer.current) clearTimeout(phoneCheckTimer.current);
-    phoneCheckTimer.current = setTimeout(async () => {
+    const formatErr = validatePhoneForCountry(cleanPhone, countryCode);
+    setPhoneFormatError(formatErr);
+    if (formatErr) {
+      setPhoneExists(null);
+      setCheckingPhone(false);
+      return;
+    }
+
+    setCheckingPhone(true);
+    phoneCheckTimerRef.current = setTimeout(async () => {
       try {
-        const fullPhone = `${countryCode.trim()}${cleanPhone}`;
         const res = await fetch('/api/auth/check-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phoneNumber: `${countryCode}${cleanPhone}` }),
+        });
+        const data = await res.json();
+        setPhoneExists(Boolean(data?.exists));
+      } catch {
+        setPhoneExists(null);
+      } finally {
+        setCheckingPhone(false);
+      }
+    }, 700);
+
+    return () => {
+      if (phoneCheckTimerRef.current) clearTimeout(phoneCheckTimerRef.current);
+    };
+  }, [formData.phone, countryCode, loginMethod]);
+
+  const showActionToast = (
+    title: string,
+    subtitle: string,
+    actionLabel: string,
+    onAction: () => void,
+    variant: 'warning' | 'info' = 'warning',
+    duration = 7000
+  ) => {
+    const accent =
+      variant === 'info'
+        ? 'bg-[#0b1426] hover:bg-[#13203b]'
+        : 'bg-amber-600 hover:bg-amber-700';
+
+    toast.custom(
+      (toastObj) => (
+        <div
+          className="bg-white border border-slate-200 rounded-xl shadow-lg p-3.5 max-w-sm w-full font-cairo"
+          dir={isRTL ? 'rtl' : 'ltr'}
+        >
+          <p className="text-sm font-bold text-slate-900">{title}</p>
+          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(toastObj.id);
+              onAction();
+            }}
+            className={`mt-2.5 w-full h-9 rounded-lg ${accent} text-white text-xs font-semibold transition-colors`}
+          >
+            {actionLabel}
+          </button>
+        </div>
+      ),
+      { duration }
+    );
+  };
+
+  const getCleanFullPhone = () => {
+    const cleanPhone = formData.phone.replace(/\D/g, '').replace(/^0+/, '');
+    return {
+      cleanPhone,
+      fullPhone: `${countryCode}${cleanPhone}`,
+    };
+  };
+
+  const handleSendOTP = async () => {
+    if (!formData.phone.trim()) {
+      toast.error(t('auth.errorEnterPhone'));
+      return;
+    }
+    if (checkingPhone) {
+      toast.loading(t('auth.errorCheckingPhoneWait'), { duration: 2000 });
+      return;
+    }
+
+    const { cleanPhone, fullPhone } = getCleanFullPhone();
+    const formatErr = validatePhoneForCountry(cleanPhone, countryCode);
+    if (formatErr) {
+      toast.error(formatErr);
+      return;
+    }
+
+    if (phoneExists === false) {
+      showActionToast(
+        t('auth.errorPhoneNotRegistered'),
+        t('auth.errorPhoneNotRegisteredRegister'),
+        t('auth.createAccount'),
+        () => router.push('/auth/register')
+      );
+      return;
+    }
+
+    if (phoneExists === null) {
+      try {
+        setLoading(true);
+        const checkRes = await fetch('/api/auth/check-user', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phoneNumber: fullPhone }),
         });
-        const data = await res.json();
-        setPhoneStatus(data.exists ? 'valid' : 'invalid');
+        const checkData = await checkRes.json();
+        if (!checkData?.exists) {
+          setPhoneExists(false);
+          showActionToast(
+            t('auth.errorPhoneNotRegistered'),
+            t('auth.errorPhoneNotRegisteredRegister'),
+            t('auth.createAccount'),
+            () => router.push('/auth/register')
+          );
+          setLoading(false);
+          return;
+        }
+        setPhoneExists(true);
       } catch {
-        setPhoneStatus('idle');
-      }
-    }, 800);
-    return () => { if (phoneCheckTimer.current) clearTimeout(phoneCheckTimer.current); };
-  }, [phone, countryCode, loginMethod]);
-
-  useEffect(() => {
-    const savedRememberMe = localStorage.getItem('rememberMe');
-    const savedPhone = localStorage.getItem('userPhone');
-    const savedEmail = localStorage.getItem('userEmail');
-    const resetPasswordPhone = localStorage.getItem('resetPasswordPhone');
-
-    if (resetPasswordPhone) {
-      const codeMatch = resetPasswordPhone.match(/^(\+\d+)/);
-      if (codeMatch) {
-        const code = codeMatch[1];
-        const phoneNumber = resetPasswordPhone.replace(code, '');
-        setCountryCode(code);
-        setPhone(phoneNumber);
-      } else {
-        setPhone(resetPasswordPhone);
-      }
-      setLoginMethod('phone');
-      toast.success(t('auth.passwordResetSuccess'));
-      localStorage.removeItem('resetPasswordPhone');
-    } else if (savedRememberMe === 'true') {
-      setRememberMe(true);
-      if (savedPhone) {
-        setPhone(savedPhone);
-        setLoginMethod('phone');
-      } else if (savedEmail) {
-        setEmail(savedEmail);
-        setLoginMethod('email');
+        // Proceed if pre-check fails cleanly
       }
     }
-  }, []);
 
-  // Generate email from phone (same logic as registration)
-  const generateEmailFromPhone = (fullPhone: string): string => {
-    // Remove + and spaces: +201014477580 → 201014477580@el7lm.com
-    const cleanPhone = fullPhone.replace(/[\s+]/g, '');
-    const email = `${cleanPhone}@el7lm.com`;
-    console.log(`📧 [Login] Generated email: ${email} from phone: ${fullPhone}`);
-    return email;
-  };
-
-  const getDashboardRoute = (accountType: string | undefined) => {
-    if (!accountType) return '/auth/login';
-
-    // Redirect new users with unknown role to selection page
-    if (accountType === 'unknown') return '/auth/select-role';
-
-    const routes: Record<string, string> = {
-      player: '/dashboard/player',
-      club: '/dashboard/club',
-      agent: '/dashboard/agent',
-      academy: '/dashboard/academy',
-      trainer: '/dashboard/trainer',
-      admin: '/dashboard/admin',
-      marketer: '/dashboard/marketer',
-      parent: '/dashboard/player',
-    };
-    const base = routes[accountType] || '/auth/login';
-
-    // If there's a pending promo code, redirect to bulk-payment with it
-    const pendingPromo = typeof window !== 'undefined' ? localStorage.getItem('pendingPromoCode') : null;
-    if (pendingPromo && ['player', 'club', 'agent', 'academy', 'trainer', 'marketer', 'parent'].includes(accountType)) {
-      return `${base}/bulk-payment?promo=${encodeURIComponent(pendingPromo)}`;
-    }
-
-    return base;
-  };
-
-  // تسجيل الدخول بواسطة Google
-  const handleGoogleSignIn = async () => {
-    setGoogleLoading(true);
-    try {
-      toast.loading(t('auth.loggingInGoogle'), { id: 'google-signin' });
-
-      const result = await signInWithGoogle('player');
-
-      toast.dismiss('google-signin');
-      showWelcomeToast(result.userData.full_name || result.userData.name || '', result.isNewUser);
-
-      const dashboardRoute = getDashboardRoute(result.userData.accountType);
-      setTimeout(() => { window.location.href = dashboardRoute; }, 2200);
-
-    } catch (err: unknown) {
-      console.error('Google Sign-In failed:', err);
-
-      let errorMessage = t('auth.errorGoogleSignIn');
-      if (err instanceof Error) {
-        errorMessage = err.message;
-      }
-
-      toast.error(errorMessage, { id: 'google-signin' });
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
     setLoading(true);
-    setIsLoginAttempt(true);
-    let loginEmail: string = '';
-
     try {
-      if (loginMethod === 'email') {
-        if (!email.trim()) {
-          toast.error(t('auth.errorEnterEmail'));
-          setLoading(false);
-          return;
-        }
-        loginEmail = email.trim();
-      } else {
-        if (!phone.trim()) {
-          toast.error(t('auth.errorEnterPhone'));
-          setLoading(false);
-          return;
-        }
+      const response = await fetch('/api/otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phoneNumber: fullPhone,
+          purpose: 'login',
+          channel: 'whatsapp',
+        }),
+      });
+      const data = await response.json();
 
-        // 🛡️ Security: Validate phone format matches country code BEFORE any action
-        const preCleanPhone = phone.trim().replace(/^0+/, '').replace(/\s+/g, '');
-        const preFormatError = validatePhoneForCountry(preCleanPhone, countryCode);
-        if (preFormatError) {
-          toast.error(`⚠️ ${preFormatError}`);
-          setLoading(false);
-          return;
-        }
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || t('auth.otpSendFailed'));
       }
 
-      const cleanPhone = phone.trim().replace(/^0+/, '').replace(/\s+/g, '');
-      const fullPhone = `${countryCode.trim()}${cleanPhone}`;
-
-      // --- OTP Login Flow via WhatsApp (ChatAman) ---
-      if (useOTP && loginMethod === 'phone') {
-        // Validate phone exists before wasting a WhatsApp message
-        if (phoneStatus === 'checking') {
-          toast.error(t('auth.errorCheckingPhoneWait'));
-          setLoading(false);
-          return;
-        }
-        if (phoneStatus === 'invalid') {
-          toast.error(t('auth.errorPhoneNotRegisteredRegister'));
-          setLoading(false);
-          return;
-        }
-        try {
-          toast.loading(t('auth.selectRoleSendingOtpToast'), { id: 'login' });
-
-          const res = await fetch('/api/otp/send', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              phoneNumber: fullPhone,
-              purpose: 'login',
-              channel: 'whatsapp',
-            }),
-          });
-
-          const data = await res.json();
-
-          if (!res.ok || !data.success) {
-            throw new Error(data.error || t('auth.otpSendFailed'));
-          }
-
-          setOtpPhone(fullPhone);
-          setShowOTPModal(true);
-          toast.success(t('auth.forgotPasswordOtpSent'), { id: 'login' });
-          setLoading(false);
-          return;
-        } catch (error: any) {
-          console.error('Send OTP Error:', error);
-          toast.error(error.message || t('auth.otpSendFailed'), { id: 'login' });
-          setLoading(false);
-          return;
-        }
-      }
-      // -----------------------------------------------
-
-      toast.loading(t('auth.verifying'), { id: 'login' });
-      const firebaseEmail = generateEmailFromPhone(fullPhone);
-
-      // Optional: Check if phone exists (but don't wait for email)
-      console.log(`📧 [Login] Using email: ${firebaseEmail}`);
-
-      // Try to login with generated email
-      const legacyCheck = false; // Skip database check for speed
-      if (legacyCheck) {
-        // رسالة خطأ محسنة مع زر للتسجيل
-        toast.custom((toastData: any) => (
-          <div className={`bg-red-50 dark:bg-red-900/20 border-2 border-red-300 dark:border-red-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${toastData.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? 'rtl' : 'ltr'}>
-            <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 text-2xl">👤</div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-red-800 dark:text-red-200 text-base sm:text-lg mb-1">
-                  {t('auth.errorPhoneNotRegistered')} 📱
-                </h3>
-                <p className="text-red-600 dark:text-red-300 text-sm sm:text-base mb-3">
-                  {t('auth.suggestRegister')}
-                </p>
-                <button
-                  onClick={() => {
-                    toast.dismiss(toastData.id);
-                    router.push('/auth/register');
-                  }}
-                  className="w-full sm:w-auto px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm sm:text-base font-medium transition-colors duration-200 shadow-sm"
-                >
-                  {t('auth.createAccount')}
-                </button>
-              </div>
-              <button
-                onClick={() => toast.dismiss(toastData.id)}
-                className="flex-shrink-0 text-red-400 hover:text-red-600 transition-colors p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                aria-label={t('common.close')}
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-        ), { id: 'login', duration: 8000 });
-        setLoading(false);
-        return;
-      }
-      loginEmail = firebaseEmail;
-
-      if (!password && !useOTP) {
-          toast.error(t('auth.errorEnterPassword'));
-        setLoading(false);
-        return;
-      }
-
-      // Safety check
-      if (useOTP && loginMethod === 'phone') {
-        // Should have returned earlier, but just in case
-        setLoading(false);
-        return;
-      }
-
-      toast.loading(t('auth.loggingIn'), { id: 'login' });
-
-      // Ensure we have a valid email and password
-      if (!loginEmail || (!password && !useOTP)) {
-        toast.error(t('auth.errorIncompleteCredentials'), { id: 'login' });
-        setLoading(false);
-        return;
-      }
-
-      console.log(`[Login Attempt] Method: ${loginMethod}, Email: ${loginEmail}, Password Length: ${password.length}`);
-
-      const result = await login(loginEmail, password);
-
-      // Email verification check bypassed for smoother entry during refined auth phase
-      // ----------------------------------
-
-      if (!result.userData.accountType) {
-        toast.error(t('auth.errorInvalidAccountType'), { id: 'login' });
-        setLoading(false);
-        return;
-      }
-
-      if (rememberMe) {
-        localStorage.setItem('rememberMe', 'true');
-        if (loginMethod === 'email') {
-          localStorage.setItem('userEmail', email);
-        } else {
-          localStorage.setItem('userPhone', phone);
-        }
-      } else {
-        localStorage.removeItem('rememberMe');
-        localStorage.removeItem('userEmail');
-        localStorage.removeItem('userPhone');
-      }
-
-      toast.dismiss('login');
-      showWelcomeToast(result.userData.full_name || result.userData.name || '', false);
-
-      const dashboardRoute = getDashboardRoute(result.userData.accountType);
-      setTimeout(() => { window.location.href = dashboardRoute; }, 2200);
-
+      setPhoneForOTP(fullPhone);
+      setShowOTPModal(true);
     } catch (err: unknown) {
-      console.error('Login failed:', err);
-      let errorMessage = t('auth.errorDefault');
-      let errorIcon = '❌';
-
-      if (err && typeof err === 'object' && 'code' in err) {
-        const error = err as { code: string; message?: string };
-
-        if (error.code === 'auth/user-not-found') {
-          errorIcon = loginMethod === 'email' ? '📧' : '📱';
-          errorMessage = loginMethod === 'email' ? t('auth.errorEmailNotRegistered') : t('auth.errorPhoneNotRegistered');
-
-          // رسالة خطأ محسنة مع زر للتسجيل
-          toast.custom((tCustom: any) => (
-            <div className={`bg-red-50 dark:bg-red-900/20 border-2 border-red-300 dark:border-red-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-              <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 text-2xl">{errorIcon}</div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-red-800 dark:text-red-200 text-base sm:text-lg mb-1">
-                    {errorMessage}
-                  </h3>
-                  <p className="text-red-600 dark:text-red-300 text-sm sm:text-base mb-3">
-                    {t('auth.suggestRegister')}
-                  </p>
-                  <button
-                    onClick={() => {
-                      toast.dismiss(tCustom.id);
-                      router.push('/auth/register');
-                    }}
-                    className="w-full sm:w-auto px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm sm:text-base font-medium transition-colors duration-200 shadow-sm"
-                  >
-                    {t('auth.createAccount')}
-                  </button>
-                </div>
-                <button
-                  onClick={() => toast.dismiss(tCustom.id)}
-                  className="flex-shrink-0 text-red-400 hover:text-red-600 transition-colors p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                  aria-label={t('common.close')}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ), { id: 'login', duration: 8000 });
-        } else if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-          errorIcon = '🔒';
-
-          try {
-            console.log(`[Sync Check] Verifying email: ${loginEmail}`);
-            const verifyResponse = await fetch('/api/auth/verify-and-sync-user', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: loginEmail })
-            });
-
-            console.log(`[Sync Check] Response status: ${verifyResponse.status}`);
-
-            // ⬅️ معالجة الاستجابة حتى لو كانت status غير 200
-            const verifyData = await verifyResponse.json().catch(() => ({}));
-            console.log('[Sync Check] Response data:', verifyData);
-
-            // إذا وُجد المستخدم لكن بإيميل Firebase Auth مختلف (مثلاً: سجّل بهاتف لكن أدخل Gmail)
-            if (
-              verifyData.existsInAuth &&
-              verifyData.firebaseEmail &&
-              verifyData.firebaseEmail !== loginEmail &&
-              verifyData.hasPassword
-            ) {
-              try {
-                toast.loading(t('auth.verifying'), { id: 'login' });
-                const retryResult = await login(verifyData.firebaseEmail, password);
-                toast.dismiss('login');
-                if (rememberMe) {
-                  localStorage.setItem('rememberMe', 'true');
-                  if (loginMethod === 'email') localStorage.setItem('userEmail', email);
-                }
-                showWelcomeToast(retryResult.userData.full_name || retryResult.userData.name || '', false);
-                const dashboardRoute = getDashboardRoute(retryResult.userData.accountType);
-                setTimeout(() => { window.location.href = dashboardRoute; }, 2200);
-                setLoading(false);
-                return;
-              } catch (_retryErr) {
-                // تابع لعرض رسالة خطأ كلمة المرور
-              }
-            }
-
-            if (verifyData.needsSync) {
-              errorMessage = t('auth.errorNeedsSync');
-
-              // رسالة خطأ محسنة مع زر "نسيت كلمة المرور" واضح
-              toast.custom((tCustom: any) => (
-                <div className={`bg-yellow-50 dark:bg-yellow-900/20 border-2 border-yellow-300 dark:border-yellow-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-                  <div className="flex items-start gap-3">
-                    <div className="flex-shrink-0 text-2xl">⚠️</div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-yellow-800 dark:text-yellow-200 text-base sm:text-lg mb-2">
-                        {errorMessage}
-                      </h3>
-                      <p className="text-yellow-600 dark:text-yellow-300 text-sm sm:text-base mb-4">
-                        {t('auth.suggestSync')}
-                      </p>
-                      <button
-                        onClick={() => {
-                          toast.dismiss(tCustom.id);
-                          router.push('/auth/forgot-password');
-                        }}
-                        className="w-full px-4 py-2.5 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg text-sm sm:text-base font-semibold transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-[1.02] flex items-center justify-center gap-2"
-                      >
-                        <Lock className="w-4 h-4" />
-                        {t('auth.btnSync')}
-                      </button>
-                    </div>
-                    <button
-                      onClick={() => toast.dismiss(tCustom.id)}
-                      className="flex-shrink-0 text-yellow-400 hover:text-yellow-600 transition-colors text-lg font-bold p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                      aria-label={t('auth.hidePassword')}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-              ), { id: 'login', duration: 12000 });
-              setLoading(false);
-              return;
-            } else if (verifyData.existsInAuth && !verifyData.hasPassword && verifyData.hasGoogle) {
-              // ⬅️ مستخدم سجل بـ Google ويحاول الدخول بكلمة مرور
-              toast.custom((tCustom: any) => (
-                <div className={`bg-indigo-50 dark:bg-indigo-900/20 border-2 border-indigo-300 dark:border-indigo-700 rounded-lg p-5 shadow-xl max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-                  <div className="flex items-start gap-4">
-                    <div className="flex-shrink-0 text-3xl">🌐</div>
-                    <div className="flex-1">
-                      <h3 className="font-bold text-indigo-900 dark:text-indigo-100 text-lg mb-2">{t('auth.loginGoogleTitle')}</h3>
-                      <p className="text-indigo-700 dark:text-indigo-300 text-sm mb-4 leading-relaxed">
-                        {t('auth.loginGoogleDesc')}
-                      </p>
-                      <button
-                        onClick={() => {
-                          toast.dismiss(tCustom.id);
-                          handleGoogleSignIn();
-                        }}
-                        className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-base font-bold transition-all shadow-md flex items-center justify-center gap-3"
-                      >
-                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                           <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                           <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                           <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                           <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                        </svg>
-                        {t('auth.loginGoogleBtn')}
-                      </button>
-                    </div>
-                    <button onClick={() => toast.dismiss(tCustom.id)} className="text-indigo-300 hover:text-indigo-500 transition-colors p-1">✕</button>
-                  </div>
-                </div>
-              ), { id: 'login', duration: 15000 });
-              setLoading(false);
-              return;
-            } else if (verifyData.existsInFirestore === false) {
-              // ⬅️ قد يكون رمز البلد خاطئاً (مثلاً: اكتشاف اليونان بدلاً من مصر)
-              // نحاول البحث بالرقم الخام بدون رمز البلد
-              if (loginMethod === 'phone') {
-                try {
-                  const rawPhone = phone.trim(); // رقم المستخدم كما أدخله (مثلاً: 01017799580)
-                  const phoneRes = await fetch('/api/auth/check-user', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phoneNumber: rawPhone }),
-                  });
-                  const phoneData = await phoneRes.json();
-                  if (phoneData.exists && phoneData.email) {
-                    // وجدنا الحساب الحقيقي — نعيد المحاولة بالبريد الصحيح
-                    toast.loading(t('auth.checkingPhone'), { id: 'login' });
-                    const retryResult = await login(phoneData.email, password);
-                    toast.dismiss('login');
-                    if (rememberMe) {
-                      localStorage.setItem('rememberMe', 'true');
-                      localStorage.setItem('userPhone', phone);
-                    }
-                    showWelcomeToast(retryResult.userData.full_name || retryResult.userData.name || '', false);
-                    const dashboardRoute = getDashboardRoute(retryResult.userData.accountType);
-                    setTimeout(() => { window.location.href = dashboardRoute; }, 2200);
-                    setLoading(false);
-                    return;
-                  }
-                } catch (_retryErr) {
-                  // إذا فشلت إعادة المحاولة، نكمل لعرض رسالة خطأ كلمة المرور
-                }
-              }
-
-              // ⬅️ المستخدم غير موجود في قاعدة البيانات
-              errorMessage = loginMethod === 'phone' ? t('auth.errorPhoneNotRegistered') : t('auth.errorEmailNotRegistered');
-
-              // رسالة خطأ محسنة مع زر للتسجيل
-              toast.custom((tCustom: any) => (
-                <div className={`bg-red-50 dark:bg-red-900/20 border-2 border-red-300 dark:border-red-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-                  <div className="flex items-start gap-3">
-                    <div className="flex-shrink-0 text-2xl">👤</div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-red-800 dark:text-red-200 text-base sm:text-lg mb-1">
-                        {errorMessage}
-                      </h3>
-                      <p className="text-red-600 dark:text-red-300 text-sm sm:text-base mb-3">
-                        {t('auth.suggestRegister')}
-                      </p>
-                      <button
-                        onClick={() => {
-                          toast.dismiss(tCustom.id);
-                          router.push('/auth/register');
-                        }}
-                        className="w-full sm:w-auto px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm sm:text-base font-medium transition-colors duration-200 shadow-sm"
-                      >
-                        {t('auth.createAccount')}
-                      </button>
-                    </div>
-                    <button
-                      onClick={() => toast.dismiss(tCustom.id)}
-                      className="flex-shrink-0 text-red-400 hover:text-red-600 transition-colors p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                      aria-label={t('auth.hidePassword')}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-              ), { id: 'login', duration: 8000 });
-              setLoading(false);
-              return;
-            } else {
-              console.log('[Sync Check] User does not need sync. Showing wrong password message.');
-            }
-          } catch (verifyError) {
-            console.error('[Sync Check] Error during verification fetch:', verifyError);
-          }
-
-          errorMessage = t('auth.errorWrongPassword');
-
-          // رسالة خطأ محسنة مع زر "نسيت كلمة المرور" واضح
-          toast.custom((tCustom: any) => (
-            <div className={`bg-red-50 dark:bg-red-900/20 border-2 border-red-300 dark:border-red-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-              <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 text-2xl">{errorIcon}</div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-red-800 dark:text-red-200 text-base sm:text-lg mb-2">
-                    {errorMessage}
-                  </h3>
-                  <p className="text-red-600 dark:text-red-300 text-sm sm:text-base mb-4">
-                    {t('auth.suggestForgotPassword')}
-                  </p>
-                  <button
-                    onClick={() => {
-                      toast.dismiss(tCustom.id);
-                      router.push('/auth/forgot-password');
-                    }}
-                    className="w-full px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm sm:text-base font-semibold transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-[1.02] flex items-center justify-center gap-2"
-                  >
-                    <Lock className="w-4 h-4" />
-                    {t('auth.forgotPassword')}
-                  </button>
-                </div>
-                <button
-                  onClick={() => toast.dismiss(tCustom.id)}
-                  className="flex-shrink-0 text-red-400 hover:text-red-600 transition-colors text-lg font-bold p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                  aria-label={t('auth.hidePassword')}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ), { id: 'login', duration: 10000 });
-        } else if (error.code === 'auth/too-many-requests') {
-          errorIcon = '⏱️';
-          errorMessage = t('auth.errorTooManyAttempts');
-
-          toast.custom((tCustom: any) => (
-            <div className={`bg-orange-50 dark:bg-orange-900/20 border-2 border-orange-300 dark:border-orange-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-              <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 text-2xl">{errorIcon}</div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-orange-800 dark:text-orange-200 text-base sm:text-lg mb-1">
-                    {errorMessage}
-                  </h3>
-                  <p className="text-orange-600 dark:text-orange-300 text-sm sm:text-base">
-                    {t('auth.suggestWait')}
-                  </p>
-                </div>
-                <button
-                  onClick={() => toast.dismiss(tCustom.id)}
-                  className="flex-shrink-0 text-orange-400 hover:text-orange-600 transition-colors p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                  aria-label={t('auth.hidePassword')}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ), { id: 'login', duration: 6000 });
-        } else if (error.code === 'auth/network-request-failed') {
-          errorIcon = '🌐';
-          errorMessage = t('auth.errorNetwork');
-
-          toast.custom((tCustom: any) => (
-            <div className={`bg-blue-50 dark:bg-blue-900/20 border-2 border-blue-300 dark:border-blue-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-              <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 text-2xl">{errorIcon}</div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-blue-800 dark:text-blue-200 text-base sm:text-lg mb-1">
-                    {errorMessage}
-                  </h3>
-                  <p className="text-blue-600 dark:text-blue-300 text-sm sm:text-base">
-                    {t('auth.suggestCheckNetwork')}
-                  </p>
-                </div>
-                <button
-                  onClick={() => toast.dismiss(tCustom.id)}
-                  className="flex-shrink-0 text-blue-400 hover:text-blue-600 transition-colors p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                  aria-label={t('auth.hidePassword')}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ), { id: 'login', duration: 6000 });
-        } else if (error.code === 'auth/user-disabled') {
-          errorIcon = '🚫';
-          errorMessage = t('auth.errorAccountDisabled');
-
-          toast.custom((tCustom: any) => (
-            <div className={`bg-gray-50 dark:bg-gray-900/20 border-2 border-gray-300 dark:border-gray-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-              <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 text-2xl">{errorIcon}</div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-gray-800 dark:text-gray-200 text-base sm:text-lg mb-1">
-                    {errorMessage}
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-300 text-sm sm:text-base">
-                    {t('auth.suggestContactSupport')}
-                  </p>
-                </div>
-                <button
-                  onClick={() => toast.dismiss(tCustom.id)}
-                  className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                  aria-label={t('auth.hidePassword')}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ), { id: 'login', duration: 6000 });
-        } else {
-          toast.custom((tCustom: any) => (
-            <div className={`bg-red-50 dark:bg-red-900/20 border-2 border-red-300 dark:border-red-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-              <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 text-2xl">{errorIcon}</div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-red-800 dark:text-red-200 text-base sm:text-lg mb-1">
-                    {errorMessage}
-                  </h3>
-                  <p className="text-red-600 dark:text-red-300 text-sm sm:text-base">
-                    {t('auth.suggestDefault')}
-                  </p>
-                </div>
-                <button
-                  onClick={() => toast.dismiss(tCustom.id)}
-                  className="flex-shrink-0 text-red-400 hover:text-red-600 transition-colors p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                  aria-label={t('auth.hidePassword')}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ), { id: 'login', duration: 6000 });
-        }
-      } else if (err instanceof Error && err.message) {
-        // معالجة الأخطاء العادية (مثل أخطاء حالة الحساب)
-        errorMessage = err.message;
-        errorIcon = '⚠️';
-
-        // عرض رسالة الخطأ في toast
-        toast.custom((tCustom: any) => (
-          <div className={`bg-red-50 dark:bg-red-900/20 border-2 border-red-300 dark:border-red-700 rounded-lg p-4 shadow-lg max-w-md w-full mx-auto transition-all ${tCustom.visible ? 'animate-in slide-in-from-top-5' : 'animate-out slide-out-to-top-5'}`} dir={isRTL ? "rtl" : "ltr"}>
-            <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 text-2xl">{errorIcon}</div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-red-800 dark:text-red-200 text-base sm:text-lg mb-1 whitespace-pre-line">
-                  {errorMessage}
-                </h3>
-                <p className="text-red-600 dark:text-red-300 text-sm sm:text-base mb-3">
-                  {t('auth.errorAccountIssue')}
-                </p>
-                <button
-                  onClick={() => {
-                    toast.dismiss(tCustom.id);
-                    router.push('/support');
-                  }}
-                  className="w-full sm:w-auto px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm sm:text-base font-medium transition-colors duration-200 shadow-sm"
-                >
-                  {t('auth.suggestSupportPage')}
-                </button>
-              </div>
-              <button
-                onClick={() => toast.dismiss(tCustom.id)}
-                className="flex-shrink-0 text-red-400 hover:text-red-600 transition-colors p-2 -m-2 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                aria-label={t('auth.hidePassword')}
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-        ), { id: 'login', duration: 10000 });
-      }
+      const msg = err instanceof Error ? err.message : t('auth.otpSendFailed');
+      toast.error(msg);
+    } finally {
       setLoading(false);
     }
   };
 
-  // Redirect to dashboard if user is already logged in
-  // 🛡️ Security: show choices instead of auto-redirecting to prevent accidental bypass
-  useEffect(() => {
-    // We only auto-redirect if NOT in a login attempt and NOT in the middle of loading
-  }, [user, userData, authLoading, router, isLoginAttempt]);
+  const handleOTPVerify = async (otp: string) => {
+    isLoginAttemptRef.current = true;
+    setLoading(true);
+    try {
+      const cleanPhoneForOTP = phoneForOTP.replace(/\D/g, '').replace(/^0+/, '');
+      const phonePayload = phoneForOTP.startsWith('+')
+        ? `+${cleanPhoneForOTP}`
+        : phoneForOTP;
+
+      const response = await fetch('/api/auth/otp-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phoneNumber: phonePayload,
+          otp,
+        }),
+      });
+      const result = await response.json();
+
+      if (!result.success) {
+        throw new Error(result.error || t('auth.otpVerificationFailed'));
+      }
+
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('otp_firebase_uid', result.uid);
+        sessionStorage.setItem('otp_account_type', result.accountType || 'player');
+      }
+
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: result.authEmail,
+        password: result.authPassword,
+      });
+
+      if (signInError) {
+        throw new Error(signInError.message || t('auth.loginFailed'));
+      }
+
+      try {
+        if (formData.rememberMe) {
+          localStorage.setItem('rememberMe', 'true');
+          localStorage.setItem('userPhone', phonePayload);
+          localStorage.removeItem('userEmail');
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
+      setShowOTPModal(false);
+      toast.success(
+        `${t('auth.toastGreeting')} ${result.userName || ''}`.trim() +
+          ` — ${t('auth.toastWelcomeBack')}`
+      );
+      router.replace(getDashboardRoute(result.accountType));
+    } catch (err: unknown) {
+      isLoginAttemptRef.current = false;
+      const msg = err instanceof Error ? err.message : t('auth.otpVerificationFailed');
+      toast.error(msg);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLoginFailure = async (error: unknown, emailToUse: string) => {
+    const errMsg = error instanceof Error ? error.message : '';
+    const errCode =
+      (error as { code?: string })?.code || '';
+
+    const isInvalidCreds =
+      errCode.includes('invalid-credential') ||
+      errCode.includes('wrong-password') ||
+      errCode.includes('user-not-found') ||
+      errMsg.includes('Invalid login credentials') ||
+      errMsg.includes('INVALID_LOGIN_CREDENTIALS');
+
+    if (isInvalidCreds) {
+      try {
+        const syncRes = await fetch('/api/auth/verify-and-sync-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailToUse }),
+        });
+        const syncData = await syncRes.json();
+
+        if (syncData?.needsSync) {
+          showActionToast(
+            t('auth.errorNeedsSync'),
+            t('auth.suggestSync'),
+            t('auth.btnSync'),
+            () => router.push('/auth/forgot-password')
+          );
+          return;
+        }
+
+        if (syncData?.hasGoogle && !syncData?.hasPassword) {
+          showActionToast(
+            t('auth.loginGoogleTitle'),
+            t('auth.loginGoogleDesc'),
+            t('auth.loginGoogleBtn'),
+            () => handleGoogleSignIn(),
+            'info',
+            9000
+          );
+          return;
+        }
+
+        // Legacy fallback using raw phone without country dial code
+        if (loginMethod === 'phone' && syncData?.existsInFirestore === false) {
+          try {
+            const rawEmail = generateEmailFromPhone(formData.phone.trim());
+            if (rawEmail !== emailToUse) {
+              const res = await login(rawEmail, formData.password);
+              toast.success(t('auth.toastWelcomeBack'));
+              router.replace(getDashboardRoute(res.userData?.accountType));
+              return;
+            }
+          } catch {
+            // Fall through to standard wrong-password message
+          }
+        }
+      } catch {
+        // Ignore sync check failures
+      }
+
+      if (phoneExists === false && loginMethod === 'phone') {
+        showActionToast(
+          t('auth.errorPhoneNotRegistered'),
+          t('auth.suggestRegister'),
+          t('auth.createAccount'),
+          () => router.push('/auth/register')
+        );
+        return;
+      }
+
+      showActionToast(
+        t('auth.errorWrongPassword'),
+        t('auth.suggestForgotPassword'),
+        t('auth.forgotPassword'),
+        () => router.push('/auth/forgot-password')
+      );
+      return;
+    }
+
+    if (errCode.includes('too-many-requests') || errMsg.toLowerCase().includes('rate')) {
+      toast.error(t('auth.errorTooManyAttempts'));
+      return;
+    }
+
+    if (errCode.includes('network') || errMsg.toLowerCase().includes('network')) {
+      toast.error(t('auth.errorNetwork'));
+      return;
+    }
+
+    if (errCode.includes('user-disabled') || errMsg.toLowerCase().includes('disabled')) {
+      showActionToast(
+        t('auth.errorAccountDisabled'),
+        t('auth.suggestContactSupport'),
+        t('auth.suggestSupportPage'),
+        () => router.push('/support')
+      );
+      return;
+    }
+
+    toast.error(errMsg || t('auth.errorDefault'));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (loginMethod === 'phone' && useOTP) {
+      await handleSendOTP();
+      return;
+    }
+
+    if (loginMethod === 'email' && !formData.email.trim()) {
+      toast.error(t('auth.errorEnterEmail'));
+      return;
+    }
+
+    if (loginMethod === 'phone') {
+      if (!formData.phone.trim()) {
+        toast.error(t('auth.errorEnterPhone'));
+        return;
+      }
+      if (phoneFormatError) {
+        toast.error(phoneFormatError);
+        return;
+      }
+    }
+
+    if (!formData.password) {
+      toast.error(t('auth.errorEnterPassword'));
+      return;
+    }
+
+    setLoading(true);
+    isLoginAttemptRef.current = true;
+
+    let emailToUse = '';
+    try {
+      if (loginMethod === 'email') {
+        emailToUse = formData.email.trim();
+      } else {
+        const { fullPhone } = getCleanFullPhone();
+        emailToUse = generateEmailFromPhone(fullPhone);
+      }
+
+      try {
+        sessionStorage.removeItem('otp_firebase_uid');
+        if (formData.rememberMe) {
+          localStorage.setItem('rememberMe', 'true');
+          if (loginMethod === 'phone') {
+            localStorage.setItem('userPhone', getCleanFullPhone().fullPhone);
+            localStorage.removeItem('userEmail');
+          } else {
+            localStorage.setItem('userEmail', emailToUse);
+            localStorage.removeItem('userPhone');
+          }
+        } else {
+          localStorage.removeItem('rememberMe');
+          localStorage.removeItem('userPhone');
+          localStorage.removeItem('userEmail');
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
+      const result = await login(emailToUse, formData.password);
+      toast.success(
+        `${t('auth.toastGreeting')} ${result.userData?.name || ''} — ${t('auth.toastWelcomeBack')}`
+      );
+      router.replace(getDashboardRoute(result.userData?.accountType));
+    } catch (err: unknown) {
+      isLoginAttemptRef.current = false;
+      await handleLoginFailure(err, emailToUse);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    isLoginAttemptRef.current = true;
+    try {
+      const result = await signInWithGoogle('player');
+      if (result?.user) {
+        router.replace(getDashboardRoute(result.userData?.accountType));
+      }
+    } catch (err: unknown) {
+      isLoginAttemptRef.current = false;
+      const msg = err instanceof Error ? err.message : t('auth.errorGoogleSignIn');
+      toast.error(msg);
+      setGoogleLoading(false);
+    }
+  };
 
   if (authLoading) {
+    return <AuthLoadingScreen isRTL={isRTL} />;
+  }
+
+  if (user && userData && !isLoginAttemptRef.current && !showOTPModal) {
     return (
-      <div className="flex justify-center items-center min-h-screen bg-[#f7f7f8]" dir="rtl">
-        <Loader2 className="w-8 h-8 text-slate-400 animate-spin" />
-      </div>
+      <AlreadyLoggedInCard
+        title={t('auth.alreadyLoggedIn')}
+        subtitle={userData.name || user.email || ''}
+        primaryLabel={t('auth.goToDashboard')}
+        secondaryLabel={t('auth.logoutAndSwitch')}
+        onPrimary={() => router.replace(getDashboardRoute(userData.accountType))}
+        onSecondary={async () => {
+          await logout();
+          toast.success(t('auth.logoutAndSwitch'));
+        }}
+        isRTL={isRTL}
+      />
     );
   }
 
-  // 🛡️ Already Logged In Case — prevent automatic bypass
-  if (user && userData && !isLoginAttempt) {
-    const dashRoute = getDashboardRoute(userData.accountType);
-    return (
-      <div className="min-h-screen bg-[#f7f7f8] flex flex-col items-center justify-center px-4 font-cairo" dir={isRTL ? "rtl" : "ltr"}>
-        <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-7 text-center">
-          <div className="w-16 h-16 rounded-full bg-slate-900 flex items-center justify-center mx-auto mb-4 font-inter text-white">
-            <span className="text-3xl">👤</span>
-          </div>
-          <h2 className="text-lg font-bold text-slate-900 mb-1">{t('auth.alreadyLoggedIn')}</h2>
-          <p className="text-sm text-slate-500 mb-6">
-            {userData.full_name || userData.name ? `${t('auth.toastGreeting')} ${userData.full_name || userData.name}` : t('auth.toastWelcome')}
-          </p>
-          <button
-            onClick={() => router.replace(dashRoute)}
-            className="w-full h-11 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-lg transition-colors mb-3"
-          >
-            {t('auth.goToDashboard')}
-          </button>
-          <button
-            onClick={async () => {
-              await logout();
-              window.location.reload();
-            }}
-            className="w-full h-11 border border-slate-200 hover:bg-slate-50 text-slate-600 text-sm font-medium rounded-lg transition-colors"
-          >
-            {t('auth.logoutAndSwitch')}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const phoneStatusState = phoneExists === true
+    ? 'valid'
+    : phoneExists === false || phoneFormatError
+      ? 'invalid'
+      : checkingPhone
+        ? 'checking'
+        : 'idle';
+
+  const phoneFeedback = (() => {
+    if (checkingPhone) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-slate-500">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          {t('auth.checkingPhone')}
+        </span>
+      );
+    }
+    if (phoneFormatError) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-rose-600 font-medium">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          {phoneFormatError}
+        </span>
+      );
+    }
+    if (phoneExists === true) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-emerald-600 font-medium">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          {t('auth.phoneRegistered')}
+        </span>
+      );
+    }
+    if (phoneExists === false) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-rose-600 font-medium">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          {t('auth.phoneNotRegistered')} —{' '}
+          <Link href="/auth/register" className="underline font-bold hover:text-rose-700">
+            {t('auth.createAccount')}
+          </Link>
+        </span>
+      );
+    }
+    return null;
+  })();
+
+  const logoSrc = branding?.logoUrl || '/assets/img/logo-emblem.png';
 
   return (
-    <div className="min-h-screen bg-[#f7f7f8] flex flex-col items-center justify-center p-4 font-cairo relative" dir={isRTL ? "rtl" : "ltr"}>
-      <Toaster position="top-center" dir={isRTL ? "rtl" : "ltr"} richColors />
-
-
-
-      {/* OTP Modal */}
-      {showOTPModal && (
-        <WhatsAppOTPVerification
-          phoneNumber={otpPhone}
-          isOpen={showOTPModal}
-          onVerificationSuccess={handleWhatsAppOTPSuccess}
-          onVerificationFailed={(err) => toast.error(err)}
-          onClose={() => setShowOTPModal(false)}
-          onOTPVerify={handleVerifyOTP}
-          title={t('auth.otpTitle')}
-          subtitle={t('auth.otpSubtitle')}
-        />
-      )}
-
-      {/* Card */}
-      <div className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
-
-        {/* Logo & Language Switcher Row */}
-        <div className="flex justify-between items-center mb-6">
-          <div className="w-10 h-10 rounded-xl overflow-hidden relative flex items-center justify-center bg-slate-100">
-            {branding?.logoUrl ? (
-              <Image src={branding.logoUrl} alt={branding.siteName || 'El7lm'} fill className="object-contain p-1.5" />
-            ) : (
-              <Star className="w-6 h-6 text-slate-700 fill-slate-700" />
-            )}
+    <>
+      <AuthShell
+        branding={branding}
+        title={t('common.login')}
+        subtitle={t('auth.welcomeBack')}
+        isRTL={isRTL}
+        asideBadge={t('auth.asideBadge')}
+        asideTitle={t('auth.welcomeBack')}
+        asideDescription={t('auth.asideLoginDesc')}
+        asidePoints={[t('auth.asidePoint1'), t('auth.asidePoint2'), t('auth.asidePoint3')]}
+        footer={
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <Link href="/terms" className="hover:text-slate-700 transition-colors">
+              {t('auth.terms')}
+            </Link>
+            <span className="text-slate-300">·</span>
+            <Link href="/privacy" className="hover:text-slate-700 transition-colors">
+              {t('auth.privacy')}
+            </Link>
+            <span className="text-slate-300">·</span>
+            <Link href="/support" className="hover:text-slate-700 transition-colors">
+              {t('auth.support')}
+            </Link>
           </div>
+        }
+      >
+        {/* Top bar: mobile brand + language switcher */}
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <Link href="/" className="inline-flex items-center gap-2.5 lg:hidden">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden p-1.5">
+              <Image
+                src={logoSrc}
+                alt={branding?.siteName || 'El7lm'}
+                width={28}
+                height={28}
+                className="object-contain w-full h-full"
+              />
+            </div>
+            <span className="text-sm font-bold text-slate-900">
+              {branding?.siteName || 'El7lm'}
+            </span>
+          </Link>
+          <div className="hidden lg:block" />
           <LanguageSwitcher variant="light" />
         </div>
 
         {/* Heading */}
-        <div className="flex flex-col items-center mb-7 text-center">
-          <h1 className="text-xl font-bold text-slate-900">{t('common.login')}</h1>
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            {t('common.login')}
+          </h1>
           <p className="text-sm text-slate-500 mt-1">{t('auth.welcomeBack')}</p>
         </div>
 
-        {/* Google */}
+        {/* Google Sign-In */}
         <button
           type="button"
           onClick={handleGoogleSignIn}
           disabled={googleLoading || loading}
-          className="w-full h-10 sm:h-11 flex items-center justify-center gap-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mb-5"
+          className="w-full h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50"
         >
           {googleLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
           ) : (
             <>
-              <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-              </svg>
+              <GoogleMark className="w-4 h-4 shrink-0" />
               <span>{t('auth.loginWithGoogle')}</span>
             </>
           )}
         </button>
 
         {/* Divider */}
-        <div className="flex items-center gap-3 mb-5">
+        <div className="relative my-5 flex items-center">
           <div className="flex-1 h-px bg-slate-200" />
-          <span className="text-xs text-slate-400">{t('auth.or')}</span>
+          <span className="px-3 text-xs font-medium text-slate-400">{t('auth.or')}</span>
           <div className="flex-1 h-px bg-slate-200" />
         </div>
 
-        {/* Method tabs */}
-        <div className="flex rounded-lg border border-slate-200 overflow-hidden mb-5 bg-slate-50 p-1 gap-1">
+        {/* Login Method Switcher */}
+        <div
+          className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70 mb-5"
+          role="tablist"
+        >
           <button
             type="button"
-            onClick={() => { setLoginMethod('phone'); setPhoneStatus('idle'); }}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-sm rounded-md transition-all ${
+            role="tab"
+            aria-selected={loginMethod === 'phone'}
+            onClick={() => setLoginMethod('phone')}
+            className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
               loginMethod === 'phone'
-                ? 'bg-slate-900 text-white font-semibold shadow-sm'
-                : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100/50'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Phone className="w-3.5 h-3.5" />
-            {t('auth.phone')}
+            <Phone className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('auth.phone')}</span>
           </button>
           <button
             type="button"
-            onClick={() => { setLoginMethod('email'); setPhoneStatus('idle'); }}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-sm rounded-md transition-all ${
+            role="tab"
+            aria-selected={loginMethod === 'email'}
+            onClick={() => setLoginMethod('email')}
+            className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
               loginMethod === 'email'
-                ? 'bg-slate-900 text-white font-semibold shadow-sm'
-                : 'text-slate-500 hover:text-slate-700 hover:bg-slate-100/50'
+                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            <Mail className="w-3.5 h-3.5" />
-            {t('auth.email')}
+            <Mail className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('auth.email')}</span>
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleLogin} className="space-y-4">
-
+        <form onSubmit={handleSubmit} className="space-y-4">
           {loginMethod === 'phone' ? (
             <>
-              {/* Phone field */}
+              <PhoneInputGroup
+                label={t('auth.phoneNumber')}
+                countryCode={countryCode}
+                onCountryChange={(code) => {
+                  setCountryCode(code);
+                  setPhoneExists(null);
+                  setPhoneFormatError(null);
+                }}
+                phone={formData.phone}
+                onPhoneChange={(val) => setFormData((prev) => ({ ...prev, phone: val }))}
+                locale={locale}
+                statusState={phoneStatusState}
+                feedback={phoneFeedback}
+              />
+
+              {/* Verification Mode Selector (OTP vs Password) */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">{t('auth.phoneNumber')}</label>
-                <div className="flex gap-2">
-                  <select
-                    value={countryCode}
-                    onChange={(e) => setCountryCode(e.target.value)}
-                    className="w-24 sm:w-28 h-10 sm:h-11 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-700 px-2 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all"
-                  >
-                    {countries.map((c) => (
-                      <option key={c.code} value={c.code}>{c.code} {getTranslatedCountryName(c.code, locale)}</option>
-                    ))}
-                  </select>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
-                    placeholder="501234567"
-                    dir="ltr"
-                    required
-                    className={`flex-1 h-10 sm:h-11 rounded-lg border bg-white px-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:border-transparent transition-all ${
-                      phoneStatus === 'valid'
-                        ? 'border-green-400 focus:ring-green-500'
-                        : phoneStatus === 'invalid'
-                        ? 'border-red-400 focus:ring-red-400'
-                        : 'border-slate-200 focus:ring-slate-900'
+                <p className="text-[13px] font-semibold text-slate-700 mb-1.5">
+                  {t('auth.authMethodTitle')}
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setUseOTP(true)}
+                    className={`min-h-[64px] px-3 py-2.5 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
+                      useOTP
+                        ? 'border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600/20'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
                     }`}
-                  />
-                </div>
-                {/* Phone validation feedback */}
-                <div className="mt-1.5 min-h-[1rem]">
-                  {phoneFormatError && (
-                    <span className="text-xs text-orange-600 font-medium">⚠️ {phoneFormatError}</span>
-                  )}
-                  {!phoneFormatError && phoneStatus === 'checking' && (
-                    <span className="flex items-center gap-1 text-xs text-slate-400">
-                      <Loader2 className="w-3 h-3 animate-spin" /> {t('auth.checkingPhone')}
-                    </span>
-                  )}
-                  {!phoneFormatError && phoneStatus === 'valid' && (
-                    <span className="text-xs text-green-600 font-medium">✓ {t('auth.phoneRegistered')}</span>
-                  )}
-                  {!phoneFormatError && phoneStatus === 'invalid' && (
-                    <span className="text-xs text-red-500">
-                      ✗ {t('auth.phoneNotRegistered')} —{' '}
-                      <button
-                        type="button"
-                        onClick={() => router.push('/auth/register')}
-                        className="underline hover:text-red-700 transition-colors"
-                      >
-                        {t('auth.createAccount')}
-                      </button>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Verification Method Selection Cards */}
-              <div className="grid grid-cols-2 gap-2.5 mt-3 mb-4">
-                {/* WhatsApp OTP Card */}
-                <button
-                  type="button"
-                  onClick={() => setUseOTP(true)}
-                  className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border-2 transition-all hover:scale-[1.01] ${
-                    useOTP
-                      ? 'border-emerald-500 bg-emerald-50/30 text-emerald-800'
-                      : 'border-slate-200 bg-white hover:border-slate-400 text-slate-600'
-                  }`}
-                >
-                  <svg
-                    className={`w-5 h-5 mb-1.5 ${useOTP ? 'fill-emerald-600 text-emerald-600' : 'fill-slate-400 text-slate-400'}`}
-                    viewBox="0 0 24 24"
                   >
-                    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.003 5.219 5.221 0 11.64 0 14.755.001 17.67 1.21 19.87 3.412c2.202 2.2 3.41 5.114 3.411 8.23 0 6.422-5.218 11.64-11.637 11.64-1.994-.001-3.957-.515-5.694-1.492L0 24zm6.59-4.846c1.6.95 3.197 1.451 4.985 1.452 5.378 0 9.754-4.374 9.756-9.754a9.71 9.71 0 0 0-2.848-6.895A9.711 9.711 0 0 0 11.64 1.887c-5.38 0-9.755 4.377-9.757 9.756-.001 1.774.462 3.51 1.342 5.043l-.97 3.546 3.633-.953zm11.238-6.195c-.3-.15-1.774-.875-2.046-.974-.272-.1-.47-.15-.668.15-.198.3-.768.974-.942 1.173-.173.2-.347.225-.648.075-.3-.15-1.263-.465-2.403-1.485-.888-.79-1.487-1.77-1.661-2.07-.174-.3-.019-.462.13-.61.135-.133.3-.35.45-.525.15-.175.2-.3.3-.5.1-.2.05-.375-.025-.525-.075-.15-.668-1.61-.915-2.205-.24-.58-.48-.5-.668-.51-.173-.01-.371-.01-.57-.01-.197 0-.52.075-.792.375-.272.3-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.2 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.774-.725 2.02-.1425.247-.699.247-1.299.173-1.425-.073-.125-.27-.2-.57-.35z"/>
-                  </svg>
-                  <span className="text-xs sm:text-sm font-semibold">{t('auth.loginWithOTP')}</span>
-                </button>
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                        useOTP
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      <WhatsAppMark className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <span
+                        className={`block text-xs font-bold truncate ${
+                          useOTP ? 'text-emerald-950' : 'text-slate-800'
+                        }`}
+                      >
+                        WhatsApp OTP
+                      </span>
+                      <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                        {t('auth.otpMethodDesc')}
+                      </span>
+                    </div>
+                  </button>
 
-                {/* Password Card */}
-                <button
-                  type="button"
-                  onClick={() => setUseOTP(false)}
-                  className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border-2 transition-all hover:scale-[1.01] ${
-                    !useOTP
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-white hover:border-slate-400 text-slate-600'
-                  }`}
-                >
-                  <Lock className={`w-5 h-5 mb-1.5 ${!useOTP ? 'text-white' : 'text-slate-400'}`} />
-                  <span className="text-xs sm:text-sm font-semibold">{t('auth.passwordLabel')}</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setUseOTP(false)}
+                    className={`min-h-[64px] px-3 py-2.5 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
+                      !useOTP
+                        ? 'border-[#0b1426] bg-slate-50 ring-1 ring-[#0b1426]/15'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                        !useOTP
+                          ? 'bg-[#0b1426] text-white'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <span
+                        className={`block text-xs font-bold truncate ${
+                          !useOTP ? 'text-slate-900' : 'text-slate-800'
+                        }`}
+                      >
+                        {t('auth.passwordMethodTitle')}
+                      </span>
+                      <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
+                        {t('auth.passwordMethodDesc')}
+                      </span>
+                    </div>
+                  </button>
+                </div>
               </div>
             </>
           ) : (
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">{t('auth.emailLabel')}</label>
+              <label
+                htmlFor="login-email"
+                className="block text-[13px] font-semibold text-slate-700 mb-1.5"
+              >
+                {t('auth.emailLabel')}
+              </label>
               <input
+                id="login-email"
                 type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
                 dir="ltr"
+                value={formData.email}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, email: e.target.value }))
+                }
+                placeholder="name@example.com"
                 required
-                className="w-full h-10 sm:h-11 rounded-lg border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all"
+                className="w-full h-11 rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/10 focus:border-[#0b1426] transition-all"
               />
             </div>
           )}
 
-          {/* Password */}
+          {/* Password Field (shown when using email OR phone+password) */}
           {(loginMethod === 'email' || !useOTP) && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-sm font-medium text-slate-700">{t('auth.passwordLabel')}</label>
-                <button
-                  type="button"
-                  onClick={() => router.push('/auth/forgot-password')}
-                  className="text-xs text-slate-500 hover:text-slate-900 transition-colors"
+                <label
+                  htmlFor="login-password"
+                  className="block text-[13px] font-semibold text-slate-700"
+                >
+                  {t('auth.passwordLabel')}
+                </label>
+                <Link
+                  href="/auth/forgot-password"
+                  className="text-xs font-semibold text-slate-600 hover:text-[#0b1426] transition-colors"
                 >
                   {t('auth.forgotPassword')}
-                </button>
+                </Link>
               </div>
               <div className="relative">
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  dir="ltr"
+                  value={formData.password}
+                  onChange={(e) =>
+                    setFormData((prev) => ({ ...prev, password: e.target.value }))
+                  }
                   placeholder="••••••••"
-                  required={!useOTP}
-                  className={`w-full h-10 sm:h-11 rounded-lg border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition-all ${
-                    isRTL ? 'pl-10 text-right pr-3' : 'pr-10 text-left pl-3'
-                  }`}
+                  required
+                  className="w-full h-11 rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3.5 pr-11 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/10 focus:border-[#0b1426] transition-all"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className={`absolute top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors ${
-                    isRTL ? 'left-3' : 'right-3'
-                  }`}
+                  onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                  title={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -1194,41 +892,78 @@ export default function LoginPage() {
             </div>
           )}
 
+          {/* Remember Me */}
+          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none pt-0.5">
+            <input
+              type="checkbox"
+              checked={formData.rememberMe}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, rememberMe: e.target.checked }))
+              }
+              className="w-4 h-4 rounded border-slate-300 text-[#0b1426] focus:ring-[#0b1426]"
+            />
+            <span className="text-xs sm:text-[13px] text-slate-600">
+              {t('auth.rememberMe')}
+            </span>
+          </label>
+
           {/* Submit */}
           <button
             type="submit"
-            disabled={loading}
-            className="w-full h-10 sm:h-11 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            disabled={loading || googleLoading}
+            className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {loading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{t('auth.loggingIn')}</span>
+              </>
+            ) : loginMethod === 'phone' && useOTP ? (
+              <>
+                <WhatsAppMark className="w-4 h-4 text-emerald-400" />
+                <span>{t('auth.sendOTP')}</span>
+              </>
             ) : (
-              useOTP && loginMethod === 'phone' ? t('auth.sendOTP') : t('common.login')
+              <span>{t('common.login')}</span>
             )}
           </button>
         </form>
 
-        {/* Register link */}
-        <p className="text-center text-sm text-slate-500 mt-6">
+        {/* Bottom Switch */}
+        <p className="mt-6 text-center text-xs sm:text-sm text-slate-500">
           {t('auth.noAccount')}{' '}
-          <button
-            type="button"
-            onClick={() => router.push('/auth/register')}
-            className="text-slate-900 font-semibold hover:underline"
+          <Link
+            href="/auth/register"
+            className="font-bold text-[#0b1426] hover:text-emerald-700 transition-colors"
           >
             {t('auth.createAccount')}
-          </button>
+          </Link>
         </p>
-      </div>
+      </AuthShell>
 
-      {/* Footer */}
-      <div className="flex items-center gap-4 mt-6 text-xs text-slate-400">
-        <a href="/terms" className="hover:text-slate-600 transition-colors">{t('auth.terms')}</a>
-        <span>·</span>
-        <a href="/privacy" className="hover:text-slate-600 transition-colors">{t('auth.privacy')}</a>
-        <span>·</span>
-        <a href="/support" className="hover:text-slate-600 transition-colors">{t('auth.support')}</a>
-      </div>
-    </div>
+      <WhatsAppOTPVerification
+        phoneNumber={phoneForOTP}
+        isOpen={showOTPModal}
+        onVerificationSuccess={() => {}}
+        onVerificationFailed={(err) => toast.error(err)}
+        onClose={() => {
+          setShowOTPModal(false);
+          setLoading(false);
+        }}
+        onOTPVerify={handleOTPVerify}
+        title={t('auth.otpTitle')}
+        subtitle={t('auth.otpSubtitle')}
+        otpExpirySeconds={180}
+        maxAttempts={5}
+      />
+    </>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<AuthLoadingScreen />}>
+      <LoginPageContent />
+    </Suspense>
   );
 }
