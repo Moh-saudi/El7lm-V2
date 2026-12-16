@@ -15,27 +15,28 @@ export async function POST(request: NextRequest) {
     let dbUid: string | null = null;
 
     if (email) {
-      const emailFields = ['email', 'userEmail', 'googleEmail', 'personalEmail'];
-      outer:
+      const normalizedEmail = String(email).trim();
       for (const table of TABLES) {
-        for (const field of emailFields) {
-          try {
-            const { data } = await db.from(table).select('*').eq(field, email).limit(1);
-            if (data && data.length > 0) {
-              dbUser = data[0];
-              dbUid = String(dbUser.uid ?? dbUser.id ?? '');
-              break outer;
-            }
-          } catch (e) {
-            console.warn(`Could not search in ${table} by ${field}:`, e);
+        try {
+          const { data } = await db
+            .from(table)
+            .select('id, uid, email, accountType, full_name, name, phone')
+            .eq('email', normalizedEmail)
+            .limit(1);
+          if (data && data.length > 0) {
+            dbUser = data[0];
+            dbUid = String(dbUser.uid ?? dbUser.id ?? '');
+            break;
           }
+        } catch (e) {
+          console.warn(`Could not search in ${table} by email:`, e);
         }
       }
 
-      // If not found in DB, try Supabase Auth directly
+      // If not found in DB, check bounded Auth list
       if (!dbUid) {
-        const { data: authData } = await db.auth.admin.listUsers();
-        const authUser = ((authData?.users ?? []) as any[]).find(u => u.email?.toLowerCase() === email.toLowerCase());
+        const { data: authData } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
+        const authUser = ((authData?.users ?? []) as any[]).find(u => u.email?.toLowerCase() === normalizedEmail.toLowerCase());
         if (authUser) {
           return NextResponse.json({
             success: true,

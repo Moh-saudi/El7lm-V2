@@ -117,32 +117,48 @@ export async function POST(request: NextRequest) {
 
     const constructedEmail = email || `${cleanDigits}@el7lm.com`;
 
-    // البحث أو إنشاء مستخدم في Supabase Auth
+    // البحث أو إنشاء مستخدم في Supabase Auth (استعلام O(1) بالمعرّف بدلاً من سحب 2000 مستخدم)
     let supabaseUserId: string | null = null;
 
     try {
-      const { data: usersData } = await db.auth.admin.listUsers({ perPage: 2000 });
-      const authUser = ((usersData?.users ?? []) as any[]).find(u => u.email === constructedEmail);
-      supabaseUserId = authUser?.id ?? null;
+      const { data: userById } = await db.auth.admin.getUserById(uid);
+      if (userById?.user?.id) {
+        supabaseUserId = userById.user.id;
+      }
     } catch {
-      // غير موجود
+      // غير موجود بالمعرف المباشر
     }
 
     if (!supabaseUserId) {
-      // إنشاء المستخدم في Auth
-      const { data: newUser } = await db.auth.admin.createUser({
+      // إنشاء المستخدم في Auth أو محاولة التحديث إذا كان البريد مسجلاً بمعرف مختلف
+      const { data: newUser, error: createError } = await db.auth.admin.createUser({
         id: uid,
         email: constructedEmail,
         password: newPassword,
         email_confirm: true,
-      }).catch(async () => db.auth.admin.createUser({
-        email: constructedEmail,
-        password: newPassword,
-        email_confirm: true,
-        user_metadata: { originalDbId: uid },
-      }));
+      });
 
-      supabaseUserId = newUser?.user?.id ?? null;
+      if (newUser?.user?.id) {
+        supabaseUserId = newUser.user.id;
+      } else if (createError) {
+        // فقط عند تعارض البريد (مستخدم قديم بـ Auth ID مختلف) نبحث في الصفحة الأولى/المحدودة
+        const { data: usersData } = await db.auth.admin.listUsers({ page: 1, perPage: 200 });
+        const authUser = ((usersData?.users ?? []) as any[]).find(
+          (u) => u.email?.toLowerCase() === constructedEmail.toLowerCase(),
+        );
+        if (authUser?.id) {
+          supabaseUserId = authUser.id;
+          await db.auth.admin.updateUserById(supabaseUserId, { password: newPassword });
+        } else {
+          const { data: fallbackCreated } = await db.auth.admin.createUser({
+            email: constructedEmail,
+            password: newPassword,
+            email_confirm: true,
+            user_metadata: { originalDbId: uid },
+          });
+          supabaseUserId = fallbackCreated?.user?.id ?? null;
+        }
+      }
     } else {
       // تحديث كلمة المرور
       await db.auth.admin.updateUserById(supabaseUserId, { password: newPassword });
