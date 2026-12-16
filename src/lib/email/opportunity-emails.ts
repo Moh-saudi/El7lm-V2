@@ -1,7 +1,9 @@
 import crypto from 'crypto';
 import { EL7LM_PLAY_STORE_URL } from '@/components/opportunities/opportunity-utils';
 
-const SITE_BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.el7lm.com').replace(/\/$/, '');
+const RAW_SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.el7lm.com').replace(/\/$/, '');
+const SITE_BASE_URL =
+  RAW_SITE_URL === 'https://el7lm.com' ? 'https://www.el7lm.com' : RAW_SITE_URL;
 const EL7LM_LOGO_URL = `${SITE_BASE_URL}/assets/img/logo-emblem.png`;
 
 function getUnsubscribeSecret(): string {
@@ -96,19 +98,27 @@ export function buildUnsubscribeUrl(email: string): string {
   )}`;
 }
 
-export function buildBrandedEmailHeader(subtitle: string, title: string): string {
+export function buildBrandedEmailHeader(
+  subtitle: string,
+  title: string,
+  options?: { dir?: 'rtl' | 'ltr' }
+): string {
+  const isLtr = options?.dir === 'ltr';
+  const textAlign = isLtr ? 'left' : 'right';
+  const textPadding = isLtr ? 'padding-left:14px;' : 'padding-right:14px;';
+
   return `
   <tr>
-    <td style="background:linear-gradient(135deg,#0b1426 0%,#102542 100%);background-color:#0b1426;padding:24px 28px;text-align:right;border-bottom:3px solid #10b981;">
+    <td style="background:linear-gradient(135deg,#0b1426 0%,#102542 100%);background-color:#0b1426;padding:24px 28px;text-align:${textAlign};border-bottom:3px solid #10b981;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr>
           <td style="vertical-align:middle;width:58px;">
             <div style="width:50px;height:50px;background-color:#ffffff;border-radius:12px;padding:5px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.25);">
-              <img src="${escapeHtml(EL7LM_LOGO_URL)}" alt="El7lm" width="40" height="40" style="display:block;width:40px;height:40px;object-fit:contain;margin:0 auto;" />
+              <img src="${escapeHtml(EL7LM_LOGO_URL)}" alt="El7lm" width="40" height="40" style="display:block;width:40px;height:40px;margin:0 auto;border:0;" />
             </div>
           </td>
-          <td style="vertical-align:middle;padding-right:14px;">
-            <div style="color:#34d399;font-size:12px;font-weight:bold;letter-spacing:0.3px;margin-bottom:4px;">${escapeHtml(subtitle)}</div>
+          <td style="vertical-align:middle;${textPadding}">
+            <div style="color:#34d399;font-size:11px;font-weight:bold;letter-spacing:0.6px;margin-bottom:4px;">${escapeHtml(subtitle)}</div>
             <div style="color:#ffffff;font-size:20px;font-weight:bold;line-height:1.35;">${escapeHtml(title)}</div>
           </td>
         </tr>
@@ -124,25 +134,37 @@ export const EL7LM_WHATSAPP_URL = 'https://wa.me/97470542458';
 export function buildBrandedEmailFooter(options?: {
   unsubscribeUrl?: string;
   reasonText?: string;
+  lang?: 'ar' | 'en';
 }): string {
-  const reason = options?.reasonText || 'هذه الرسالة مرسلة من منصة الحلم الرياضية (info@el7lm.com).';
+  const isEn = options?.lang === 'en';
+  const reason =
+    options?.reasonText ||
+    (isEn
+      ? 'This email was sent by El7lm Sports Platform (info@el7lm.com).'
+      : 'هذه الرسالة مرسلة من منصة الحلم الرياضية (info@el7lm.com).');
   const unsubHtml = options?.unsubscribeUrl
     ? `<div style="margin-top:8px;">
-        <a href="${escapeHtml(options.unsubscribeUrl)}" style="color:#475569;text-decoration:underline;">إلغاء الاشتراك في الإشعارات اليومية</a>
+        <a href="${escapeHtml(options.unsubscribeUrl)}" style="color:#475569;text-decoration:underline;">${isEn ? 'Unsubscribe from daily notifications' : 'إلغاء الاشتراك في الإشعارات اليومية'}</a>
       </div>`
     : '';
+
+  const playLabel = isEn ? 'El7lm on Google Play' : 'تطبيق الحلم على Google Play';
+  const siteLabel = isEn ? 'El7lm Website' : 'موقع منصة الحلم';
+  const copyrightLabel = isEn
+    ? '© 2026 El7lm Sports Platform · Doha, Qatar'
+    : '© 2026 منصة الحلم El7lm · الدوحة، قطر';
 
   return `<tr>
             <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 24px;text-align:center;font-size:11px;color:#64748b;line-height:1.7;">
               <div style="margin-bottom:8px;">
-                <a href="${escapeHtml(EL7LM_PLAY_STORE_URL)}" style="color:#047857;font-weight:bold;text-decoration:none;">تطبيق الحلم على Google Play</a>
+                <a href="${escapeHtml(EL7LM_PLAY_STORE_URL)}" style="color:#047857;font-weight:bold;text-decoration:none;">${playLabel}</a>
                 &nbsp;·&nbsp;
-                <a href="${escapeHtml(SITE_BASE_URL)}" style="color:#0f172a;font-weight:bold;text-decoration:none;">موقع منصة الحلم</a>
+                <a href="${escapeHtml(SITE_BASE_URL)}" style="color:#0f172a;font-weight:bold;text-decoration:none;">${siteLabel}</a>
                 &nbsp;·&nbsp;
                 <a href="${EL7LM_WHATSAPP_URL}" style="color:#15803d;font-weight:bold;text-decoration:none;" dir="ltr">WhatsApp: ${EL7LM_WHATSAPP_DISPLAY}</a>
               </div>
               <div>${escapeHtml(reason)}</div>
-              <div style="margin-top:4px;color:#94a3b8;">© 2026 منصة الحلم El7lm · الدوحة، قطر</div>
+              <div style="margin-top:4px;color:#94a3b8;">${copyrightLabel}</div>
               ${unsubHtml}
             </td>
           </tr>`;

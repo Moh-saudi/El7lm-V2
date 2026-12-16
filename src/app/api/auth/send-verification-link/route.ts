@@ -34,12 +34,12 @@ export async function POST(request: NextRequest) {
 
     const verificationLink = linkData.properties.action_link;
 
-    const html = generateVerificationEmail({ userName: name || 'User', verificationLink });
-    const text = generateVerificationEmailText({ userName: name || 'User', verificationLink });
+    const html = generateVerificationEmail({ userName: name || 'Player', verificationLink, expiresIn: '30 minutes' });
+    const text = generateVerificationEmailText({ userName: name || 'Player', verificationLink, expiresIn: '30 minutes' });
 
     const result = await sendEmail({
       to: email,
-      subject: '✅ تفعيل حسابك في منصة الحلم',
+      subject: 'Activate Your El7lm Account',
       html, text,
       type: 'verification',
       userName: name,

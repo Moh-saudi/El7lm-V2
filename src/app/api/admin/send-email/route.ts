@@ -18,9 +18,9 @@ export async function POST(request: NextRequest) {
 
       if (template === 'verification') {
         const { generateVerificationEmail, generateVerificationEmailText } = await import('@/lib/email/templates/verification');
-        html = generateVerificationEmail({ userName: 'تجربة المسؤول', otpCode: '123456', expiresIn: '30 دقيقة' });
-        text = generateVerificationEmailText({ userName: 'تجربة المسؤول', otpCode: '123456', expiresIn: '30 دقيقة' });
-        subject = '🔐 (تجربة) رمز التحقق - منصة الحلم';
+        html = generateVerificationEmail({ userName: 'Admin Test', otpCode: '123456', expiresIn: '30 minutes' });
+        text = generateVerificationEmailText({ userName: 'Admin Test', otpCode: '123456', expiresIn: '30 minutes' });
+        subject = '[Test] Verify Your Email · El7lm';
       } else if (template === 'password-reset') {
         const { generatePasswordResetEmail, generatePasswordResetPlainText } = await import('@/lib/email/templates/password-reset');
         html = generatePasswordResetEmail({ userName: 'تجربة المسؤول', resetLink: 'https://el7lm.com/auth/reset-password?token=TEST-TOKEN', token: 'TEST-TOKEN', expiresIn: '60 دقيقة' });

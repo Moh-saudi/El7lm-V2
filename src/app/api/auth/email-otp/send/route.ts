@@ -83,20 +83,20 @@ export async function POST(request: NextRequest) {
     const html = generateVerificationEmail({
       userName: displayName,
       otpCode,
-      expiresIn: '10 دقائق',
+      expiresIn: '10 minutes',
     });
     const text = generateVerificationEmailText({
       userName: displayName,
       otpCode,
-      expiresIn: '10 دقائق',
+      expiresIn: '10 minutes',
     });
 
     const emailResult = await sendEmail({
       to: rawEmail,
       subject:
         purpose === 'registration'
-          ? 'تأكيد البريد الإلكتروني - منصة الحلم'
-          : 'رمز تسجيل الدخول - منصة الحلم',
+          ? 'Verify Your Email · El7lm'
+          : 'Your El7lm Sign-In Code',
       html,
       text,
       type: 'verification',

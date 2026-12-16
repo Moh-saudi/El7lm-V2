@@ -18,24 +18,24 @@ export async function POST(request: NextRequest) {
         const { generateVerificationEmail, generateVerificationEmailText } = await import('@/lib/email/templates/verification');
 
         const emailHtml = generateVerificationEmail({
-            userName: name || 'المستخدم',
+            userName: name || 'Player',
             otpCode: otp,
-            expiresIn: '30 دقيقة'
+            expiresIn: '30 minutes'
         });
 
         const emailText = generateVerificationEmailText({
-            userName: name || 'المستخدم',
+            userName: name || 'Player',
             otpCode: otp,
-            expiresIn: '30 دقيقة'
+            expiresIn: '30 minutes'
         });
 
         const result = await sendEmail({
             to: email,
-            subject: '🔐 رمز التحقق - منصة الحلم',
+            subject: 'Verify Your Email · El7lm',
             html: emailHtml,
             text: emailText,
             type: 'verification',
-            userName: name || 'المستخدم',
+            userName: name || 'Player',
             metadata: { otp, source: 'registration' }
         });
 
