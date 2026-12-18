@@ -425,6 +425,15 @@ export function OpportunityDossier({
   const [applicantPosition, setApplicantPosition] = useState('');
   const [applicantPhone, setApplicantPhone] = useState('');
   const [applicantAge, setApplicantAge] = useState('');
+  const [applicantEmail, setApplicantEmail] = useState('');
+
+  const accountEmail = String(user?.email || '').trim().toLowerCase();
+  const hasRealAccountEmail = Boolean(
+    accountEmail &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(accountEmail) &&
+      !accountEmail.endsWith('@el7lm.com') &&
+      !accountEmail.includes('placeholder'),
+  );
 
   useEffect(() => {
     if (!user?.id) return;
@@ -536,6 +545,7 @@ export function OpportunityDossier({
     const cleanName = applicantName.trim();
     const cleanPos = applicantPosition.trim();
     const cleanPhone = applicantPhone.trim();
+    const cleanEmail = hasRealAccountEmail ? accountEmail : applicantEmail.trim().toLowerCase();
     const ageNum = applicantAge.trim() ? Number(applicantAge) : undefined;
 
     if (cleanName.length < 2) {
@@ -548,6 +558,19 @@ export function OpportunityDossier({
     }
     if (cleanPhone.replace(/\D/g, '').length < 8) {
       toast.error(c.errPhone);
+      return;
+    }
+    if (
+      !hasRealAccountEmail &&
+      (!cleanEmail ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) ||
+        cleanEmail.endsWith('@el7lm.com'))
+    ) {
+      toast.error(
+        locale.startsWith('ar')
+          ? 'يرجى إدخال بريد إلكتروني صحيح لاستلام تفاصيل الفرصة والمتابعة'
+          : 'Please enter a valid email address for opportunity updates',
+      );
       return;
     }
     if (ageNum !== undefined && (!Number.isInteger(ageNum) || ageNum < 6 || ageNum > 50)) {
@@ -579,6 +602,7 @@ export function OpportunityDossier({
           playerName: cleanName,
           playerPhone: cleanPhone,
           playerPosition: cleanPos,
+          ...(!hasRealAccountEmail && cleanEmail ? { playerEmail: cleanEmail } : {}),
           playerCountry: row.country || row.nationality || userData?.country || '',
           playerAge: ageNum,
           playerHeight: row.height ? Number(row.height) : undefined,
@@ -1067,6 +1091,31 @@ export function OpportunityDossier({
                       className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                     />
                   </div>
+
+                  {!hasRealAccountEmail && (
+                    <div className="space-y-1 sm:col-span-2">
+                      <label className="text-xs font-bold text-slate-700 block">
+                        {locale.startsWith('ar')
+                          ? 'البريد الإلكتروني (لمتابعة الفرصة والاختبارات والسفر والتكاليف)'
+                          : 'Email address (for trials, travel & cost updates)'}{' '}
+                        <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        dir="ltr"
+                        required
+                        value={applicantEmail}
+                        onChange={(e) => setApplicantEmail(e.target.value)}
+                        placeholder="name@gmail.com"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      />
+                      <p className="text-[11px] text-slate-500">
+                        {locale.startsWith('ar')
+                          ? 'سيُحفظ هذا البريد في ملفك الشخصي لتسجيل الدخول واستلام تحديثات الفرصة فوراً.'
+                          : 'Saved to your profile for sign-in and live opportunity updates.'}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (

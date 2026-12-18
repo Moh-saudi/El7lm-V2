@@ -69,6 +69,13 @@ const APP_STATUS_BADGES: Record<ApplicationStatus, { label: string; cls: string 
 export default function AdminOpportunitiesPage() {
   const { user, userData } = useAuth();
   const [activeTab, setActiveTab] = useState<'opportunities' | 'applicants'>('opportunities');
+
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('tab') === 'applicants') setActiveTab('applicants');
+    } catch {}
+  }, []);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [allApplications, setAllApplications] = useState<OpportunityApplication[]>([]);
   const [loading, setLoading] = useState(true);
@@ -667,6 +674,16 @@ export default function AdminOpportunitiesPage() {
 
                           <td className="py-2.5 px-3.5">
                             <div className="flex items-center justify-end gap-1.5">
+                              {(app.customAnswers as any)?._playerEmail && (
+                                <a
+                                  href={`mailto:${(app.customAnswers as any)._playerEmail}?subject=${encodeURIComponent(`متابعة طلبك: ${app.opportunityTitle || 'فرصة منصة الحلم'}`)}`}
+                                  title="إرسال بريد إلكتروني"
+                                  className="h-8 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                                >
+                                  <Mail className="w-3.5 h-3.5" />
+                                  <span>إيميل</span>
+                                </a>
+                              )}
                               {waUrl ? (
                                 <a
                                   href={waUrl}
