@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
     const { data: oppRow, error: oppErr } = await db
       .from('opportunities')
       .select(
-        'id, title, organizerName, organizerType, applicationDeadline, deadline, country, status, isActive, currentApplicants, metadata',
+        'id, title, organizerId, organizerName, organizerType, applicationDeadline, deadline, country, status, isActive, currentApplicants, metadata',
       )
       .eq('id', opportunityId)
       .limit(1)
@@ -133,6 +133,28 @@ export async function POST(request: NextRequest) {
       .from('opportunities')
       .update({ currentApplicants: current + 1 })
       .eq('id', opportunityId);
+
+    // Server-side organizer notification (service role bypasses client RLS 403)
+    const organizerId = String((oppRow as any).organizerId || '').trim();
+    if (organizerId && organizerId !== 'admin' && organizerId !== playerId) {
+      try {
+        await db.from('notifications').insert({
+          id: crypto.randomUUID(),
+          userId: organizerId,
+          type: 'interactive',
+          title: 'طلب تقديم جديد',
+          message: `${playerName} تقدم لفرصتك: ${(oppRow as any).title || data.opportunityTitle || ''}`,
+          priority: 'high',
+          actionUrl: `/dashboard/opportunities/${opportunityId}/applications`,
+          accountType: String((oppRow as any).organizerType || data.organizerType || 'club'),
+          isRead: false,
+          read: false,
+          createdAt: now,
+        });
+      } catch (notifErr) {
+        console.warn('⚠️ [ApplyOpportunity] Organizer notification failed:', notifErr);
+      }
+    }
 
     // Best-effort sync of verified Google email & basic fields back to players row if empty/placeholder
     try {

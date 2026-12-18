@@ -31,7 +31,6 @@ import { supabase } from '@/lib/supabase/config';
 import { getSupabaseImageUrl } from '@/lib/supabase/image-utils';
 import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
 import { incrementViewCount } from '@/lib/supabase/opportunities';
-import { notifyNewApplication } from '@/lib/opportunities/notifications';
 import { FOOTBALL_POSITIONS, getPositionLabel } from '@/lib/opportunities/config';
 import SendMessageButton from '@/components/messaging/SendMessageButton';
 import {
@@ -595,15 +594,6 @@ export function OpportunityDossier({
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || c.applyError);
 
-      if (opportunity.organizerId && opportunity.organizerId !== 'admin') {
-        notifyNewApplication(
-          opportunity.organizerId,
-          opportunity.organizerType,
-          cleanName,
-          opportunity.title,
-          opportunity.id,
-        ).catch(() => {});
-      }
       incrementViewCount(opportunity.id).catch(() => {});
 
       setConfirmedEmail(json?.email || user.email || '');
