@@ -1835,7 +1835,10 @@
     "useOtpInstead": "Ou utiliser un code de vérification rapide",
     "addPhoneBannerTitle": "Ajoutez votre téléphone pour les alertes",
     "addPhoneBannerDesc": "Pour permettre aux clubs et organisateurs de vous contacter.",
-    "addPhoneBannerCta": "Ajouter un numéro"
+    "addPhoneBannerCta": "Ajouter un numéro",
+    "whatsappPausedTitle": "La vérification WhatsApp est temporairement suspendue",
+    "whatsappPausedDesc": "Continuez immédiatement avec Google ou par e-mail :",
+    "switchToEmail": "Utiliser l'e-mail"
   },
   "sidebar": {
     "payment": "Payment & Subscriptions",

@@ -63,6 +63,7 @@ function LoginPageContent() {
   const [showOTPModal, setShowOTPModal] = useState(false);
   const [phoneForOTP, setPhoneForOTP] = useState('');
   const [otpIsReviewMode, setOtpIsReviewMode] = useState(false);
+  const [whatsappPausedMessage, setWhatsappPausedMessage] = useState<string | null>(null);
 
   // Email verification mode (Resend Email OTP vs Password)
   const [emailUseOTP, setEmailUseOTP] = useState(true);
@@ -324,7 +325,10 @@ function LoginPageContent() {
     try {
       const response = await fetch('/api/otp/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-app-locale': locale,
+        },
         body: JSON.stringify({
           phoneNumber: fullPhone,
           purpose: 'login',
@@ -344,9 +348,21 @@ function LoginPageContent() {
           );
           return;
         }
+        if (
+          ['OTP_PROVIDER_LOCKED', 'OTP_DELIVERY_NOT_CONFIGURED', 'OTP_TEMPLATE_REJECTED'].includes(
+            data?.code
+          ) ||
+          response.status === 503
+        ) {
+          const fallbackMsg = data?.error || t('auth.whatsappPausedDesc');
+          setWhatsappPausedMessage(fallbackMsg);
+          toast.error(fallbackMsg);
+          return;
+        }
         throw new Error(data.error || t('auth.otpSendFailed'));
       }
 
+      setWhatsappPausedMessage(null);
       setOtpIsReviewMode(data.channel === 'review');
       setPhoneForOTP(fullPhone);
       setShowOTPModal(true);
@@ -906,7 +922,10 @@ function LoginPageContent() {
             type="button"
             role="tab"
             aria-selected={loginMethod === 'phone'}
-            onClick={() => setLoginMethod('phone')}
+            onClick={() => {
+              setWhatsappPausedMessage(null);
+              setLoginMethod('phone');
+            }}
             className={`h-full rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
               loginMethod === 'phone'
                 ? 'bg-[#0b1426] text-white shadow-sm'
@@ -920,7 +939,10 @@ function LoginPageContent() {
             type="button"
             role="tab"
             aria-selected={loginMethod === 'email'}
-            onClick={() => setLoginMethod('email')}
+            onClick={() => {
+              setWhatsappPausedMessage(null);
+              setLoginMethod('email');
+            }}
             className={`h-full rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
               loginMethod === 'email'
                 ? 'bg-[#0b1426] text-white shadow-sm'
@@ -1037,6 +1059,59 @@ function LoginPageContent() {
                 </span>
               </label>
             </>
+          )}
+
+          {whatsappPausedMessage && loginMethod === 'phone' && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 space-y-2.5">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-[13px] font-bold text-slate-900">
+                    {t('auth.whatsappPausedTitle')}
+                  </p>
+                  <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">
+                    {whatsappPausedMessage}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={googleLoading || loading}
+                  className="h-10 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                >
+                  <GoogleMark className="w-4 h-4 shrink-0" />
+                  <span>{t('auth.loginWithGoogle')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWhatsappPausedMessage(null);
+                    setLoginMethod('email');
+                    setEmailUseOTP(true);
+                    setTimeout(() => document.getElementById('login-email')?.focus(), 60);
+                  }}
+                  className="h-10 rounded-lg bg-[#0b1426] hover:bg-[#13203b] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Mail className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{t('auth.switchToEmail')}</span>
+                </button>
+              </div>
+              {useOTP && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWhatsappPausedMessage(null);
+                    setUseOTP(false);
+                    setTimeout(() => document.getElementById('login-password')?.focus(), 60);
+                  }}
+                  className="w-full text-center text-xs font-semibold text-slate-700 hover:text-[#0b1426] underline underline-offset-2 py-1"
+                >
+                  {t('auth.usePasswordInstead')}
+                </button>
+              )}
+            </div>
           )}
 
           {/* Primary Submit */}

@@ -1826,7 +1826,10 @@
     "useOtpInstead": "أو الدخول برمز تحقق سريع (بدون كلمة مرور)",
     "addPhoneBannerTitle": "أضف رقم هاتفك لاستلام إشعارات الفرص",
     "addPhoneBannerDesc": "لتتواصل معك الأندية والمنظمون وتستلم تنبيهات الفرص الجديدة عبر واتساب.",
-    "addPhoneBannerCta": "إضافة رقم الهاتف"
+    "addPhoneBannerCta": "إضافة رقم الهاتف",
+    "whatsappPausedTitle": "إرسال رمز واتساب متوقف مؤقتاً",
+    "whatsappPausedDesc": "يمكنك المتابعة فوراً عبر Google أو البريد الإلكتروني:",
+    "switchToEmail": "استخدام البريد الإلكتروني"
   },
   "sidebar": {
     "payment": "الدفع والاشتراكات",

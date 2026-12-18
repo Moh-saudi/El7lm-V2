@@ -88,6 +88,7 @@ export default function RegisterPage() {
   const [emailExistsError, setEmailExistsError] = useState<string | null>(null);
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [emailFormatError, setEmailFormatError] = useState<string | null>(null);
+  const [whatsappPausedMessage, setWhatsappPausedMessage] = useState<string | null>(null);
 
   const verifyingRef = useRef(false);
   const phoneCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -299,7 +300,10 @@ export default function RegisterPage() {
     try {
       const response = await fetch('/api/otp/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-app-locale': locale,
+        },
         body: JSON.stringify({
           phoneNumber: fullPhone,
           name: name.trim(),
@@ -310,9 +314,21 @@ export default function RegisterPage() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
+        if (
+          ['OTP_PROVIDER_LOCKED', 'OTP_DELIVERY_NOT_CONFIGURED', 'OTP_TEMPLATE_REJECTED'].includes(
+            data?.code
+          ) ||
+          response.status === 503
+        ) {
+          const fallbackMsg = data?.error || t('auth.whatsappPausedDesc');
+          setWhatsappPausedMessage(fallbackMsg);
+          toast.error(fallbackMsg);
+          return;
+        }
         throw new Error(data.error || t('auth.otpSendFailed'));
       }
 
+      setWhatsappPausedMessage(null);
       toast.success(t('auth.otpSentSuccess'));
       setStep('otp');
       setResendTimer(30);
@@ -455,7 +471,10 @@ export default function RegisterPage() {
         const { fullPhone } = getCleanFullPhone();
         const res = await fetch('/api/otp/send', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-app-locale': locale,
+          },
           body: JSON.stringify({
             phoneNumber: fullPhone,
             name: name.trim(),
@@ -739,7 +758,10 @@ export default function RegisterPage() {
                 type="button"
                 role="tab"
                 aria-selected={channel === 'phone'}
-                onClick={() => setChannel('phone')}
+                onClick={() => {
+                  setWhatsappPausedMessage(null);
+                  setChannel('phone');
+                }}
                 className={`h-full rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
                   channel === 'phone'
                     ? 'bg-[#0b1426] text-white shadow-sm'
@@ -753,7 +775,10 @@ export default function RegisterPage() {
                 type="button"
                 role="tab"
                 aria-selected={channel === 'email'}
-                onClick={() => setChannel('email')}
+                onClick={() => {
+                  setWhatsappPausedMessage(null);
+                  setChannel('email');
+                }}
                 className={`h-full rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
                   channel === 'email'
                     ? 'bg-[#0b1426] text-white shadow-sm'
@@ -859,6 +884,45 @@ export default function RegisterPage() {
                 </button>
               </label>
             </div>
+
+            {whatsappPausedMessage && channel === 'phone' && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-[13px] font-bold text-slate-900">
+                      {t('auth.whatsappPausedTitle')}
+                    </p>
+                    <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">
+                      {whatsappPausedMessage}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={googleLoading || loading}
+                    className="h-10 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    <GoogleMark className="w-4 h-4 shrink-0" />
+                    <span>{t('auth.registerWithGoogle')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWhatsappPausedMessage(null);
+                      setChannel('email');
+                      setTimeout(() => document.getElementById('register-email')?.focus(), 60);
+                    }}
+                    className="h-10 rounded-lg bg-[#0b1426] hover:bg-[#13203b] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>{t('auth.switchToEmail')}</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Submit */}
             <button

@@ -1826,7 +1826,10 @@
     "useOtpInstead": "Sign in with a quick verification code instead",
     "addPhoneBannerTitle": "Add your phone number to receive opportunity alerts",
     "addPhoneBannerDesc": "So clubs and organizers can reach you and send matching alerts.",
-    "addPhoneBannerCta": "Add Phone Number"
+    "addPhoneBannerCta": "Add Phone Number",
+    "whatsappPausedTitle": "WhatsApp verification is temporarily paused",
+    "whatsappPausedDesc": "Continue right away using Google or Email:",
+    "switchToEmail": "Use Email instead"
   },
   "sidebar": {
     "payment": "Payment & Subscriptions",

@@ -39,7 +39,7 @@ export default function WhatsAppOTPVerification({
   purpose = 'registration',
   isReviewMode = false,
 }: WhatsAppOTPVerificationProps) {
-  const { t: contextT, isRTL } = useTranslation();
+  const { t: contextT, locale, isRTL } = useTranslation();
   const translate = suppliedT || contextT;
   const resolvedTitle = title || translate('sharedComponents.otp.titleWhatsapp');
   const resolvedSubtitle = subtitle || translate('sharedComponents.otp.subtitleWhatsapp');
@@ -171,7 +171,10 @@ export default function WhatsAppOTPVerification({
     try {
       const res = await fetch('/api/otp/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-app-locale': language || locale,
+        },
         body: JSON.stringify({ phoneNumber, name, purpose, channel: 'whatsapp' }),
       });
       const data = await res.json();
@@ -190,7 +193,7 @@ export default function WhatsAppOTPVerification({
     } finally {
       setResendLoading(false);
     }
-  }, [resendLoading, timeRemaining, phoneNumber, name, purpose, otpExpirySeconds, translate]);
+  }, [resendLoading, timeRemaining, phoneNumber, name, purpose, otpExpirySeconds, translate, language, locale]);
 
   const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`;
 

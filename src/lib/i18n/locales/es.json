@@ -1826,7 +1826,10 @@
     "useOtpInstead": "O usar un código de verificación rápido",
     "addPhoneBannerTitle": "Agrega tu teléfono para recibir alertas",
     "addPhoneBannerDesc": "Para que los clubes y organizadores puedan contactarte.",
-    "addPhoneBannerCta": "Agregar teléfono"
+    "addPhoneBannerCta": "Agregar teléfono",
+    "whatsappPausedTitle": "La verificación por WhatsApp está pausada temporalmente",
+    "whatsappPausedDesc": "Continúa al instante con Google o correo electrónico:",
+    "switchToEmail": "Usar correo electrónico"
   },
   "sidebar": {
     "payment": "Pago y Suscripciones",
