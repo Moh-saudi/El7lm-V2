@@ -36,6 +36,7 @@ export interface SendOTPResult {
 export type OTPErrorCode =
   | 'OTP_STORAGE_FAILED'
   | 'OTP_DELIVERY_NOT_CONFIGURED'
+  | 'OTP_PROVIDER_LOCKED'
   | 'OTP_TEMPLATE_REJECTED'
   | 'OTP_DELIVERY_FAILED'
   | 'OTP_CHANNEL_UNAVAILABLE';
@@ -81,6 +82,7 @@ async function getChatAmanConfig(): Promise<{ apiKey: string; baseUrl: string; i
 async function sendOTPViaChatAman(
   phone: string,
   otp: string,
+  purpose: OTPPurpose = 'registration',
 ): Promise<{ success: boolean; error?: string; code?: OTPErrorCode }> {
   try {
     const config = await getChatAmanConfig();
@@ -103,10 +105,21 @@ async function sendOTPViaChatAman(
     }
 
     const baseUrl = (config.baseUrl || 'https://chataman.com').trim().replace(/\/+$/, '');
+    const actionLabel = purpose === 'registration' ? 'إنشاء' : 'تأكيد';
 
-    const sendTemplate = async (includeUrlButton: boolean) => {
+    const sendTemplate = async (includeUrlButton: boolean): Promise<{ ok: boolean; locked?: boolean }> => {
+      // Active approved ChatAman authentication template: otp2
+      // Body: "هذا الرمز مخصص لـ {{1}} حسابك على {{2}} وربطه بـ {{3}}. الرمز: {{4}}\nلا تشاركه."
       const components: Record<string, unknown>[] = [
-        { type: 'body', parameters: [{ type: 'text', text: otp }] },
+        {
+          type: 'body',
+          parameters: [
+            { type: 'text', text: actionLabel },
+            { type: 'text', text: 'منصة الحلم' },
+            { type: 'text', text: 'el7lm.com' },
+            { type: 'text', text: otp },
+          ],
+        },
       ];
       if (includeUrlButton) {
         components.push({
@@ -120,7 +133,7 @@ async function sendOTPViaChatAman(
       const payload = {
         phone: formattedPhone,
         template: {
-          name: 'otp_el7lmplatform',
+          name: 'otp2',
           language: { code: 'ar' },
           components,
         },
@@ -140,21 +153,47 @@ async function sendOTPViaChatAman(
       let data: any = {};
       try { data = JSON.parse(text); } catch { data = { message: text }; }
 
-      if (response.ok && data.status !== 'error' && data.success !== false && data?.data?.success !== false) {
-        return true;
+      if (response.status === 402 || data?.code === 'service_locked') {
+        console.error('❌ [ChatAman] Service locked (402):', data.message || text);
+        return { ok: false, locked: true };
       }
-      console.warn('⚠️ [ChatAman] OTP template was rejected:', {
+
+      if (response.ok && data.status !== 'error' && data.success !== false && data?.data?.success !== false) {
+        return { ok: true };
+      }
+      console.warn('⚠️ [ChatAman] OTP template (otp2) was rejected:', {
         status: response.status,
         includeUrlButton,
         providerMessage: data.message || data.error || 'Unknown error',
       });
-      return false;
+      return { ok: false };
     };
 
-    // A WhatsApp Business OTP is attempted through the approved template first.
-    if (await sendTemplate(true) || await sendTemplate(false)) {
-      console.log('✅ [OTP] Sent via ChatAman template to', formattedPhone);
+    // A WhatsApp Business OTP is attempted through the approved template (otp2) first.
+    const withButton = await sendTemplate(true);
+    if (withButton.ok) {
+      console.log('✅ [OTP] Sent via ChatAman template (otp2) to', formattedPhone);
       return { success: true };
+    }
+    if (withButton.locked) {
+      return {
+        success: false,
+        error: 'WhatsApp OTP provider package requires renewal.',
+        code: 'OTP_PROVIDER_LOCKED',
+      };
+    }
+
+    const withoutButton = await sendTemplate(false);
+    if (withoutButton.ok) {
+      console.log('✅ [OTP] Sent via ChatAman template (otp2, body-only) to', formattedPhone);
+      return { success: true };
+    }
+    if (withoutButton.locked) {
+      return {
+        success: false,
+        error: 'WhatsApp OTP provider package requires renewal.',
+        code: 'OTP_PROVIDER_LOCKED',
+      };
     }
 
     // 2. Fallback: إذا تعذر إرسال القالب (مثل خطأ Validation في مزود الخدمة)، يتم الإرسال المباشر بنص الرسالة
@@ -176,6 +215,15 @@ async function sendOTPViaChatAman(
     const sendText = await sendResponse.text();
     let sendData: any = {};
     try { sendData = JSON.parse(sendText); } catch { sendData = { message: sendText }; }
+
+    if (sendResponse.status === 402 || sendData?.code === 'service_locked') {
+      console.error('❌ [ChatAman] Direct send locked (402):', sendData.message || sendText);
+      return {
+        success: false,
+        error: 'WhatsApp OTP provider package requires renewal.',
+        code: 'OTP_PROVIDER_LOCKED',
+      };
+    }
 
     if (sendResponse.ok && sendData.status !== 'error' && sendData.success !== false && sendData?.data?.success !== false) {
       console.log('✅ [OTP] Sent via ChatAman direct message to', formattedPhone);
@@ -201,9 +249,10 @@ async function sendOTPViaChatAman(
 async function sendOTPViaWhatsApp(
   phoneNumber: string,
   otp: string,
-): Promise<{ success: boolean; error?: string }> {
+  purpose: OTPPurpose = 'registration',
+): Promise<{ success: boolean; error?: string; code?: OTPErrorCode }> {
   const formattedPhone = formatPhoneNumber(phoneNumber);
-  const result = await sendOTPViaChatAman(formattedPhone, otp);
+  const result = await sendOTPViaChatAman(formattedPhone, otp, purpose);
   if (!result.success) console.warn('ChatAman OTP failed:', result.error);
   return result;
 }
@@ -304,7 +353,7 @@ export async function sendOTP(options: SendOTPOptions): Promise<SendOTPResult> {
     let sendResult: { success: boolean; error?: string; code?: OTPErrorCode } = { success: false };
 
     if (selectedChannel === 'whatsapp') {
-      sendResult = await sendOTPViaWhatsApp(formattedPhone, otp);
+      sendResult = await sendOTPViaWhatsApp(formattedPhone, otp, purpose);
 
       // إذا فشل WhatsApp و channel هو auto، جرب SMS (إذا كان متاحاً)
       if (!sendResult.success && channel === 'auto') {
@@ -324,7 +373,7 @@ export async function sendOTP(options: SendOTPOptions): Promise<SendOTPResult> {
       // إذا فشل SMS و channel هو auto، جرب WhatsApp
       if (!sendResult.success && channel === 'auto') {
         console.log('⚠️ SMS failed or not available, trying WhatsApp...');
-        sendResult = await sendOTPViaWhatsApp(formattedPhone, otp);
+        sendResult = await sendOTPViaWhatsApp(formattedPhone, otp, purpose);
         if (sendResult.success) {
           selectedChannel = 'whatsapp';
         }

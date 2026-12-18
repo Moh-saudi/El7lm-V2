@@ -18,6 +18,8 @@ interface WhatsAppOTPVerificationProps {
   language?: string;
   t?: (key: string) => string;
   onOTPVerify?: (otp: string) => Promise<void>; // دالة مخصصة للتحقق من OTP
+  purpose?: 'login' | 'registration' | 'password_reset' | 'verification';
+  isReviewMode?: boolean;
 }
 
 export default function WhatsAppOTPVerification({
@@ -34,6 +36,8 @@ export default function WhatsAppOTPVerification({
   language,
   t: suppliedT,
   onOTPVerify,
+  purpose = 'registration',
+  isReviewMode = false,
 }: WhatsAppOTPVerificationProps) {
   const { t: contextT, isRTL } = useTranslation();
   const translate = suppliedT || contextT;
@@ -54,9 +58,11 @@ export default function WhatsAppOTPVerification({
     if (isOpen && !isInitializedRef.current) {
       isInitializedRef.current = true;
       setTimeRemaining(otpExpirySeconds);
-      setMessage(translate('sharedComponents.otp.sentTo').replace('{{phone}}', phoneNumber));
+      if (!isReviewMode) {
+        setMessage(translate('sharedComponents.otp.sentTo').replace('{{phone}}', phoneNumber));
+      }
     }
-  }, [isOpen, phoneNumber, otpExpirySeconds, translate]);
+  }, [isOpen, phoneNumber, otpExpirySeconds, translate, isReviewMode]);
 
   useEffect(() => {
     if (timeRemaining <= 0) return;
@@ -166,12 +172,16 @@ export default function WhatsAppOTPVerification({
       const res = await fetch('/api/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber, name, channel: 'whatsapp' }),
+        body: JSON.stringify({ phoneNumber, name, purpose, channel: 'whatsapp' }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || translate('sharedComponents.otp.resendFailed'));
 
-      setMessage(translate('sharedComponents.otp.resentWhatsapp'));
+      setMessage(
+        data.channel === 'review'
+          ? (data.message || '')
+          : translate('sharedComponents.otp.resentWhatsapp')
+      );
       setTimeRemaining(otpExpirySeconds);
       setAttempts(0);
       setOtp(['', '', '', '', '', '']);
@@ -180,7 +190,7 @@ export default function WhatsAppOTPVerification({
     } finally {
       setResendLoading(false);
     }
-  }, [resendLoading, timeRemaining, phoneNumber, name, language, otpExpirySeconds, translate]);
+  }, [resendLoading, timeRemaining, phoneNumber, name, purpose, otpExpirySeconds, translate]);
 
   const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`;
 

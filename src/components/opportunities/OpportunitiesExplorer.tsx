@@ -343,7 +343,7 @@ export function OpportunitiesExplorer({
     >
       {variant === 'public' && (
         <OpportunitiesAuthGate
-          active={true}
+          active={false}
           locale={locale}
           isRTL={isRTL}
           onUnlockStateChange={setGateLocked}

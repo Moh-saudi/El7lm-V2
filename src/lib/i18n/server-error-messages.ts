@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export type MessageKey =
   | 'otpTemplateRejected'
   | 'otpDeliveryNotConfigured'
+  | 'otpProviderLocked'
   | 'accountNotFoundRegisterFirst'
   | 'accountAlreadyExistsLogin'
   | 'accountTypeMismatch'
@@ -18,6 +19,7 @@ export const SERVER_MESSAGES: Record<SupportedLocale, Record<MessageKey, string>
   ar: {
     otpTemplateRejected: 'لم نتمكن من إرسال رمز التحقق عبر واتساب في الوقت الحالي. يرجى المحاولة بعد قليل، وإذا استمرت المشكلة تواصل مع الدعم.',
     otpDeliveryNotConfigured: 'خدمة رمز التحقق غير متاحة حالياً. يرجى المحاولة لاحقاً أو التواصل مع الدعم.',
+    otpProviderLocked: 'خدمة إرسال رمز الواتساب متوقفة مؤقتاً. يمكنك تسجيل الدخول أو إنشاء حساب عبر Google أو البريد الإلكتروني.',
     accountNotFoundRegisterFirst: 'لم نعثر على حساب بهذا الرقم. يمكنك إنشاء حساب جديد للبدء.',
     accountAlreadyExistsLogin: 'هذا الرقم مسجّل لدينا بالفعل. سجّل الدخول للمتابعة.',
     accountTypeMismatch: 'هذا الرقم مرتبط بنوع حساب مختلف. يرجى اختيار نوع الحساب المناسب للمتابعة.',
@@ -28,6 +30,7 @@ export const SERVER_MESSAGES: Record<SupportedLocale, Record<MessageKey, string>
   en: {
     otpTemplateRejected: "We couldn't send the verification code via WhatsApp right now. Please try again shortly, and contact Support if the problem continues.",
     otpDeliveryNotConfigured: 'The verification service is currently unavailable. Please try again later or contact Support.',
+    otpProviderLocked: 'WhatsApp OTP delivery is temporarily paused. Please sign in or register using Google or Email.',
     accountNotFoundRegisterFirst: "We couldn't find an account with this number. You can create a new account to get started.",
     accountAlreadyExistsLogin: 'This number is already registered. Log in to continue.',
     accountTypeMismatch: 'This number is linked to a different account type. Please select the right account type to continue.',
@@ -38,6 +41,7 @@ export const SERVER_MESSAGES: Record<SupportedLocale, Record<MessageKey, string>
   fr: {
     otpTemplateRejected: "Nous n'avons pas pu envoyer le code de vérification via WhatsApp pour le moment. Veuillez réessayer dans quelques instants ou contacter l'assistance si le problème persiste.",
     otpDeliveryNotConfigured: "Le service de vérification est actuellement indisponible. Veuillez réessayer plus tard ou contacter l'assistance.",
+    otpProviderLocked: "L'envoi de codes WhatsApp est temporairement suspendu. Veuillez vous connecter ou vous inscrire avec Google ou par e-mail.",
     accountNotFoundRegisterFirst: "Aucun compte n'est associé à ce numéro. Vous pouvez créer un compte pour commencer.",
     accountAlreadyExistsLogin: 'Ce numéro est déjà enregistré. Connectez-vous pour continuer.',
     accountTypeMismatch: 'Ce numéro est associé à un autre type de compte. Veuillez sélectionner le type de compte approprié pour continuer.',
@@ -48,6 +52,7 @@ export const SERVER_MESSAGES: Record<SupportedLocale, Record<MessageKey, string>
   es: {
     otpTemplateRejected: 'No pudimos enviar el código de verificación por WhatsApp en este momento. Inténtalo de nuevo en unos momentos o contacta con soporte si el problema continúa.',
     otpDeliveryNotConfigured: 'El servicio de verificación no está disponible en este momento. Inténtalo más tarde o contacta con soporte.',
+    otpProviderLocked: 'El envío de códigos por WhatsApp está temporalmente pausado. Inicia sesión o regístrate con Google o por correo electrónico.',
     accountNotFoundRegisterFirst: 'No encontramos ninguna cuenta con este número. Puedes crear una cuenta nueva para empezar.',
     accountAlreadyExistsLogin: 'Este número ya está registrado. Inicia sesión para continuar.',
     accountTypeMismatch: 'Este número está vinculado a otro tipo de cuenta. Selecciona el tipo de cuenta correcto para continuar.',
@@ -58,6 +63,7 @@ export const SERVER_MESSAGES: Record<SupportedLocale, Record<MessageKey, string>
   pt: {
     otpTemplateRejected: 'Não foi possível enviar o código de verificação pelo WhatsApp agora. Tente novamente em instantes ou entre em contato com o suporte se o problema continuar.',
     otpDeliveryNotConfigured: 'O serviço de verificação está indisponível no momento. Tente novamente mais tarde ou entre em contato com o suporte.',
+    otpProviderLocked: 'O envio de códigos por WhatsApp está temporariamente suspenso. Entre ou registe-se com Google ou por e-mail.',
     accountNotFoundRegisterFirst: 'Não encontramos uma conta com este número. Você pode criar uma nova conta para começar.',
     accountAlreadyExistsLogin: 'Este número já está cadastrado. Faça login para continuar.',
     accountTypeMismatch: 'Este número está vinculado a outro tipo de conta. Selecione o tipo de conta correto para continuar.',

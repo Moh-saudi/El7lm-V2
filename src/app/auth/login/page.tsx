@@ -62,6 +62,7 @@ function LoginPageContent() {
   const [useOTP, setUseOTP] = useState(true);
   const [showOTPModal, setShowOTPModal] = useState(false);
   const [phoneForOTP, setPhoneForOTP] = useState('');
+  const [otpIsReviewMode, setOtpIsReviewMode] = useState(false);
 
   // Email verification mode (Resend Email OTP vs Password)
   const [emailUseOTP, setEmailUseOTP] = useState(true);
@@ -346,6 +347,7 @@ function LoginPageContent() {
         throw new Error(data.error || t('auth.otpSendFailed'));
       }
 
+      setOtpIsReviewMode(data.channel === 'review');
       setPhoneForOTP(fullPhone);
       setShowOTPModal(true);
     } catch (err: unknown) {
@@ -1158,13 +1160,16 @@ function LoginPageContent() {
         onVerificationFailed={(err) => toast.error(err)}
         onClose={() => {
           setShowOTPModal(false);
+          setOtpIsReviewMode(false);
           setLoading(false);
         }}
         onOTPVerify={handleOTPVerify}
         title={t('auth.otpTitle')}
-        subtitle={t('auth.otpSubtitle')}
+        subtitle={otpIsReviewMode ? t('auth.verificationCode') : t('auth.otpSubtitle')}
         otpExpirySeconds={180}
         maxAttempts={5}
+        purpose="login"
+        isReviewMode={otpIsReviewMode}
       />
 
       {/* Resend Email OTP Modal */}

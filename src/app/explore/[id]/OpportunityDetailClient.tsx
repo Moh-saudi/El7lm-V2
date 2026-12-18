@@ -68,7 +68,7 @@ export function OpportunityDetailClient({ initialOpportunity }: OpportunityDetai
   return (
     <WebsiteShell title={opportunity.title || 'El7lm'}>
       <OpportunitiesAuthGate
-        active={true}
+        active={false}
         locale={locale}
         isRTL={isRTL}
         onUnlockStateChange={setGateLocked}

@@ -57,8 +57,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. حسابات مراجعة Google Play والحسابات التجريبية (Demo Accounts) - استجابة فورية بدون إرسال SMS
-    if (await isPlayReviewPhone(phoneNumber)) {
+    const rawPurpose = String(purpose || 'registration').trim().toLowerCase();
+    const normalizedPurpose = rawPurpose === 'register' ? 'registration' : rawPurpose;
+    const normalizedChannel = String(channel || 'auto').trim().toLowerCase();
+
+    // 2. حسابات مراجعة Google Play فقط - عند تسجيل الدخول وبقناة whatsapp/auto فقط (لا تنطبق على التسجيل أو sms)
+    if (
+      normalizedPurpose === 'login' &&
+      (normalizedChannel === 'auto' || normalizedChannel === 'whatsapp') &&
+      (await isPlayReviewPhone(phoneNumber))
+    ) {
       return NextResponse.json({
         success: true,
         found: true,
@@ -95,7 +103,7 @@ export async function POST(request: NextRequest) {
     }
 
     const account = await findAccountByPhone(phoneNumber);
-    if (purpose === 'login' && !account.found) {
+    if (normalizedPurpose === 'login' && !account.found) {
       const text = getServerErrorMessage(request, 'accountNotFoundRegisterFirst');
       return NextResponse.json({
         success: false,
@@ -104,7 +112,7 @@ export async function POST(request: NextRequest) {
         message: text,
       }, { status: 404 });
     }
-    if (purpose === 'registration' && account.found) {
+    if (normalizedPurpose === 'registration' && account.found) {
       const text = getServerErrorMessage(request, 'accountAlreadyExistsLogin');
       return NextResponse.json({
         success: false,
@@ -115,7 +123,7 @@ export async function POST(request: NextRequest) {
       }, { status: 409 });
     }
     if (
-      purpose === 'login' &&
+      normalizedPurpose === 'login' &&
       account.found &&
       expectedAccountType &&
       String(expectedAccountType).trim().toLowerCase() !== account.accountType
@@ -133,8 +141,8 @@ export async function POST(request: NextRequest) {
     const options: SendOTPOptions = {
       phoneNumber,
       name,
-      purpose: purpose as any,
-      channel: channel as any,
+      purpose: normalizedPurpose as any,
+      channel: normalizedChannel as any,
     };
 
     const result = await sendOTP(options);
@@ -151,10 +159,15 @@ export async function POST(request: NextRequest) {
       });
     } else {
       let localizedError = result.error || 'فشل في إرسال رمز التحقق';
-      if (result.code === 'OTP_TEMPLATE_REJECTED') {
+      let statusCode = 400;
+      if (result.code === 'OTP_PROVIDER_LOCKED') {
+        localizedError = getServerErrorMessage(request, 'otpProviderLocked');
+        statusCode = 503;
+      } else if (result.code === 'OTP_TEMPLATE_REJECTED') {
         localizedError = getServerErrorMessage(request, 'otpTemplateRejected');
       } else if (result.code === 'OTP_DELIVERY_NOT_CONFIGURED') {
         localizedError = getServerErrorMessage(request, 'otpDeliveryNotConfigured');
+        statusCode = 503;
       }
 
       return NextResponse.json({
@@ -163,7 +176,7 @@ export async function POST(request: NextRequest) {
         error: localizedError,
         message: localizedError,
         channel: result.channel
-      }, { status: 400 });
+      }, { status: statusCode });
     }
   } catch (error: any) {
     console.error('❌ [Unified OTP API] Error:', error);

@@ -341,6 +341,35 @@ const MODAL_COPY: Record<string, Record<string, string>> = {
   },
 };
 
+const TOURNAMENT_OR_NON_POSITION_TYPES = new Set(['intl', 'camp', 'training', 'job']);
+
+function normalizeTextForCompare(text?: string): string {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function areTextsSubstantiallyDuplicate(desc?: string, req?: string): boolean {
+  const a = normalizeTextForCompare(desc);
+  const b = normalizeTextForCompare(req);
+  if (!b) return true;
+  if (!a) return false;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+
+  const prefixLen = Math.min(80, a.length, b.length);
+  if (prefixLen >= 40 && a.slice(0, prefixLen) === b.slice(0, prefixLen)) return true;
+
+  const aWords = new Set(a.split(' ').filter((w) => w.length > 2));
+  const bWords = b.split(' ').filter((w) => w.length > 2);
+  if (bWords.length >= 6 && aWords.size > 0) {
+    const overlap = bWords.filter((w) => aWords.has(w)).length / bWords.length;
+    if (overlap >= 0.72) return true;
+  }
+  return false;
+}
+
 export interface OpportunityDossierProps {
   opportunity: Opportunity;
   mode?: 'modal' | 'page';
@@ -817,11 +846,11 @@ export function OpportunityDossier({
                   {pos}
                 </span>
               ))
-            ) : (
+            ) : !TOURNAMENT_OR_NON_POSITION_TYPES.has(opportunity.opportunityType) ? (
               <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-semibold text-[11px]">
                 {c.allPositions}
               </span>
-            )}
+            ) : null}
 
             {opportunity.providesAccommodation && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold text-[11px]">
@@ -882,8 +911,9 @@ export function OpportunityDossier({
           </div>
         )}
 
-        {/* Requirements */}
-        {opportunity.requirements && (
+        {/* Requirements (hidden if empty or duplicates description) */}
+        {opportunity.requirements &&
+          !areTextsSubstantiallyDuplicate(opportunity.description, opportunity.requirements) && (
           <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-1">
             <div className="text-xs font-extrabold text-amber-900">{c.requirements}</div>
             <p className="text-xs sm:text-sm text-amber-950 leading-relaxed whitespace-pre-line">

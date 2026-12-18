@@ -67,8 +67,8 @@ async function getReviewCredential(
   return data as ReviewCredential | null;
 }
 
+// Dedicated demo/review numbers only — never include real user/admin phones here.
 const KNOWN_REVIEW_PHONES = new Set([
-  '01017799580', '201017799580',
   '01000000001', '20100000001',
   '01000000002', '20100000002',
   '01000000003', '20100000003',

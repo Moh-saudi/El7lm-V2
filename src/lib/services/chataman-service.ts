@@ -293,7 +293,11 @@ export const ChatAmanService = {
     const config = await ChatAmanService.getConfig();
     if (!config || !config.isActive) return { success: false, error: 'Service inactive' };
     try {
-      const templateResult = await ChatAmanService.sendTemplate(phone, 'otp_el7lmplatform', { language, bodyParams: [otpCode], buttons: [{ type: 'button', sub_type: 'url', index: 0, parameters: [{ type: 'text', text: otpCode }] }] });
+      const templateResult = await ChatAmanService.sendTemplate(phone, 'otp2', {
+        language,
+        bodyParams: ['تأكيد', 'منصة الحلم', 'el7lm.com', otpCode],
+        buttons: [{ type: 'button', sub_type: 'url', index: 0, parameters: [{ type: 'text', text: otpCode }] }],
+      });
       if (templateResult.success) return templateResult;
     } catch {
       // Fallback to direct message
