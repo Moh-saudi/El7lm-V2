@@ -175,6 +175,17 @@ export function OpportunitiesExplorer({
     syncUrlParams(selectedCountry, val);
   };
 
+  const handleCloseModal = () => {
+    setSelectedOpp(null);
+    if (searchParams.has('opportunity') || searchParams.has('id')) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('opportunity');
+      params.delete('id');
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }
+  };
+
   const accountType = String((userData as any)?.accountType || '').toLowerCase();
   const isPublisher = Boolean(user && PUBLISHER_TYPES.includes(accountType));
   const isPlayer = Boolean(user && (!accountType || accountType === 'player'));
@@ -339,7 +350,7 @@ export function OpportunitiesExplorer({
   return (
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
-      className={`min-h-screen bg-slate-50 ${variant === 'public' ? 'pt-3 pb-14' : 'py-3 pb-14'}`}
+      className={variant === 'public' ? 'min-h-screen bg-slate-50 pt-3 pb-14' : ''}
     >
       {variant === 'public' && (
         <OpportunitiesAuthGate
@@ -351,7 +362,7 @@ export function OpportunitiesExplorer({
       )}
 
       <div
-        className={`max-w-7xl mx-auto px-3 sm:px-5 space-y-3 transition-all duration-300 ${
+        className={`max-w-7xl mx-auto ${variant === 'public' ? 'px-3 sm:px-5' : ''} space-y-3 transition-all duration-300 ${
           variant === 'public' && gateLocked ? 'blur-[3px] pointer-events-none select-none' : ''
         }`}
       >
@@ -543,7 +554,7 @@ export function OpportunitiesExplorer({
           userData={userData}
           isApplied={appliedIds.has(selectedOpp.id)}
           onAppliedSuccess={(id) => setAppliedIds((prev) => new Set(prev).add(id))}
-          onClose={() => setSelectedOpp(null)}
+          onClose={handleCloseModal}
         />
       )}
     </div>

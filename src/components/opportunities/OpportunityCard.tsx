@@ -177,7 +177,7 @@ export function OpportunityCard({
       className="group relative flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-emerald-500/50 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
     >
       {/* Top Media / Athletic Scouting Banner */}
-      <div className="relative h-52 sm:h-56 w-full overflow-hidden bg-slate-900">
+      <div className="relative h-40 sm:h-48 w-full overflow-hidden bg-slate-900">
         {opportunity.coverImage ? (
           <img
             src={opportunity.coverImage}
@@ -281,9 +281,9 @@ export function OpportunityCard({
       </div>
 
       {/* Body */}
-      <div className="flex-1 p-3.5 flex flex-col justify-between gap-2.5">
-        <div className="space-y-2">
-          <h3 className="text-base font-extrabold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors">
+      <div className="flex-1 p-3 sm:p-3.5 flex flex-col justify-between gap-2 sm:gap-2.5">
+        <div className="space-y-1.5 sm:space-y-2">
+          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors">
             {opportunity.title}
           </h3>
 
@@ -399,7 +399,7 @@ export function OpportunityCard({
                   e.stopPropagation();
                   onSelect(opportunity);
                 }}
-                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 group-hover:bg-emerald-700 text-white text-xs font-bold transition-colors min-h-[36px]"
+                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 group-hover:bg-emerald-700 text-white text-xs font-bold transition-colors min-h-[40px]"
               >
                 <span>{c.details}</span>
                 <ArrowIcon className="w-3.5 h-3.5" />
