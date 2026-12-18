@@ -77,14 +77,14 @@ export default function HeaderActions({
     : '?';
 
   return (
-    <div className="flex items-center gap-1" style={{ fontFamily: "'Cairo', 'Tajawal', sans-serif" }}>
+    <div className="flex items-center gap-1.5" style={{ fontFamily: "'Cairo', 'Tajawal', sans-serif" }}>
       {/* Language switcher */}
-      <LanguageSwitcher />
+      <LanguageSwitcher variant="light" compact />
 
       {/* Dark mode toggle */}
       <button
         onClick={toggle}
-        className="header-action-btn"
+        className="header-action-btn shrink-0"
         title={dark ? t('common.lightMode') : t('common.darkMode')}
         aria-label={t('common.toggleTheme')}
       >
@@ -92,14 +92,10 @@ export default function HeaderActions({
       </button>
 
       {/* Messages */}
-      <div className="header-action-btn p-0">
-        <UnifiedMessagesButton />
-      </div>
+      <UnifiedMessagesButton />
 
       {/* Notifications */}
-      <div className="header-action-btn p-0">
-        <UnifiedNotificationsButton />
-      </div>
+      <UnifiedNotificationsButton />
 
       {/* User avatar dropdown */}
       <DropdownMenu>

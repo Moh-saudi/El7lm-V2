@@ -107,17 +107,15 @@ export default function UnifiedMessagesButton() {
                 <Button
                     variant="ghost"
                     size="icon"
+                    aria-label={t('sharedComponents.messages.title')}
                     className={cn(
-                        "group relative w-10 h-10 md:w-11 md:h-11 rounded-2xl transition-all duration-300",
-                        isOpen ? "bg-blue-500/10 text-blue-600 shadow-inner" : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+                        "relative h-9 w-9 shrink-0 rounded-lg transition-colors",
+                        isOpen
+                            ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                            : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                     )}
                 >
-                    <motion.div
-                        animate={unreadCount > 0 ? { scale: [1, 1.1, 1] } : {}}
-                        transition={{ duration: 0.5, repeat: unreadCount > 0 ? Infinity : 0, repeatDelay: 5 }}
-                    >
-                        <MessageSquare className={cn("w-5 h-5 md:w-6 md:h-6 transition-all", isOpen && "fill-blue-600")} />
-                    </motion.div>
+                    <MessageSquare className={cn("h-[19px] w-[19px] transition-all", isOpen && "fill-blue-600/20")} />
 
                     <AnimatePresence>
                         {unreadCount > 0 && (
@@ -125,7 +123,7 @@ export default function UnifiedMessagesButton() {
                                 initial={{ scale: 0, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
                                 exit={{ scale: 0, opacity: 0 }}
-                                className="absolute top-1.5 right-1.5 flex h-5 w-5 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg border-2 border-white dark:border-slate-900 items-center justify-center text-[9px] font-black text-white shadow-lg shadow-blue-500/20"
+                                className="pointer-events-none absolute top-0.5 end-0.5 flex h-[16px] min-w-[16px] px-1 bg-blue-600 rounded-full border-[1.5px] border-white dark:border-slate-900 items-center justify-center text-[9px] leading-none font-bold tabular-nums text-white shadow-sm"
                             >
                                 {unreadCount > 9 ? '9+' : unreadCount}
                             </motion.span>
@@ -135,129 +133,117 @@ export default function UnifiedMessagesButton() {
             </PopoverTrigger>
 
             <PopoverContent
-                className="w-[85vw] sm:w-[240px] p-0 shadow-lg border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden backdrop-blur-xl bg-white/95 dark:bg-slate-950/95"
+                dir={locale === 'ar' ? 'rtl' : 'ltr'}
+                className="w-[calc(100vw-24px)] max-w-[360px] sm:w-[360px] p-0 shadow-2xl border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-950 z-[90]"
                 align="end"
-                sideOffset={12}
-                collisionPadding={16}
+                sideOffset={8}
+                collisionPadding={12}
             >
-                <div className="p-3 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                            <MessageSquare className="w-4 h-4 text-blue-600" />
+                <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
+                            <MessageSquare className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                         </div>
-                        <h3 className="font-bold text-sm text-slate-900 dark:text-white">{t('sharedComponents.messages.title')}</h3>
-                    </div>
-                    <div className="flex gap-2">
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-9 w-9 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        >
-                            <Settings className="w-4 h-4" />
-                        </Button>
+                        <h3 className="font-bold text-sm text-slate-900 dark:text-white truncate">{t('sharedComponents.messages.title')}</h3>
                     </div>
                 </div>
 
-                <div className="flex p-1 m-1 bg-slate-100/50 dark:bg-slate-800/50 rounded-lg">
+                <div className="flex gap-1 p-1.5 mx-3 my-2.5 bg-slate-100 dark:bg-slate-800/70 rounded-xl">
                     <button
+                        type="button"
                         onClick={() => setActiveTab('all')}
                         className={cn(
-                            "flex-1 py-1 text-[10px] font-bold rounded-md transition-all",
+                            "flex-1 py-1.5 text-xs font-bold rounded-lg transition-all",
                             activeTab === 'all'
-                                ? "bg-white dark:bg-slate-700 text-blue-600 shadow-sm"
-                                : "text-slate-500 hover:text-slate-700"
+                                ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
+                                : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                         )}
                     >
                         {t('sharedComponents.messages.conversations')}
                     </button>
                     <button
+                        type="button"
                         onClick={() => setActiveTab('unread')}
                         className={cn(
-                            "flex-1 py-1 text-[10px] font-bold rounded-md transition-all",
+                            "flex-1 py-1.5 text-xs font-bold rounded-lg transition-all",
                             activeTab === 'unread'
-                                ? "bg-white dark:bg-slate-700 text-blue-600 shadow-sm"
-                                : "text-slate-500 hover:text-slate-700"
+                                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs"
+                                : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                         )}
                     >
                         {t('sharedComponents.messages.unread')} ({unreadCount})
                     </button>
                 </div>
 
-                <ScrollArea className="h-[50vh] sm:h-[300px]">
+                <ScrollArea className="max-h-[58vh] sm:max-h-[340px]">
                     {loading ? (
-                        <div className="p-6 space-y-6">
+                        <div className="p-4 space-y-3">
                             {[1, 2, 3].map(i => (
-                                <div key={i} className="flex gap-4">
-                                    <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
-                                    <div className="space-y-2 flex-1 pt-1">
-                                        <div className="h-4 w-3/4 bg-slate-100 dark:bg-slate-800 rounded-lg animate-pulse" />
-                                        <div className="h-3 w-1/2 bg-slate-100 dark:bg-slate-800 rounded-lg animate-pulse" />
+                                <div key={i} className="flex gap-3">
+                                    <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse shrink-0" />
+                                    <div className="space-y-2 flex-1 pt-0.5">
+                                        <div className="h-3.5 w-3/4 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
+                                        <div className="h-3 w-1/2 bg-slate-100 dark:bg-slate-800 rounded animate-pulse" />
                                     </div>
                                 </div>
                             ))}
                         </div>
                     ) : filtered.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-[380px] text-center p-8">
-                            <motion.div
-                                initial={{ scale: 0.8, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                className="w-24 h-24 bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20 rounded-[2rem] flex items-center justify-center mb-6 shadow-premium shadow-blue-500/5"
-                            >
-                                <Sparkles className="w-10 h-10 text-blue-300 dark:text-blue-800" />
-                            </motion.div>
-                            <h4 className="text-slate-900 dark:text-white font-black text-xl mb-2">{t('sharedComponents.messages.noMessages')}</h4>
-                            <p className="text-sm text-slate-500 max-w-[220px] leading-relaxed font-medium">
+                        <div className="flex flex-col items-center justify-center py-10 px-6 text-center">
+                            <div className="w-14 h-14 bg-blue-50 dark:bg-blue-900/20 rounded-2xl flex items-center justify-center mb-3">
+                                <Sparkles className="w-6 h-6 text-blue-400 dark:text-blue-500" />
+                            </div>
+                            <h4 className="text-slate-900 dark:text-white font-bold text-sm mb-1">{t('sharedComponents.messages.noMessages')}</h4>
+                            <p className="text-xs text-slate-500 max-w-[240px] leading-relaxed">
                                 {activeTab === 'unread' ? t('sharedComponents.messages.allRead') : t('sharedComponents.messages.startConversation')}
                             </p>
                         </div>
                     ) : (
-                        <div className="divide-y divide-slate-100/50 dark:divide-white/5">
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
                             <AnimatePresence initial={false}>
                                 {filtered.map((conv) => (
                                     <motion.div
                                         layout
-                                        initial={{ opacity: 0, scale: 0.95 }}
-                                        animate={{ opacity: 1, scale: 1 }}
-                                        exit={{ opacity: 0, x: 50 }}
+                                        initial={{ opacity: 0, y: 4 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0 }}
                                         key={conv.id}
                                         className={cn(
-                                            "group relative flex items-start gap-2 p-3 hover:bg-slate-50 dark:hover:bg-white/5 transition-all cursor-pointer",
-                                            conv.unread && "bg-blue-500/5"
+                                            "group relative flex items-start gap-2.5 px-4 py-3 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer",
+                                            conv.unread && "bg-blue-50/60 dark:bg-blue-950/20"
                                         )}
                                         onClick={() => handleConversationClick(conv)}
                                     >
-                                        <div className="relative flex-shrink-0">
-                                            <Avatar className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700">
+                                        <div className="relative shrink-0">
+                                            <Avatar className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700">
                                                 <AvatarImage src={conv.senderAvatar} />
-                                                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-cyan-600 text-white font-bold text-xs">
-                                                    {conv.senderName?.[0]}
+                                                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold text-xs">
+                                                    {conv.senderName?.[0] || 'E'}
                                                 </AvatarFallback>
                                             </Avatar>
 
                                             {conv.unread && (
-                                                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-lg border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-lg">
-                                                    <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
-                                                </div>
+                                                <span className="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-950" />
                                             )}
                                         </div>
 
-                                        <div className="flex-1 min-w-0 pt-0.5">
-                                            <div className="flex justify-between items-center mb-0.5">
-                                                <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate pr-1">{conv.senderName}</span>
-                                                <span className="text-[9px] font-semibold text-slate-400 dark:text-slate-500 flex-shrink-0">
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex justify-between items-baseline gap-2 mb-0.5">
+                                                <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">{conv.senderName}</span>
+                                                <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 shrink-0 whitespace-nowrap">
                                                     {formatDistanceToNow(conv.updatedAt, { locale: { ar, en: enUS, es, pt: ptBR }[locale], addSuffix: true })}
                                                 </span>
                                             </div>
                                             <p className={cn(
                                                 "text-xs truncate",
-                                                conv.unread ? "text-blue-600 dark:text-blue-400 font-bold" : "text-slate-500 dark:text-slate-400"
+                                                conv.unread ? "text-blue-600 dark:text-blue-400 font-semibold" : "text-slate-500 dark:text-slate-400"
                                             )}>
                                                 {conv.lastMessage}
                                             </p>
                                         </div>
 
                                         {!conv.unread && (
-                                            <div className="ml-auto flex self-center">
+                                            <div className="ms-auto flex self-center">
                                                 <CheckCheck className="w-4 h-4 text-blue-500 opacity-50" />
                                             </div>
                                         )}

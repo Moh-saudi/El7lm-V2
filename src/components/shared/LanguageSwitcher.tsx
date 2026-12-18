@@ -83,12 +83,12 @@ export default function LanguageSwitcher({ variant = 'dark', compact = false }: 
   }, []);
 
   const buttonClasses = variant === 'dark'
-    ? `flex items-center gap-2 rounded-lg border border-transparent bg-transparent text-slate-200 transition-all duration-200 hover:border-white/20 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${compact ? 'px-2 py-1' : 'px-2 py-1 sm:px-3 sm:py-1.5'}`
-    : `flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition-all duration-200 hover:border-slate-350 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${compact ? 'px-2 py-1' : 'px-2 py-1 sm:px-3 sm:py-1.5'}`;
+    ? `flex items-center gap-2 rounded-lg border border-transparent bg-transparent text-slate-200 transition-all duration-200 hover:border-white/20 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${compact ? 'h-9 px-2' : 'px-2 py-1 sm:px-3 sm:py-1.5'}`
+    : `flex items-center gap-2 rounded-lg border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 transition-all duration-200 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${compact ? 'h-9 px-2' : 'px-2 py-1 sm:px-3 sm:py-1.5'}`;
 
   const dropdownClasses = variant === 'dark'
     ? 'fixed z-[2147483647] w-48 rounded-xl border border-slate-700/80 bg-slate-950/95 p-1.5 shadow-2xl backdrop-blur-xl'
-    : 'fixed z-[2147483647] w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl';
+    : 'fixed z-[2147483647] w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-2xl';
 
   return (
     <div className="relative z-[100] inline-block text-left" ref={dropdownRef}>
