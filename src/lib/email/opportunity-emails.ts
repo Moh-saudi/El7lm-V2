@@ -378,7 +378,7 @@ export function generateApplicationConfirmEmail(params: {
           ${buildBrandedEmailHeader('منصة الحلم الرياضية · El7lm', 'تم استلام تقديمك بنجاح')}
           <tr>
             <td style="padding:24px 26px;text-align:right;font-size:14px;line-height:1.75;color:#334155;">
-              <p style="margin:0 0 12px;">أهلاً <strong>${safeName}</strong>،</p>
+              <p style="margin:0 0 12px;">أهلاً <strong dir="auto" style="unicode-bidi:isolate;">${safeName}</strong>،</p>
               <p style="margin:0 0 18px;">تم تسجيل طلب تقديمك وإرسال بياناتك إلى الجهة المنظمة بنجاح:</p>
 
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;border-radius:14px;border:1px solid #e2e8f0;overflow:hidden;margin-bottom:22px;">
@@ -424,6 +424,46 @@ export function generateApplicationConfirmEmail(params: {
                 <a href="${escapeHtml(params.opportunityUrl)}" style="display:inline-block;background-color:#047857;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 28px;border-radius:10px;">عرض تفاصيل الفرصة</a>
               </div>
 
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:18px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <div style="font-size:14px;font-weight:bold;color:#0b1426;margin-bottom:10px;">ماذا سيحدث بعد ذلك؟ (متابعة عبر هذا البريد)</div>
+                    <p style="margin:0 0 12px;font-size:13px;color:#475569;line-height:1.65;">
+                      سيكون هذا البريد الإلكتروني هو قناة التواصل الرئيسية معك لمتابعة طلبك خطوة بخطوة:
+                    </p>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#334155;line-height:1.65;">
+                      <tr>
+                        <td valign="top" width="28" style="padding:4px 0 8px 8px;">
+                          <span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;background-color:#0b1426;color:#ffffff;border-radius:50%;font-size:11px;font-weight:bold;">1</span>
+                        </td>
+                        <td style="padding:2px 0 10px;">
+                          <strong style="color:#0f172a;">التجهيز والاختبارات:</strong> مواعيد التقييم، برنامج الاختبارات، والملاحظات الفنية من فريق الحلم والجهة المنظمة.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td valign="top" width="28" style="padding:4px 0 8px 8px;">
+                          <span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;background-color:#0b1426;color:#ffffff;border-radius:50%;font-size:11px;font-weight:bold;">2</span>
+                        </td>
+                        <td style="padding:2px 0 10px;">
+                          <strong style="color:#0f172a;">مستندات السفر:</strong> قائمة الأوراق المطلوبة (جواز السفر، خطاب الدعوة، والتأشيرة عند الحاجة) وإرشادات تجهيزها.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td valign="top" width="28" style="padding:4px 0 4px 8px;">
+                          <span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;background-color:#0b1426;color:#ffffff;border-radius:50%;font-size:11px;font-weight:bold;">3</span>
+                        </td>
+                        <td style="padding:2px 0 4px;">
+                          <strong style="color:#0f172a;">السفر والإقامة والتكاليف:</strong> ترتيبات الرحلة، السكن والإعاشة، جدول البرنامج، وتأكيد أي رسوم أو تفاصيل مالية مع المنظّم.
+                        </td>
+                      </tr>
+                    </table>
+                    <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;line-height:1.6;">
+                      نصيحة: أضف <a href="mailto:info@el7lm.com" style="color:#047857;font-weight:bold;text-decoration:none;">info@el7lm.com</a> إلى جهات الاتصال وتفقد مجلد الرسائل الترويجية (Promotions/Spam) حتى لا تفوتك التحديثات المهمة.
+                    </div>
+                  </td>
+                </tr>
+              </table>
+
               <div style="background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:14px 16px;font-size:13px;color:#065f46;">
                 يمكنك متابعة حالة طلبك واستكمال ملفك الرياضي وفيديوهات المهارات عبر <strong>تطبيق الحلم</strong>:
                 <div style="margin-top:8px;">
@@ -451,6 +491,13 @@ export function generateApplicationConfirmEmail(params: {
     params.feeText ? `الرسوم: ${params.feeText}` : '',
     params.deadlineText ? `آخر موعد: ${params.deadlineText}` : '',
     `تفاصيل الفرصة: ${params.opportunityUrl}`,
+    '',
+    'ماذا سيحدث بعد ذلك؟ (متابعة عبر هذا البريد):',
+    '1. التجهيز والاختبارات: مواعيد التقييم وبرنامج الاختبارات والملاحظات الفنية.',
+    '2. مستندات السفر: جواز السفر، خطاب الدعوة، والتأشيرة عند الحاجة.',
+    '3. السفر والإقامة والتكاليف: ترتيبات الرحلة والسكن والإعاشة وتأكيد الرسوم مع المنظّم.',
+    'للاستفسارات: info@el7lm.com',
+    '',
     `تطبيق الحلم: ${EL7LM_PLAY_STORE_URL}`,
     `إلغاء الاشتراك: ${params.unsubscribeUrl}`,
   ]
