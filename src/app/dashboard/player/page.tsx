@@ -5,8 +5,8 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowRight,
+  Building2,
   Compass,
-  MapPin,
   Phone,
   Sparkles,
   Trophy,
@@ -28,26 +28,44 @@ import { OpportunityCountryFlag } from '@/components/opportunities/OpportunityCo
 import PlayerOrganizationCard from '@/components/referrals/PlayerOrganizationCard';
 import PhoneCollectionModal from '@/components/player/PhoneCollectionModal';
 
-const PROFILE_PROGRESS_FIELDS = [
-  ['full_name', 'name'],
-  ['phone', 'whatsapp'],
-  ['country', 'nationality'],
-  ['position', 'playing_position', 'primary_position'],
-  ['birth_date', 'age'],
-  ['profile_image', 'profile_image_url'],
-  ['height'],
-  ['weight'],
+const PROFILE_PROGRESS_FIELDS: Array<{ keys: string[]; reminderKey?: string }> = [
+  { keys: ['full_name', 'name'], reminderKey: 'name' },
+  { keys: ['phone', 'whatsapp'], reminderKey: 'phone' },
+  { keys: ['country', 'nationality'], reminderKey: 'nationality' },
+  { keys: ['position', 'playing_position', 'primary_position'], reminderKey: 'position' },
+  { keys: ['birth_date', 'dateOfBirth', 'age'], reminderKey: 'dateOfBirth' },
+  { keys: ['profile_image', 'profile_image_url'] },
+  { keys: ['height'] },
+  { keys: ['weight'] },
 ];
 
-function computeProfileProgress(userData: Record<string, any> | null | undefined): number {
-  if (!userData) return 20;
+const GREETING_PREFIX: Record<string, string> = {
+  ar: 'أهلاً،',
+  en: 'Hi,',
+  fr: 'Salut,',
+  es: 'Hola,',
+  pt: 'Olá,',
+};
+
+function computeProfileCompletion(userData: Record<string, any> | null | undefined): {
+  progress: number;
+  missingKeys: string[];
+} {
+  if (!userData) return { progress: 20, missingKeys: ['position', 'dateOfBirth'] };
   let filled = 0;
-  for (const keys of PROFILE_PROGRESS_FIELDS) {
-    if (keys.some((k) => Boolean(userData[k] && String(userData[k]).trim()))) {
+  const missingKeys: string[] = [];
+  for (const field of PROFILE_PROGRESS_FIELDS) {
+    const ok = field.keys.some((k) => Boolean(userData[k] && String(userData[k]).trim()));
+    if (ok) {
       filled += 1;
+    } else if (field.reminderKey) {
+      missingKeys.push(field.reminderKey);
     }
   }
-  return Math.max(20, Math.round((filled / PROFILE_PROGRESS_FIELDS.length) * 100));
+  return {
+    progress: Math.max(20, Math.round((filled / PROFILE_PROGRESS_FIELDS.length) * 100)),
+    missingKeys,
+  };
 }
 
 export default function PlayerDashboard() {
@@ -103,10 +121,12 @@ export default function PlayerDashboard() {
     return (recommended.length ? recommended : normalizedOpportunities).slice(0, 4);
   }, [normalizedOpportunities, userData?.position, userData?.playing_position, userData?.country]);
 
-  const profileProgress = useMemo(
-    () => computeProfileProgress(userData as Record<string, any> | null),
+  const { progress: profileProgress, missingKeys: missingProfileKeys } = useMemo(
+    () => computeProfileCompletion(userData as Record<string, any> | null),
     [userData]
   );
+
+  const greetingPrefix = GREETING_PREFIX[locale.slice(0, 2).toLowerCase()] || GREETING_PREFIX.en;
 
   if (isCheckingAuth) {
     return (
@@ -184,11 +204,11 @@ export default function PlayerDashboard() {
       )}
 
       {/* Compact Executive Header & Inline Profile Progress */}
-      <section className="rounded-xl sm:rounded-2xl bg-[#0b1426] text-white p-3.5 sm:p-5 shadow-xs border border-slate-800/80">
+      <section className="rounded-2xl bg-[#0b1426] text-white p-4 sm:p-5 shadow-xs border border-slate-800/80">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-base sm:text-xl font-bold tracking-tight text-white truncate">
-              {t('dashboard.welcomePlayer')}, {playerFirstName}
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug">
+              {greetingPrefix} {playerFirstName}
             </h1>
             <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 line-clamp-1">
               {t('dashboard.completeProfileDesc')}
@@ -196,7 +216,7 @@ export default function PlayerDashboard() {
           </div>
           <Link
             href="/dashboard/player/profile"
-            className="h-9 sm:h-10 px-3 sm:px-4 rounded-lg sm:rounded-xl bg-white hover:bg-slate-100 text-[#0b1426] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+            className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-white hover:bg-slate-100 active:scale-[0.98] text-[#0b1426] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-all"
           >
             <User className="w-3.5 h-3.5" />
             <span>{t('dashboard.updateProfileAction')}</span>
@@ -204,19 +224,44 @@ export default function PlayerDashboard() {
           </Link>
         </div>
 
-        <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center gap-3">
-          <span className="text-[11px] sm:text-xs font-medium text-slate-300 shrink-0">
-            {t('dashboard.profileReadyLabel')}
-          </span>
-          <div className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-emerald-400 transition-all duration-500"
-              style={{ width: `${profileProgress}%` }}
-            />
+        <div className="mt-3 pt-3 border-t border-white/10 space-y-2.5">
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-300 shrink-0">
+              {t('dashboard.profileReadyLabel')}
+            </span>
+            <div className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                style={{ width: `${profileProgress}%` }}
+              />
+            </div>
+            <span className="text-xs sm:text-sm font-bold tabular-nums text-emerald-400 shrink-0">
+              {profileProgress}%
+            </span>
           </div>
-          <span className="text-xs sm:text-sm font-bold tabular-nums text-emerald-400 shrink-0">
-            {profileProgress}%
-          </span>
+
+          {missingProfileKeys.length > 0 && profileProgress < 100 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {missingProfileKeys.slice(0, 3).map((key) => (
+                <Link
+                  key={key}
+                  href="/dashboard/player/profile"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/30 text-[10px] sm:text-[11px] font-semibold text-amber-200 transition-colors"
+                >
+                  <span>+</span>
+                  <span>{t(`sharedComponents.profileReminder.fields.${key}`)}</span>
+                </Link>
+              ))}
+              {missingProfileKeys.length > 3 && (
+                <Link
+                  href="/dashboard/player/profile"
+                  className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[10px] sm:text-[11px] font-medium text-slate-300"
+                >
+                  +{missingProfileKeys.length - 3}
+                </Link>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -224,7 +269,7 @@ export default function PlayerDashboard() {
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         <Link
           href="/dashboard/player/explore-opportunities"
-          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs px-3 py-2.5 flex items-center gap-2.5 transition-all"
+          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs active:scale-[0.98] px-3 py-2.5 flex items-center gap-2.5 transition-all"
         >
           <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
             <Compass className="w-4 h-4" />
@@ -236,9 +281,9 @@ export default function PlayerDashboard() {
 
         <Link
           href="/dashboard/player/videos"
-          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs px-3 py-2.5 flex items-center gap-2.5 transition-all"
+          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-blue-300 hover:shadow-xs active:scale-[0.98] px-3 py-2.5 flex items-center gap-2.5 transition-all"
         >
-          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
             <Video className="w-4 h-4" />
           </div>
           <span className="text-xs sm:text-[13px] font-bold text-slate-900 leading-tight truncate">
@@ -248,7 +293,7 @@ export default function PlayerDashboard() {
 
         <Link
           href="/dashboard/player/profile"
-          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs px-3 py-2.5 flex items-center gap-2.5 transition-all"
+          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-slate-300 hover:shadow-xs active:scale-[0.98] px-3 py-2.5 flex items-center gap-2.5 transition-all"
         >
           <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
             <User className="w-4 h-4" />
@@ -260,7 +305,7 @@ export default function PlayerDashboard() {
 
         <Link
           href="/tournaments/unified-registration"
-          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs px-3 py-2.5 flex items-center gap-2.5 transition-all"
+          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-amber-300 hover:shadow-xs active:scale-[0.98] px-3 py-2.5 flex items-center gap-2.5 transition-all"
         >
           <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
             <Trophy className="w-4 h-4" />
@@ -300,10 +345,10 @@ export default function PlayerDashboard() {
                   <Link
                     key={opp.id}
                     href={`/dashboard/player/explore-opportunities?opportunity=${opp.id}`}
-                    className="group rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-300 transition-all flex flex-row sm:flex-col items-stretch p-2.5 sm:p-0 gap-3 sm:gap-0"
+                    className="group rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-300 active:scale-[0.99] transition-all flex flex-row sm:flex-col items-stretch p-2.5 sm:p-0 gap-3 sm:gap-0"
                   >
                     {opp.coverImage ? (
-                      <div className="relative w-20 h-20 sm:w-full sm:h-32 rounded-lg sm:rounded-none bg-slate-900 overflow-hidden shrink-0">
+                      <div className="relative w-[84px] h-[84px] sm:w-full sm:h-32 rounded-lg sm:rounded-none bg-slate-900 overflow-hidden shrink-0">
                         <img
                           src={opp.coverImage}
                           alt={opp.title}
@@ -311,7 +356,8 @@ export default function PlayerDashboard() {
                           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                         />
                         <span
-                          className={`hidden sm:inline-flex absolute top-2 end-2 px-2 py-0.5 rounded-md text-[11px] font-bold shadow-xs ${feeBadge.badgeCls}`}
+                          dir={feeBadge.status === 'paid' ? 'ltr' : undefined}
+                          className={`hidden sm:inline-flex absolute top-2 end-2 px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums shadow-xs ${feeBadge.badgeCls}`}
                         >
                           {feeBadge.shortText}
                         </span>
@@ -321,9 +367,9 @@ export default function PlayerDashboard() {
                     )}
 
                     <div className="flex-1 min-w-0 sm:p-3.5 flex flex-col justify-between gap-1.5 sm:gap-2">
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="flex items-center flex-wrap gap-1.5">
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] sm:text-[11px] font-semibold">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] sm:text-[11px] font-semibold">
                             {typeLabel}
                           </span>
                           {(opp.countryCode || opp.country) && (
@@ -334,18 +380,22 @@ export default function PlayerDashboard() {
                             />
                           )}
                           <span
-                            className={`${opp.coverImage ? 'sm:hidden ' : ''}px-1.5 py-0.5 rounded text-[10px] font-bold ${feeBadge.badgeCls}`}
+                            dir={feeBadge.status === 'paid' ? 'ltr' : undefined}
+                            className={`${opp.coverImage ? 'sm:hidden ' : ''}px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums whitespace-nowrap ${feeBadge.badgeCls}`}
                           >
                             {feeBadge.shortText}
                           </span>
                         </div>
-                        <h3 className="text-[13px] sm:text-sm font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors">
+                        <h3
+                          dir="auto"
+                          className="text-[13px] sm:text-sm font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors"
+                        >
                           {opp.title}
                         </h3>
                       </div>
 
-                      <div className="flex items-center gap-1 text-[11px] text-slate-500 pt-0.5 sm:pt-2 sm:border-t sm:border-slate-100">
-                        <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 pt-0.5 sm:pt-2 sm:border-t sm:border-slate-100">
+                        <Building2 className="w-3 h-3 text-slate-400 shrink-0" />
                         <span className="truncate">{opp.organizerName}</span>
                       </div>
                     </div>

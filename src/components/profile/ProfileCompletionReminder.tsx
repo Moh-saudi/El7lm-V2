@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/config';
 import { AlertCircle, ArrowLeft, X } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
@@ -88,7 +88,9 @@ interface Props {
 
 export default function ProfileCompletionReminder({ uid, accountType }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
   const { t, isRTL } = useTranslation();
+  const isPlayerHome = pathname === '/dashboard/player';
   const [visible, setVisible] = useState(false);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [isPaused, setIsPaused] = useState(false);
@@ -107,7 +109,7 @@ export default function ProfileCompletionReminder({ uid, accountType }: Props) {
   }, [storageKey]);
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || isPlayerHome) return;
     const requiredFields = REQUIRED_FIELDS[accountType];
     const tableName = COLLECTION_MAP[accountType];
     if (!requiredFields || !tableName) return;
@@ -187,7 +189,7 @@ export default function ProfileCompletionReminder({ uid, accountType }: Props) {
     router.push(PROFILE_PATH[accountType] || '/dashboard');
   };
 
-  if (!visible) return null;
+  if (!visible || isPlayerHome) return null;
 
   return (
     <div

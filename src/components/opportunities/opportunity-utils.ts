@@ -175,6 +175,7 @@ const FEE_TRANSLATIONS: Record<
   {
     free: string;
     unknown: string;
+    shortUnknown: string;
     from: string;
     per_player: string;
     per_team: string;
@@ -184,6 +185,7 @@ const FEE_TRANSLATIONS: Record<
   ar: {
     free: 'مجانية (Free)',
     unknown: 'الرسوم تحددها الجهة المنظمة',
+    shortUnknown: 'حسب المنظم',
     from: 'تبدأ من',
     per_player: 'لكل لاعب',
     per_team: 'لكل فريق',
@@ -192,6 +194,7 @@ const FEE_TRANSLATIONS: Record<
   en: {
     free: 'Free',
     unknown: 'Fees set by organizer',
+    shortUnknown: 'TBD',
     from: 'From',
     per_player: 'per player',
     per_team: 'per team',
@@ -200,6 +203,7 @@ const FEE_TRANSLATIONS: Record<
   fr: {
     free: 'Gratuit',
     unknown: "Frais fixés par l'organisateur",
+    shortUnknown: 'À définir',
     from: 'À partir de',
     per_player: 'par joueur',
     per_team: 'par équipe',
@@ -208,6 +212,7 @@ const FEE_TRANSLATIONS: Record<
   es: {
     free: 'Gratis',
     unknown: 'Tarifas fijadas por el organizador',
+    shortUnknown: 'A confirmar',
     from: 'Desde',
     per_player: 'por jugador',
     per_team: 'por equipo',
@@ -216,6 +221,7 @@ const FEE_TRANSLATIONS: Record<
   pt: {
     free: 'Grátis',
     unknown: 'Taxas definidas pelo organizador',
+    shortUnknown: 'A definir',
     from: 'A partir de',
     per_player: 'por jogador',
     per_team: 'por equipa',
@@ -304,8 +310,8 @@ export function formatFeeBadge(
   return {
     status: 'unknown',
     text: t.unknown,
-    shortText: t.unknown,
-    badgeCls: 'bg-slate-800/90 text-slate-100 border border-slate-600/60',
+    shortText: t.shortUnknown,
+    badgeCls: 'bg-slate-100 text-slate-600 border border-slate-200',
   };
 }
 

@@ -68,9 +68,9 @@ export default function AppHeader({
           </span>
 
           {/* Notifications + Logout */}
-          <div className="flex items-center gap-1">
-            <LanguageSwitcher />
-            <div className="header-action-btn p-0">
+          <div className="flex items-center gap-1.5">
+            <LanguageSwitcher variant="light" compact />
+            <div className="flex items-center justify-center">
               <UnifiedNotificationsButton />
             </div>
             <button

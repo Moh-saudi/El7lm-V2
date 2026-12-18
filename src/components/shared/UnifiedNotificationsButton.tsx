@@ -255,7 +255,7 @@ export default function UnifiedNotificationsButton() {
                 initial={{ scale: 0, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0, opacity: 0 }}
-                className="absolute top-1.5 right-1.5 flex h-5 w-5 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg border-2 border-white dark:border-slate-900 items-center justify-center text-[9px] font-black text-white shadow-lg"
+                className="pointer-events-none absolute top-0.5 end-0.5 flex h-[18px] min-w-[18px] px-1 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-full border-2 border-white dark:border-slate-900 items-center justify-center text-[9px] leading-none font-bold tabular-nums text-white shadow-sm"
               >
                 {unreadCount > 9 ? '9+' : unreadCount}
               </motion.span>
