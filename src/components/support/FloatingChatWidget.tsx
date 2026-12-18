@@ -368,25 +368,25 @@ const FloatingChatWidget: React.FC = () => {
   return (
     <>
       {!shouldHideWidget() && !hasBlockingPrompt && (
-        <div className="fixed bottom-[82px] left-4 md:bottom-5 md:left-5 z-40">
+        <div className="fixed bottom-[84px] end-3 md:bottom-5 md:end-5 z-40">
           <div className="relative">
             <Button
               onClick={() => setIsOpen(!isOpen)}
-              className="relative w-14 h-14 text-white bg-gradient-to-r from-emerald-600 to-green-600 rounded-full shadow-lg transition-all duration-300 ease-out hover:from-emerald-700 hover:to-green-700 hover:scale-[1.03] border-2 border-white"
+              className="relative w-11 h-11 md:w-12 md:h-12 p-0 text-white bg-[#0b1426]/95 hover:bg-[#13203b] rounded-full shadow-md border border-emerald-400/50 transition-all duration-200"
               aria-label={t('sharedComponents.supportWidget.open')}
             >
-              <MessageCircle className="w-7 h-7" />
+              <MessageCircle className="w-5 h-5 text-emerald-400" />
               {unreadCount > 0 && (
                 <Badge
                   variant="destructive"
-                  className="flex absolute -top-2 -right-2 justify-center items-center p-0 w-6 h-6 text-xs rounded-full animate-bounce"
+                  className="flex absolute -top-1 -end-1 justify-center items-center p-0 w-5 h-5 text-[10px] rounded-full animate-bounce"
                 >
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </Badge>
               )}
             </Button>
 
-            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-1 bg-gray-900 text-white text-sm rounded-lg opacity-0 hover:opacity-100 transition-opacity duration-500 whitespace-nowrap">
+            <div className="hidden md:block absolute bottom-full end-0 mb-2 px-3 py-1 bg-gray-900 text-white text-xs rounded-lg opacity-0 hover:opacity-100 transition-opacity duration-300 whitespace-nowrap pointer-events-none">
               {t('sharedComponents.supportWidget.title')}
             </div>
           </div>
@@ -394,7 +394,7 @@ const FloatingChatWidget: React.FC = () => {
       )}
 
       {isOpen && !shouldHideWidget() && (
-        <div className="fixed bottom-6 left-6 z-[9999] w-96 max-h-[600px] bg-white rounded-lg shadow-2xl border border-gray-200" dir={isRTL ? 'rtl' : 'ltr'}>
+        <div className="fixed inset-x-3 bottom-[84px] md:inset-x-auto md:bottom-5 md:end-5 md:w-96 max-h-[70dvh] md:max-h-[600px] z-[9999] bg-white rounded-lg shadow-2xl border border-gray-200" dir={isRTL ? 'rtl' : 'ltr'}>
           <div className="p-4 text-white bg-gradient-to-r from-green-500 to-emerald-600 rounded-t-lg">
             <div className="flex justify-between items-center">
             <div className="flex gap-2 items-center">

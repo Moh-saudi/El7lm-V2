@@ -12,7 +12,7 @@ import {
   subscribeDashboardPrompt,
 } from '@/lib/ui/dashboard-prompt-queue';
 
-const REQUIRED_FIELDS: Record<string, { key: string; label: string }[]> = {
+const REQUIRED_FIELDS: Record<string, { key: string; label: string; columns?: string[] }[]> = {
   academy: [
     { key: 'academy_name', label: 'اسم الأكاديمية' },
     { key: 'academy_type', label: 'نوع الأكاديمية' },
@@ -32,11 +32,11 @@ const REQUIRED_FIELDS: Record<string, { key: string; label: string }[]> = {
     { key: 'description', label: 'نبذة عن النادي' },
   ],
   player: [
-    { key: 'name', label: 'الاسم' },
-    { key: 'nationality', label: 'الجنسية' },
-    { key: 'position', label: 'المركز' },
-    { key: 'phone', label: 'رقم الهاتف' },
-    { key: 'dateOfBirth', label: 'تاريخ الميلاد' },
+    { key: 'name', label: 'الاسم', columns: ['name', 'full_name'] },
+    { key: 'nationality', label: 'الجنسية', columns: ['nationality', 'country'] },
+    { key: 'position', label: 'المركز', columns: ['position', 'primary_position', 'playing_position'] },
+    { key: 'phone', label: 'رقم الهاتف', columns: ['phone', 'whatsapp'] },
+    { key: 'dateOfBirth', label: 'تاريخ الميلاد', columns: ['birth_date', 'dateOfBirth'] },
   ],
   trainer: [
     { key: 'name', label: 'الاسم' },
@@ -130,7 +130,7 @@ export default function ProfileCompletionReminder({ uid, accountType }: Props) {
 
     supabase
       .from(tableName)
-      .select(requiredFields.map((f) => f.key).join(','))
+      .select('*')
       .or(`uid.eq.${uid},id.eq.${uid}`)
       .limit(1)
       .maybeSingle()
@@ -138,9 +138,13 @@ export default function ProfileCompletionReminder({ uid, accountType }: Props) {
         if (cancelled || !data) return;
         const row = data as unknown as Record<string, unknown>;
         missingList = requiredFields
-          .filter(
-            ({ key }) => !row[key] || (typeof row[key] === 'string' && !String(row[key]).trim())
-          )
+          .filter((field) => {
+            const cols = field.columns || [field.key];
+            return !cols.some((col) => {
+              const val = row[col];
+              return Boolean(val) && !(typeof val === 'string' && !val.trim());
+            });
+          })
           .map(({ key }) => key);
 
         if (missingList.length > 0) {

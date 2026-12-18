@@ -96,10 +96,10 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
 
     if (loading) {
         return (
-            <Card>
-                <CardContent className="p-6">
+            <Card className="rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+                <CardContent className="p-4">
                     <div className="flex items-center justify-center">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-emerald-600"></div>
                     </div>
                 </CardContent>
             </Card>
@@ -115,24 +115,20 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
     if (joinRequests.length === 0) {
         return (
             <>
-                <Card className="border border-slate-200/90 bg-white shadow-2xs rounded-2xl overflow-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
-                    <CardHeader className="border-b border-slate-100 pb-3.5">
-                        <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900">
-                            <Users className="h-4 w-4 text-emerald-600" />
-                            <span>{rt('joinOrganization')}</span>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-5">
-                        <div className="text-center space-y-3">
-                            <div className="inline-flex items-center justify-center w-12 h-12 bg-emerald-50 border border-emerald-200/80 rounded-xl">
-                                <Plus className="h-5 w-5 text-emerald-700" />
+                <Card className="border border-slate-200/90 bg-white shadow-2xs rounded-xl sm:rounded-2xl overflow-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
+                    <CardContent className="p-3.5 sm:p-4">
+                        <div className="flex items-center justify-between gap-3 lg:flex-col lg:items-stretch">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0">
+                                    <Users className="h-4 w-4" />
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-sm font-bold text-slate-900 truncate">{rt('joinOrganization')}</p>
+                                    <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">{rt('notJoined')}</p>
+                                </div>
                             </div>
-                            <div className="space-y-1">
-                                <p className="text-sm font-semibold text-slate-800">{rt('notJoined')}</p>
-                                <p className="text-xs text-slate-500 leading-relaxed">{rt('joinBenefit')}</p>
-                            </div>
-                            <Button onClick={() => setIsJoinModalOpen(true)} className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold gap-2">
-                                <Plus className="h-4 w-4" />
+                            <Button onClick={() => setIsJoinModalOpen(true)} className="h-9 lg:h-10 px-3.5 lg:w-full rounded-lg sm:rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-xs sm:text-sm font-semibold gap-1.5 shrink-0">
+                                <Plus className="h-3.5 w-3.5" />
                                 <span>{rt('joinNow')}</span>
                             </Button>
                         </div>
@@ -145,8 +141,8 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
 
     return (
         <>
-        <Card className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs" dir={isRTL ? 'rtl' : 'ltr'}>
-            <CardHeader className="bg-[#0b1426] text-white py-4 px-5">
+        <Card className="overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white shadow-2xs" dir={isRTL ? 'rtl' : 'ltr'}>
+            <CardHeader className="bg-[#0b1426] text-white py-3 px-4">
                 <CardTitle className="flex items-center justify-between text-base">
                     <span className="flex items-center gap-2 font-bold">
                         <Users className="h-4 w-4 text-emerald-400" />
@@ -160,14 +156,14 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
                     </Link>
                 </CardTitle>
             </CardHeader>
-            <CardContent className="p-5">
-                <div className="space-y-3">
+            <CardContent className="p-3.5 sm:p-4">
+                <div className="space-y-2.5">
                     {approvedRequests.map((request) => {
                         const Icon = getOrganizationIcon(request.organizationType);
                         return (
                             <div
                                 key={request.id}
-                                className="flex items-start gap-3 p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl"
+                                className="flex items-start gap-3 p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl"
                             >
                                 <div className="p-2.5 bg-emerald-600 rounded-lg shrink-0">
                                     <Icon className="h-4 w-4 text-white" />
@@ -201,7 +197,7 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
                         return (
                             <div
                                 key={request.id}
-                                className="flex items-start gap-3 p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl"
+                                className="flex items-start gap-3 p-3 bg-amber-50/70 border border-amber-200 rounded-xl"
                             >
                                 <div className="p-2.5 bg-amber-500 rounded-lg shrink-0">
                                     <Icon className="h-4 w-4 text-white" />
@@ -229,7 +225,7 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
                     })}
 
                     {rejectedRequests.length > 0 && (
-                        <div className="flex items-start gap-3 p-3.5 bg-rose-50/70 border border-rose-200 rounded-xl">
+                        <div className="flex items-start gap-3 p-3 bg-rose-50/70 border border-rose-200 rounded-xl">
                             <div className="p-2.5 bg-rose-600 rounded-lg shrink-0">
                                 <XCircle className="h-4 w-4 text-white" />
                             </div>
@@ -256,7 +252,7 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
                         </div>
                     )}
 
-                    <Button onClick={() => setIsJoinModalOpen(true)} variant="outline" className="w-full h-11 rounded-xl border-slate-200 text-slate-800 hover:bg-slate-50 text-sm font-semibold gap-2">
+                    <Button onClick={() => setIsJoinModalOpen(true)} variant="outline" className="w-full h-10 rounded-xl border-slate-200 text-slate-800 hover:bg-slate-50 text-sm font-semibold gap-2">
                         <Plus className="h-4 w-4 text-emerald-600" />
                         <span>{rt('joinNewOrganization')}</span>
                     </Button>

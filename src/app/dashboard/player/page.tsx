@@ -8,7 +8,6 @@ import {
   Compass,
   MapPin,
   Phone,
-  ShieldCheck,
   Sparkles,
   Trophy,
   User,
@@ -139,7 +138,7 @@ export default function PlayerDashboard() {
   return (
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
-      className="min-h-screen bg-[#f4f6f9] pb-24 md:pb-10 font-cairo"
+      className="mx-auto max-w-6xl space-y-3 sm:space-y-4 font-cairo"
     >
       {showPhoneModal && (
         <PhoneCollectionModal
@@ -148,239 +147,229 @@ export default function PlayerDashboard() {
         />
       )}
 
-      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7 space-y-5">
-        {/* Non-blocking Phone Prompt Banner (only when phone missing — never locks screen) */}
-        {needsPhonePrompt && (
-          <div className="rounded-2xl bg-white border border-emerald-200/90 shadow-xs p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0">
-                <Phone className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-900">
-                  {t('auth.addPhoneBannerTitle')}
-                </p>
-                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                  {t('auth.addPhoneBannerDesc')}
-                </p>
-              </div>
+      {/* Non-blocking Phone Prompt Banner (only when phone missing — never locks screen) */}
+      {needsPhonePrompt && (
+        <div className="rounded-xl bg-white border border-emerald-200/90 shadow-xs p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0">
+              <Phone className="w-4 h-4" />
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowPhoneModal(true)}
-                className="h-10 px-4 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-xs sm:text-sm font-semibold transition-colors"
-              >
-                {t('auth.addPhoneBannerCta')}
-              </button>
-              <button
-                type="button"
-                onClick={handleDismissPhoneBanner}
-                aria-label={t('sharedComponents.otp.close')}
-                className="w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 flex items-center justify-center transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Executive Welcome & Profile Progress Card */}
-        <section className="rounded-2xl bg-[#0b1426] text-white p-5 sm:p-7 shadow-sm border border-slate-800/80">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-            <div className="space-y-2 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/10 text-[11px] font-semibold text-emerald-300">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>{t('dashboard.welcomeLabel')}</span>
-              </span>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                {t('dashboard.welcomePlayer')}, {playerFirstName}
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                {t('dashboard.completeProfileDesc')}
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900">
+                {t('auth.addPhoneBannerTitle')}
+              </p>
+              <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 leading-relaxed">
+                {t('auth.addPhoneBannerDesc')}
               </p>
             </div>
-
-            <div className="w-full lg:w-[340px] rounded-xl bg-white/[0.06] border border-white/10 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-slate-200">
-                  {t('dashboard.profileReadyLabel')}
-                </span>
-                <span className="text-base font-bold tabular-nums text-emerald-400">
-                  {profileProgress}%
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                  style={{ width: `${profileProgress}%` }}
-                />
-              </div>
-              <Link
-                href="/dashboard/player/profile"
-                className="w-full h-11 rounded-xl bg-white hover:bg-slate-100 text-[#0b1426] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
-              >
-                <User className="w-4 h-4" />
-                <span>{t('dashboard.updateProfileAction')}</span>
-                <ArrowDir className="w-4 h-4" />
-              </Link>
-            </div>
           </div>
-        </section>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowPhoneModal(true)}
+              className="h-9 px-3.5 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-xs sm:text-sm font-semibold transition-colors"
+            >
+              {t('auth.addPhoneBannerCta')}
+            </button>
+            <button
+              type="button"
+              onClick={handleDismissPhoneBanner}
+              aria-label={t('sharedComponents.otp.close')}
+              className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 flex items-center justify-center transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
-        {/* Quick Actions Grid (Mobile 2x2, Desktop 4-col, >= 44px touch targets) */}
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Link
-            href="/dashboard/player/explore-opportunities"
-            className="min-h-[80px] rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-sm p-4 flex flex-col justify-between gap-2 transition-all"
-          >
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <Compass className="w-4 h-4" />
-            </div>
-            <span className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
-              {t('dashboard.searchOpportunities')}
-            </span>
-          </Link>
-
-          <Link
-            href="/dashboard/player/videos"
-            className="min-h-[80px] rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-sm p-4 flex flex-col justify-between gap-2 transition-all"
-          >
-            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
-              <Video className="w-4 h-4" />
-            </div>
-            <span className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
-              {t('dashboard.videos')}
-            </span>
-          </Link>
-
+      {/* Compact Executive Header & Inline Profile Progress */}
+      <section className="rounded-xl sm:rounded-2xl bg-[#0b1426] text-white p-3.5 sm:p-5 shadow-xs border border-slate-800/80">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-xl font-bold tracking-tight text-white truncate">
+              {t('dashboard.welcomePlayer')}, {playerFirstName}
+            </h1>
+            <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 line-clamp-1">
+              {t('dashboard.completeProfileDesc')}
+            </p>
+          </div>
           <Link
             href="/dashboard/player/profile"
-            className="min-h-[80px] rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-sm p-4 flex flex-col justify-between gap-2 transition-all"
+            className="h-9 sm:h-10 px-3 sm:px-4 rounded-lg sm:rounded-xl bg-white hover:bg-slate-100 text-[#0b1426] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
-            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
-              <User className="w-4 h-4" />
-            </div>
-            <span className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
-              {t('dashboard.profile')}
-            </span>
+            <User className="w-3.5 h-3.5" />
+            <span>{t('dashboard.updateProfileAction')}</span>
+            <ArrowDir className="w-3.5 h-3.5 hidden sm:block" />
           </Link>
+        </div>
 
-          <Link
-            href="/tournaments/unified-registration"
-            className="min-h-[80px] rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-sm p-4 flex flex-col justify-between gap-2 transition-all"
-          >
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <Trophy className="w-4 h-4" />
+        <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center gap-3">
+          <span className="text-[11px] sm:text-xs font-medium text-slate-300 shrink-0">
+            {t('dashboard.profileReadyLabel')}
+          </span>
+          <div className="flex-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+              style={{ width: `${profileProgress}%` }}
+            />
+          </div>
+          <span className="text-xs sm:text-sm font-bold tabular-nums text-emerald-400 shrink-0">
+            {profileProgress}%
+          </span>
+        </div>
+      </section>
+
+      {/* Compact Horizontal Quick Actions Grid (Mobile 2x2, Desktop 4-col, >= 48px touch targets) */}
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <Link
+          href="/dashboard/player/explore-opportunities"
+          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs px-3 py-2.5 flex items-center gap-2.5 transition-all"
+        >
+          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <Compass className="w-4 h-4" />
+          </div>
+          <span className="text-xs sm:text-[13px] font-bold text-slate-900 leading-tight truncate">
+            {t('dashboard.searchOpportunities')}
+          </span>
+        </Link>
+
+        <Link
+          href="/dashboard/player/videos"
+          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs px-3 py-2.5 flex items-center gap-2.5 transition-all"
+        >
+          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+            <Video className="w-4 h-4" />
+          </div>
+          <span className="text-xs sm:text-[13px] font-bold text-slate-900 leading-tight truncate">
+            {t('dashboard.videos')}
+          </span>
+        </Link>
+
+        <Link
+          href="/dashboard/player/profile"
+          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs px-3 py-2.5 flex items-center gap-2.5 transition-all"
+        >
+          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+            <User className="w-4 h-4" />
+          </div>
+          <span className="text-xs sm:text-[13px] font-bold text-slate-900 leading-tight truncate">
+            {t('dashboard.profile')}
+          </span>
+        </Link>
+
+        <Link
+          href="/tournaments/unified-registration"
+          className="min-h-[48px] rounded-xl bg-white border border-slate-200/90 hover:border-emerald-300 hover:shadow-xs px-3 py-2.5 flex items-center gap-2.5 transition-all"
+        >
+          <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+            <Trophy className="w-4 h-4" />
+          </div>
+          <span className="text-xs sm:text-[13px] font-bold text-slate-900 leading-tight truncate">
+            {t('dashboard.tournamentRegistration')}
+          </span>
+        </Link>
+      </section>
+
+      {/* Balanced Main Grid: Opportunities + Organization Affiliation */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
+        {/* Opportunities Column */}
+        <section className="lg:col-span-8 space-y-2.5 sm:space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                {t('dashboard.latestOpportunities')}
+              </h2>
             </div>
-            <span className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
-              {t('dashboard.tournamentRegistration')}
-            </span>
-          </Link>
-        </section>
+            <Link
+              href="/dashboard/player/explore-opportunities"
+              className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 min-h-[36px]"
+            >
+              <span>{t('dashboard.openInExplore')}</span>
+              <ArrowDir className="w-3.5 h-3.5" />
+            </Link>
+          </div>
 
-        {/* Balanced Main Grid: Opportunities + Organization Affiliation */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Opportunities Column */}
-          <section className="lg:col-span-8 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                  {t('dashboard.latestOpportunities')}
-                </h2>
-              </div>
-              <Link
-                href="/dashboard/player/explore-opportunities"
-                className="text-xs sm:text-sm font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 min-h-[36px]"
-              >
-                <span>{t('dashboard.openInExplore')}</span>
-                <ArrowDir className="w-3.5 h-3.5" />
-              </Link>
-            </div>
+          {visibleOpportunities.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+              {visibleOpportunities.map((opp) => {
+                const typeLabel = getOpportunityTypeLabel(opp.opportunityType, locale);
+                const feeBadge = formatFeeBadge(opp, locale);
+                return (
+                  <Link
+                    key={opp.id}
+                    href={`/dashboard/player/explore-opportunities?opportunity=${opp.id}`}
+                    className="group rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-300 transition-all flex flex-row sm:flex-col items-stretch p-2.5 sm:p-0 gap-3 sm:gap-0"
+                  >
+                    {opp.coverImage ? (
+                      <div className="relative w-20 h-20 sm:w-full sm:h-32 rounded-lg sm:rounded-none bg-slate-900 overflow-hidden shrink-0">
+                        <img
+                          src={opp.coverImage}
+                          alt={opp.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        />
+                        <span
+                          className={`hidden sm:inline-flex absolute top-2 end-2 px-2 py-0.5 rounded-md text-[11px] font-bold shadow-xs ${feeBadge.badgeCls}`}
+                        >
+                          {feeBadge.shortText}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="w-1.5 sm:w-full sm:h-1.5 rounded-full sm:rounded-none bg-emerald-600 shrink-0" />
+                    )}
 
-            {visibleOpportunities.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {visibleOpportunities.map((opp) => {
-                  const typeLabel = getOpportunityTypeLabel(opp.opportunityType, locale);
-                  const feeBadge = formatFeeBadge(opp, locale);
-                  return (
-                    <Link
-                      key={opp.id}
-                      href={`/dashboard/player/explore-opportunities?opportunity=${opp.id}`}
-                      className="group rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-300 transition-all flex flex-col"
-                    >
-                      {opp.coverImage ? (
-                        <div className="relative h-36 bg-slate-900 overflow-hidden">
-                          <img
-                            src={opp.coverImage}
-                            alt={opp.title}
-                            loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                          />
+                    <div className="flex-1 min-w-0 sm:p-3.5 flex flex-col justify-between gap-1.5 sm:gap-2">
+                      <div className="space-y-1">
+                        <div className="flex items-center flex-wrap gap-1.5">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] sm:text-[11px] font-semibold">
+                            {typeLabel}
+                          </span>
+                          {(opp.countryCode || opp.country) && (
+                            <OpportunityCountryFlag
+                              country={opp.countryCode || opp.country}
+                              locale={locale}
+                              size="xs"
+                            />
+                          )}
                           <span
-                            className={`absolute top-2.5 end-2.5 px-2 py-0.5 rounded-md text-[11px] font-bold shadow-xs ${feeBadge.badgeCls}`}
+                            className={`${opp.coverImage ? 'sm:hidden ' : ''}px-1.5 py-0.5 rounded text-[10px] font-bold ${feeBadge.badgeCls}`}
                           >
                             {feeBadge.shortText}
                           </span>
                         </div>
-                      ) : (
-                        <div className="h-2 bg-emerald-600" />
-                      )}
-
-                      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                              {typeLabel}
-                            </span>
-                            {(opp.countryCode || opp.country) && (
-                              <OpportunityCountryFlag
-                                country={opp.countryCode || opp.country}
-                                locale={locale}
-                                size="xs"
-                              />
-                            )}
-                          </div>
-                          <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors">
-                            {opp.title}
-                          </h3>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
-                          <span className="inline-flex items-center gap-1 truncate">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="truncate">{opp.organizerName}</span>
-                          </span>
-                          {!opp.coverImage && (
-                            <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${feeBadge.badgeCls}`}>
-                              {feeBadge.shortText}
-                            </span>
-                          )}
-                        </div>
+                        <h3 className="text-[13px] sm:text-sm font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors">
+                          {opp.title}
+                        </h3>
                       </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-                {t('dashboard.noOpportunities')}
-              </div>
-            )}
-          </section>
 
-          {/* Organization Card Column (Full-width on mobile, 4 cols on desktop) */}
-          <aside className="lg:col-span-4 space-y-4">
-            {user && (
-              <PlayerOrganizationCard
-                playerId={user.id}
-                playerName={String(userData?.full_name || userData?.name || user.email || '')}
-              />
-            )}
-          </aside>
-        </div>
-      </main>
+                      <div className="flex items-center gap-1 text-[11px] text-slate-500 pt-0.5 sm:pt-2 sm:border-t sm:border-slate-100">
+                        <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span className="truncate">{opp.organizerName}</span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-xl sm:rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+              {t('dashboard.noOpportunities')}
+            </div>
+          )}
+        </section>
+
+        {/* Organization Card Column (Full-width on mobile, 4 cols on desktop) */}
+        <aside className="lg:col-span-4 space-y-3">
+          {user && (
+            <PlayerOrganizationCard
+              playerId={user.id}
+              playerName={String(userData?.full_name || userData?.name || user.email || '')}
+            />
+          )}
+        </aside>
+      </div>
     </div>
   );
 }
