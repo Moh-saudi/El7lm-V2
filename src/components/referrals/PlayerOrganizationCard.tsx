@@ -6,12 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+    Calendar,
     Building2,
     GraduationCap,
     Briefcase,
     Users,
     Clock,
     CheckCircle2,
+    MessageSquare,
     XCircle,
     ArrowRight,
     Plus
@@ -113,25 +115,25 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
     if (joinRequests.length === 0) {
         return (
             <>
-                <Card className="border-2 border-dashed border-gray-300 bg-gray-50/50" dir={isRTL ? 'rtl' : 'ltr'}>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-lg">
-                            <Users className="h-5 w-5 text-gray-400" />
-                            {rt('joinOrganization')}
+                <Card className="border border-slate-200/90 bg-white shadow-2xs rounded-2xl overflow-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
+                    <CardHeader className="border-b border-slate-100 pb-3.5">
+                        <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900">
+                            <Users className="h-4 w-4 text-emerald-600" />
+                            <span>{rt('joinOrganization')}</span>
                         </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                        <div className="text-center py-4">
-                            <div className="mb-4">
-                                <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-emerald-100 to-green-100 rounded-full mb-3">
-                                    <Plus className="h-8 w-8 text-emerald-600" />
-                                </div>
-                                <p className="text-gray-600 mb-2">{rt('notJoined')}</p>
-                                <p className="text-sm text-gray-500">{rt('joinBenefit')}</p>
+                    <CardContent className="p-5">
+                        <div className="text-center space-y-3">
+                            <div className="inline-flex items-center justify-center w-12 h-12 bg-emerald-50 border border-emerald-200/80 rounded-xl">
+                                <Plus className="h-5 w-5 text-emerald-700" />
                             </div>
-                            <Button onClick={() => setIsJoinModalOpen(true)} className="bg-emerald-600 hover:bg-emerald-700">
-                                <Plus className="h-4 w-4 mr-2" />
-                                {rt('joinNow')}
+                            <div className="space-y-1">
+                                <p className="text-sm font-semibold text-slate-800">{rt('notJoined')}</p>
+                                <p className="text-xs text-slate-500 leading-relaxed">{rt('joinBenefit')}</p>
+                            </div>
+                            <Button onClick={() => setIsJoinModalOpen(true)} className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold gap-2">
+                                <Plus className="h-4 w-4" />
+                                <span>{rt('joinNow')}</span>
                             </Button>
                         </div>
                     </CardContent>
@@ -143,50 +145,50 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
 
     return (
         <>
-        <Card className="overflow-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
-            <CardHeader className="bg-gradient-to-r from-emerald-500 to-green-600 text-white">
-                <CardTitle className="flex items-center justify-between">
-                    <span className="flex items-center gap-2">
-                        <Users className="h-5 w-5" />
-                        {rt('affiliations')}
+        <Card className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs" dir={isRTL ? 'rtl' : 'ltr'}>
+            <CardHeader className="bg-[#0b1426] text-white py-4 px-5">
+                <CardTitle className="flex items-center justify-between text-base">
+                    <span className="flex items-center gap-2 font-bold">
+                        <Users className="h-4 w-4 text-emerald-400" />
+                        <span>{rt('affiliations')}</span>
                     </span>
                     <Link href="/dashboard/player/referrals">
-                        <Button variant="ghost" size="sm" className="text-white hover:bg-white/20">
-                            {rt('viewAll')}
-                            <ArrowRight className="h-4 w-4 mr-2" />
+                        <Button variant="ghost" size="sm" className="text-slate-200 hover:text-white hover:bg-white/10 gap-1.5 h-8 px-2.5 text-xs">
+                            <span>{rt('viewAll')}</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
                         </Button>
                     </Link>
                 </CardTitle>
             </CardHeader>
-            <CardContent className="p-6">
-                <div className="space-y-4">
-                    {/* الطلبات المقبولة */}
+            <CardContent className="p-5">
+                <div className="space-y-3">
                     {approvedRequests.map((request) => {
                         const Icon = getOrganizationIcon(request.organizationType);
                         return (
                             <div
                                 key={request.id}
-                                className="flex items-start gap-4 p-4 bg-emerald-50 border border-emerald-200 rounded-lg"
+                                className="flex items-start gap-3 p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl"
                             >
-                                <div className="p-3 bg-emerald-600 rounded-lg">
-                                    <Icon className="h-6 w-6 text-white" />
+                                <div className="p-2.5 bg-emerald-600 rounded-lg shrink-0">
+                                    <Icon className="h-4 w-4 text-white" />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <h4 className="font-semibold text-gray-900">
+                                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                                        <h4 className="text-sm font-bold text-slate-900 truncate">
                                             {request.organizationName}
                                         </h4>
-                                        <Badge className="bg-emerald-100 text-emerald-700 border-emerald-300">
-                                            <CheckCircle2 className="h-3 w-3 mr-1" />
-                                            {rt('accepted')}
+                                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[11px] gap-1">
+                                            <CheckCircle2 className="h-3 w-3" />
+                                            <span>{rt('accepted')}</span>
                                         </Badge>
                                     </div>
-                                    <p className="text-sm text-gray-600">
+                                    <p className="text-xs text-slate-600">
                                         {rt(`orgTypes.${getOrganizationTypeLabel(request.organizationType)}`)}
                                     </p>
                                     {request.approvedAt && (
-                                        <p className="text-xs text-gray-500 mt-1">
-                                            ✅ {rt('acceptedAt')}: {formatDate(request.approvedAt, locale)}
+                                        <p className="text-[11px] text-slate-500 mt-1 inline-flex items-center gap-1">
+                                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                            <span>{rt('acceptedAt')}: {formatDate(request.approvedAt, locale)}</span>
                                         </p>
                                     )}
                                 </div>
@@ -194,70 +196,69 @@ export default function PlayerOrganizationCard({ playerId, playerName = '' }: Pl
                         );
                     })}
 
-                    {/* الطلبات قيد الانتظار */}
                     {pendingRequests.map((request) => {
                         const Icon = getOrganizationIcon(request.organizationType);
                         return (
                             <div
                                 key={request.id}
-                                className="flex items-start gap-4 p-4 bg-amber-50 border border-amber-200 rounded-lg"
+                                className="flex items-start gap-3 p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl"
                             >
-                                <div className="p-3 bg-amber-500 rounded-lg">
-                                    <Icon className="h-6 w-6 text-white" />
+                                <div className="p-2.5 bg-amber-500 rounded-lg shrink-0">
+                                    <Icon className="h-4 w-4 text-white" />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <h4 className="font-semibold text-gray-900">
+                                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                                        <h4 className="text-sm font-bold text-slate-900 truncate">
                                             {request.organizationName}
                                         </h4>
-                                        <Badge className="bg-amber-100 text-amber-700 border-amber-300">
-                                            <Clock className="h-3 w-3 mr-1" />
-                                            {rt('pending')}
+                                        <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[11px] gap-1">
+                                            <Clock className="h-3 w-3" />
+                                            <span>{rt('pending')}</span>
                                         </Badge>
                                     </div>
-                                    <p className="text-sm text-gray-600">
+                                    <p className="text-xs text-slate-600">
                                         {rt(`orgTypes.${getOrganizationTypeLabel(request.organizationType)}`)}
                                     </p>
-                                    <p className="text-xs text-gray-500 mt-1">
-                                        📅 {rt('sentAt')}: {formatDate(request.requestedAt, locale)}
+                                    <p className="text-[11px] text-slate-500 mt-1 inline-flex items-center gap-1">
+                                        <Calendar className="h-3 w-3 text-amber-600" />
+                                        <span>{rt('sentAt')}: {formatDate(request.requestedAt, locale)}</span>
                                     </p>
                                 </div>
                             </div>
                         );
                     })}
 
-                    {/* الطلبات المرفوضة (آخر واحدة فقط) */}
                     {rejectedRequests.length > 0 && (
-                        <div className="flex items-start gap-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-                            <div className="p-3 bg-red-500 rounded-lg">
-                                <XCircle className="h-6 w-6 text-white" />
+                        <div className="flex items-start gap-3 p-3.5 bg-rose-50/70 border border-rose-200 rounded-xl">
+                            <div className="p-2.5 bg-rose-600 rounded-lg shrink-0">
+                                <XCircle className="h-4 w-4 text-white" />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 mb-1">
-                                    <h4 className="font-semibold text-gray-900">
+                                <div className="flex flex-wrap items-center gap-2 mb-1">
+                                    <h4 className="text-sm font-bold text-slate-900 truncate">
                                         {rejectedRequests[0].organizationName}
                                     </h4>
-                                    <Badge className="bg-red-100 text-red-700 border-red-300">
-                                        <XCircle className="h-3 w-3 mr-1" />
-                                        {rt('rejected')}
+                                    <Badge className="bg-rose-100 text-rose-800 border-rose-300 text-[11px] gap-1">
+                                        <XCircle className="h-3 w-3" />
+                                        <span>{rt('rejected')}</span>
                                     </Badge>
                                 </div>
-                                <p className="text-sm text-gray-600">
+                                <p className="text-xs text-slate-600">
                                     {rt(`orgTypes.${getOrganizationTypeLabel(rejectedRequests[0].organizationType)}`)}
                                 </p>
                                 {rejectedRequests[0].rejectionReason && (
-                                    <p className="text-xs text-red-600 mt-1">
-                                        💬 {rt('reason')}: {rejectedRequests[0].rejectionReason}
+                                    <p className="text-[11px] text-rose-700 mt-1 inline-flex items-center gap-1">
+                                        <MessageSquare className="h-3 w-3" />
+                                        <span>{rt('reason')}: {rejectedRequests[0].rejectionReason}</span>
                                     </p>
                                 )}
                             </div>
                         </div>
                     )}
 
-                    {/* زر الانضمام */}
-                    <Button onClick={() => setIsJoinModalOpen(true)} variant="outline" className="w-full border-emerald-300 text-emerald-700 hover:bg-emerald-50">
-                        <Plus className="h-4 w-4 mr-2" />
-                        {rt('joinNewOrganization')}
+                    <Button onClick={() => setIsJoinModalOpen(true)} variant="outline" className="w-full h-11 rounded-xl border-slate-200 text-slate-800 hover:bg-slate-50 text-sm font-semibold gap-2">
+                        <Plus className="h-4 w-4 text-emerald-600" />
+                        <span>{rt('joinNewOrganization')}</span>
                     </Button>
                 </div>
             </CardContent>

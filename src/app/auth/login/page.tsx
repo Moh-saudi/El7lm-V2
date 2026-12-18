@@ -878,7 +878,7 @@ function LoginPageContent() {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={googleLoading || loading}
-          className="w-full h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50"
+          className="w-full h-12 rounded-xl border border-slate-300/90 bg-white hover:bg-slate-50 hover:border-slate-400 text-slate-800 text-sm font-semibold flex items-center justify-center gap-2.5 shadow-2xs transition-all disabled:opacity-50"
         >
           {googleLoading ? (
             <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
@@ -897,9 +897,9 @@ function LoginPageContent() {
           <div className="flex-1 h-px bg-slate-200" />
         </div>
 
-        {/* Login Method Switcher */}
+        {/* Login Method Switcher (Phone vs Email — High Contrast) */}
         <div
-          className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70 mb-5"
+          className="grid grid-cols-2 gap-1.5 p-1 h-12 rounded-xl bg-slate-100 border border-slate-200 mb-5"
           role="tablist"
         >
           <button
@@ -907,10 +907,10 @@ function LoginPageContent() {
             role="tab"
             aria-selected={loginMethod === 'phone'}
             onClick={() => setLoginMethod('phone')}
-            className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
+            className={`h-full rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
               loginMethod === 'phone'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'bg-[#0b1426] text-white shadow-sm'
+                : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             <Phone className="w-3.5 h-3.5 shrink-0" />
@@ -921,10 +921,10 @@ function LoginPageContent() {
             role="tab"
             aria-selected={loginMethod === 'email'}
             onClick={() => setLoginMethod('email')}
-            className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
+            className={`h-full rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
               loginMethod === 'email'
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'bg-[#0b1426] text-white shadow-sm'
+                : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             <Mail className="w-3.5 h-3.5 shrink-0" />
@@ -948,6 +948,8 @@ function LoginPageContent() {
               locale={locale}
               statusState={phoneStatusState}
               feedback={phoneFeedback}
+              searchPlaceholder={t('auth.searchCountry')}
+              emptySearchLabel={t('auth.noCountryFound')}
             />
           ) : (
             <div>
@@ -967,7 +969,7 @@ function LoginPageContent() {
                 }
                 placeholder="name@example.com"
                 required
-                className={`w-full h-11 rounded-xl border bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${
+                className={`w-full h-12 rounded-xl border bg-white px-3.5 text-base sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${
                   emailExists === true
                     ? 'border-emerald-500 focus:ring-emerald-500/20 focus:border-emerald-600'
                     : emailExists === false
@@ -979,146 +981,69 @@ function LoginPageContent() {
             </div>
           )}
 
-          {/* Twin Mode Selector: OTP (WhatsApp or Resend Email) vs Password */}
-          <div>
-            <p className="text-[13px] font-semibold text-slate-700 mb-1.5">
-              {t('auth.authMethodTitle')}
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setActiveOtpMode(true)}
-                className={`min-h-[60px] px-3 py-2.5 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
-                  activeOtpMode
-                    ? 'border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600/20'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
-              >
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                    activeOtpMode
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {loginMethod === 'phone' ? (
-                    <WhatsAppMark className="w-3.5 h-3.5" />
-                  ) : (
-                    <Mail className="w-3.5 h-3.5" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <span
-                    className={`block text-xs font-bold truncate ${
-                      activeOtpMode ? 'text-emerald-950' : 'text-slate-800'
-                    }`}
-                  >
-                    {loginMethod === 'phone' ? 'WhatsApp OTP' : t('auth.emailOtpTitle')}
-                  </span>
-                  <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
-                    {loginMethod === 'phone'
-                      ? t('auth.otpMethodDesc')
-                      : t('auth.emailOtpMethodDesc')}
-                  </span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveOtpMode(false)}
-                className={`min-h-[60px] px-3 py-2.5 rounded-xl border text-start transition-all flex items-start gap-2.5 ${
-                  !activeOtpMode
-                    ? 'border-[#0b1426] bg-slate-50 ring-1 ring-[#0b1426]/15'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
-              >
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                    !activeOtpMode
-                      ? 'bg-[#0b1426] text-white'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                </div>
-                <div className="min-w-0">
-                  <span
-                    className={`block text-xs font-bold truncate ${
-                      !activeOtpMode ? 'text-slate-900' : 'text-slate-800'
-                    }`}
-                  >
-                    {t('auth.passwordMethodTitle')}
-                  </span>
-                  <span className="block text-[11px] text-slate-500 leading-tight mt-0.5">
-                    {t('auth.passwordMethodDesc')}
-                  </span>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Password Field (shown when Password mode is selected) */}
+          {/* Progressive Disclosure: Password only revealed when user toggles to password login */}
           {!activeOtpMode && (
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="login-password"
-                  className="block text-[13px] font-semibold text-slate-700"
-                >
-                  {t('auth.passwordLabel')}
-                </label>
-                <Link
-                  href="/auth/forgot-password"
-                  className="text-xs font-semibold text-slate-600 hover:text-[#0b1426] transition-colors"
-                >
-                  {t('auth.forgotPassword')}
-                </Link>
+            <>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    htmlFor="login-password"
+                    className="block text-[13px] font-semibold text-slate-700"
+                  >
+                    {t('auth.passwordLabel')}
+                  </label>
+                  <Link
+                    href="/auth/forgot-password"
+                    className="text-xs font-semibold text-slate-600 hover:text-[#0b1426] transition-colors"
+                  >
+                    {t('auth.forgotPassword')}
+                  </Link>
+                </div>
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    dir="ltr"
+                    value={formData.password}
+                    onChange={(e) =>
+                      setFormData((prev) => ({ ...prev, password: e.target.value }))
+                    }
+                    placeholder="••••••••"
+                    required
+                    className="w-full h-12 rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3.5 pr-11 text-base sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/10 focus:border-[#0b1426] transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
-              <div className="relative">
+
+              <label className="min-h-[44px] inline-flex items-center gap-2.5 cursor-pointer select-none">
                 <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  dir="ltr"
-                  value={formData.password}
+                  type="checkbox"
+                  checked={formData.rememberMe}
                   onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, password: e.target.value }))
+                    setFormData((prev) => ({ ...prev, rememberMe: e.target.checked }))
                   }
-                  placeholder="••••••••"
-                  required
-                  className="w-full h-11 rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3.5 pr-11 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/10 focus:border-[#0b1426] transition-all"
+                  className="w-4 h-4 rounded border-slate-300 text-[#0b1426] focus:ring-[#0b1426]"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
+                <span className="text-xs sm:text-[13px] text-slate-600">
+                  {t('auth.rememberMe')}
+                </span>
+              </label>
+            </>
           )}
 
-          {/* Remember Me */}
-          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none pt-0.5">
-            <input
-              type="checkbox"
-              checked={formData.rememberMe}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, rememberMe: e.target.checked }))
-              }
-              className="w-4 h-4 rounded border-slate-300 text-[#0b1426] focus:ring-[#0b1426]"
-            />
-            <span className="text-xs sm:text-[13px] text-slate-600">
-              {t('auth.rememberMe')}
-            </span>
-          </label>
-
-          {/* Submit */}
+          {/* Primary Submit */}
           <button
             type="submit"
             disabled={loading || googleLoading}
-            className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center gap-2"
+            className="w-full h-12 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center gap-2"
           >
             {loading ? (
               <>
@@ -1139,6 +1064,31 @@ function LoginPageContent() {
               <span>{t('common.login')}</span>
             )}
           </button>
+
+          {/* Subtle Secondary Switch (OTP <-> Password) */}
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => setActiveOtpMode(!activeOtpMode)}
+              className="w-full min-h-[40px] rounded-xl text-xs sm:text-[13px] font-semibold text-slate-600 hover:text-[#0b1426] hover:bg-slate-50 inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              {activeOtpMode ? (
+                <>
+                  <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{t('auth.usePasswordInstead')}</span>
+                </>
+              ) : (
+                <>
+                  {loginMethod === 'phone' ? (
+                    <WhatsAppMark className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Mail className="w-3.5 h-3.5 text-emerald-600" />
+                  )}
+                  <span>{t('auth.useOtpInstead')}</span>
+                </>
+              )}
+            </button>
+          </div>
         </form>
 
         {/* Bottom Switch */}

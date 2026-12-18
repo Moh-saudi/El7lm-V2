@@ -1819,7 +1819,14 @@
     "welcomeEmailRegistration": "مرحباً {{name}}، أُرسل رمز التحقق إلى بريدك الإلكتروني",
     "emailRegistered": "بريد مسجل",
     "emailNotRegistered": "البريد غير مسجل",
-    "whatsappChannelLabel": "واتساب"
+    "whatsappChannelLabel": "واتساب",
+    "searchCountry": "ابحث عن الدولة أو الكود...",
+    "noCountryFound": "لا توجد نتائج مطابقة",
+    "usePasswordInstead": "أو الدخول بكلمة المرور",
+    "useOtpInstead": "أو الدخول برمز تحقق سريع (بدون كلمة مرور)",
+    "addPhoneBannerTitle": "أضف رقم هاتفك لاستلام إشعارات الفرص",
+    "addPhoneBannerDesc": "لتتواصل معك الأندية والمنظمون وتستلم تنبيهات الفرص الجديدة عبر واتساب.",
+    "addPhoneBannerCta": "إضافة رقم الهاتف"
   },
   "sidebar": {
     "payment": "الدفع والاشتراكات",
@@ -2276,7 +2283,12 @@
         "ctaTitle": "ابدأ رحلتك كوكيل مواهب",
         "ctaDesc": "انضم إلى مجتمعنا وابدأ في اكتشاف وإدارة المواهب"
       }
-    }
+    },
+    "videos": "فيديوهاتي",
+    "noOpportunities": "لا توجد فرص متاحة حالياً",
+    "openInExplore": "تصفح كل الفرص",
+    "profileReadyLabel": "اكتمال الملف الشخصي",
+    "updateProfileAction": "تحديث البيانات"
   },
   "profile": {
     "title": "الملف الشخصي",

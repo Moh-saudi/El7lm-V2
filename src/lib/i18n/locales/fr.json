@@ -1604,7 +1604,7 @@
     "loginWithGoogle": "Se connecter avec Google",
     "registerWithGoogle": "S’inscrire avec Google",
     "or": "or",
-    "phone": "Numéro de téléphone",
+    "phone": "Téléphone",
     "email": "E-mail",
     "phoneNumber": "Numéro de téléphone",
     "checkingPhone": "Vérification...",
@@ -1612,7 +1612,7 @@
     "phoneNotRegistered": "Numéro non enregistré",
     "createAccount": "Créer un compte",
     "loginWithOTP": "Connexion par code WhatsApp",
-    "emailLabel": "E-mail",
+    "emailLabel": "Adresse e-mail",
     "passwordLabel": "Mot de passe",
     "forgotPassword": "Mot de passe oublié ?",
     "showPassword": "Afficher le mot de passe",
@@ -1828,7 +1828,14 @@
     "welcomeEmailRegistration": "Bienvenue {{name}}, code envoyé par e-mail",
     "emailRegistered": "E-mail enregistré",
     "emailNotRegistered": "E-mail non enregistré",
-    "whatsappChannelLabel": "WhatsApp"
+    "whatsappChannelLabel": "WhatsApp",
+    "searchCountry": "Rechercher un pays ou indicatif...",
+    "noCountryFound": "Aucun pays trouvé",
+    "usePasswordInstead": "Ou se connecter avec un mot de passe",
+    "useOtpInstead": "Ou utiliser un code de vérification rapide",
+    "addPhoneBannerTitle": "Ajoutez votre téléphone pour les alertes",
+    "addPhoneBannerDesc": "Pour permettre aux clubs et organisateurs de vous contacter.",
+    "addPhoneBannerCta": "Ajouter un numéro"
   },
   "sidebar": {
     "payment": "Payment & Subscriptions",
@@ -2285,7 +2292,12 @@
         "ctaTitle": "Start Your Talent Agent Journey",
         "ctaDesc": "Join our community and start discovering and managing talents"
       }
-    }
+    },
+    "videos": "Mes vidéos",
+    "noOpportunities": "Aucune opportunité disponible pour le moment",
+    "openInExplore": "Voir toutes les offres",
+    "profileReadyLabel": "Profil complété",
+    "updateProfileAction": "Mettre à jour"
   },
   "profile": {
     "title": "Profil",

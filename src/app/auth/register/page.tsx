@@ -669,12 +669,12 @@ export default function RegisterPage() {
       >
         {step === 'phone' ? (
           <div className="space-y-4">
-            {/* Uniform Role Grid */}
+            {/* Compact 2-Row Role Grid (3 cols even on mobile) */}
             <div>
               <p className="text-[13px] font-semibold text-slate-700 mb-2">
                 {t('auth.registerStepTitle')}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {ACCOUNT_ROLES.map((item) => {
                   const active = accountType === item.value;
                   const RoleIcon = item.Icon;
@@ -683,21 +683,21 @@ export default function RegisterPage() {
                       key={item.value}
                       type="button"
                       onClick={() => setAccountType(item.value)}
-                      className={`relative h-[64px] px-3 rounded-xl border text-center flex flex-col items-center justify-center gap-1.5 transition-all ${
+                      className={`relative h-[52px] px-2 rounded-xl border text-center flex flex-col items-center justify-center gap-1 transition-all ${
                         active
                           ? 'border-[#0b1426] bg-[#0b1426] text-white shadow-sm'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/70'
                       }`}
                     >
                       {active && (
-                        <span className="absolute top-2 end-2 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                        <span className="absolute top-1.5 end-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400" />
                       )}
                       <RoleIcon
-                        className={`w-4 h-4 shrink-0 ${
+                        className={`w-3.5 h-3.5 shrink-0 ${
                           active ? 'text-emerald-400' : 'text-slate-500'
                         }`}
                       />
-                      <span className="text-xs font-semibold leading-tight">
+                      <span className="text-[11px] sm:text-xs font-semibold leading-tight truncate max-w-full">
                         {t(item.labelKey)}
                       </span>
                     </button>
@@ -711,7 +711,7 @@ export default function RegisterPage() {
               type="button"
               onClick={handleGoogleSignIn}
               disabled={googleLoading || loading}
-              className="w-full h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50"
+              className="w-full h-12 rounded-xl border border-slate-300/90 bg-white hover:bg-slate-50 hover:border-slate-400 text-slate-800 text-sm font-semibold flex items-center justify-center gap-2.5 shadow-2xs transition-all disabled:opacity-50"
             >
               {googleLoading ? (
                 <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
@@ -730,9 +730,9 @@ export default function RegisterPage() {
               <div className="flex-1 h-px bg-slate-200" />
             </div>
 
-            {/* Verification Channel Tabs (WhatsApp vs Email via Resend) */}
+            {/* Verification Channel Tabs (High Contrast: WhatsApp vs Email) */}
             <div
-              className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/70"
+              className="grid grid-cols-2 gap-1.5 p-1 h-12 rounded-xl bg-slate-100 border border-slate-200"
               role="tablist"
             >
               <button
@@ -740,10 +740,10 @@ export default function RegisterPage() {
                 role="tab"
                 aria-selected={channel === 'phone'}
                 onClick={() => setChannel('phone')}
-                className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
+                className={`h-full rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
                   channel === 'phone'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-[#0b1426] text-white shadow-sm'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 <Phone className="w-3.5 h-3.5 shrink-0" />
@@ -754,10 +754,10 @@ export default function RegisterPage() {
                 role="tab"
                 aria-selected={channel === 'email'}
                 onClick={() => setChannel('email')}
-                className={`h-9 rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
+                className={`h-full rounded-lg text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 transition-all ${
                   channel === 'email'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-[#0b1426] text-white shadow-sm'
+                    : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
                 <Mail className="w-3.5 h-3.5 shrink-0" />
@@ -781,7 +781,7 @@ export default function RegisterPage() {
                 onKeyDown={(e) => e.key === 'Enter' && handleSendOTP()}
                 placeholder={t('auth.fullNamePlaceholder')}
                 maxLength={60}
-                className="w-full h-11 rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/10 focus:border-[#0b1426] transition-all"
+                className="w-full h-12 rounded-xl border border-slate-200 hover:border-slate-300 bg-white px-3.5 text-base sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0b1426]/10 focus:border-[#0b1426] transition-all"
               />
             </div>
 
@@ -805,6 +805,8 @@ export default function RegisterPage() {
                 placeholder={t('auth.whatsappPlaceholder')}
                 statusState={phoneStatusState}
                 feedback={phoneFeedback}
+                searchPlaceholder={t('auth.searchCountry')}
+                emptySearchLabel={t('auth.noCountryFound')}
               />
             ) : (
               <div>
@@ -822,7 +824,7 @@ export default function RegisterPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSendOTP()}
                   placeholder="name@example.com"
-                  className={`w-full h-11 rounded-xl border bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${
+                  className={`w-full h-12 rounded-xl border bg-white px-3.5 text-base sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${
                     emailExistsError
                       ? 'border-rose-400 focus:ring-rose-500/15 focus:border-rose-500'
                       : emailFormatError
@@ -835,13 +837,13 @@ export default function RegisterPage() {
             )}
 
             {/* Terms Agreement */}
-            <div className="flex items-start gap-2.5 pt-0.5">
+            <div className="min-h-[44px] flex items-center gap-2.5">
               <input
                 id="register-terms"
                 type="checkbox"
                 checked={agreedToTerms}
                 onChange={(e) => setAgreedToTerms(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#0b1426] focus:ring-[#0b1426]"
+                className="w-4 h-4 rounded border-slate-300 text-[#0b1426] focus:ring-[#0b1426] shrink-0"
               />
               <label
                 htmlFor="register-terms"
@@ -863,7 +865,7 @@ export default function RegisterPage() {
               type="button"
               onClick={handleSendOTP}
               disabled={!canSubmit}
-              className="w-full h-11 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full h-12 rounded-xl bg-[#0b1426] hover:bg-[#13203b] text-white text-sm font-semibold transition-colors disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

@@ -1,13 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { CheckCircle2, ChevronDown, Loader2, UserCheck } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, Loader2, Search, UserCheck } from 'lucide-react';
 import { countries, getTranslatedCountryName } from '@/lib/constants/countries';
 import type { BrandingData } from '@/lib/content/branding-service';
 import type { Locale } from '@/lib/i18n';
 import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
+import { OpportunityCountryFlag } from '@/components/opportunities/OpportunityCountryFlag';
 
 export function GoogleMark({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -51,6 +52,8 @@ interface PhoneInputGroupProps {
   statusState?: 'idle' | 'checking' | 'valid' | 'invalid' | 'error';
   feedback?: React.ReactNode;
   label: string;
+  searchPlaceholder?: string;
+  emptySearchLabel?: string;
 }
 
 export function PhoneInputGroup({
@@ -64,7 +67,60 @@ export function PhoneInputGroup({
   statusState = 'idle',
   feedback,
   label,
+  searchPlaceholder,
+  emptySearchLabel,
 }: PhoneInputGroupProps) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const isRTL = locale === 'ar';
+
+  const selectedCountry = useMemo(
+    () => countries.find((c) => c.code === countryCode) || countries[0],
+    [countryCode]
+  );
+
+  const filteredCountries = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return countries;
+    return countries.filter((c) => {
+      const translated = getTranslatedCountryName(c.code, locale).toLowerCase();
+      return (
+        translated.includes(q) ||
+        c.name.toLowerCase().includes(q) ||
+        c.code.toLowerCase().includes(q) ||
+        (c.iso || '').toLowerCase().includes(q)
+      );
+    });
+  }, [query, locale]);
+
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 40);
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const resolvedSearchPlaceholder =
+    searchPlaceholder ||
+    (isRTL ? 'ابحث عن الدولة أو الكود...' : 'Search country or code...');
+  const resolvedEmptyLabel =
+    emptySearchLabel || (isRTL ? 'لا توجد نتائج مطابقة' : 'No countries found');
+
   const borderClass =
     statusState === 'valid'
       ? 'border-emerald-500 focus-within:ring-emerald-500/20 focus-within:border-emerald-600'
@@ -75,24 +131,33 @@ export function PhoneInputGroup({
   return (
     <div>
       <label className="block text-[13px] font-semibold text-slate-700 mb-1.5">{label}</label>
-      <div className="flex items-center gap-2" dir="ltr">
-        <div
-          className={`relative flex items-center h-11 w-[132px] shrink-0 rounded-xl border bg-slate-50 transition-all focus-within:ring-2 overflow-hidden ${borderClass}`}
+      <div className="relative flex items-center gap-2" dir="ltr" ref={containerRef}>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen((prev) => !prev);
+            setQuery('');
+          }}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-label="Country dial code"
+          className={`h-12 min-w-[116px] shrink-0 rounded-xl border bg-slate-50 hover:bg-slate-100/80 px-3 flex items-center justify-between gap-2 transition-all focus:outline-none focus:ring-2 ${borderClass}`}
         >
-          <select
-            value={countryCode}
-            onChange={(e) => onCountryChange(e.target.value)}
-            aria-label="Country code"
-            className="w-full h-full appearance-none bg-transparent pl-3 pr-7 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer truncate"
-          >
-            {countries.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code} · {getTranslatedCountryName(c.code, locale)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5" />
-        </div>
+          <span className="flex items-center gap-2 min-w-0">
+            <OpportunityCountryFlag
+              country={selectedCountry.iso || selectedCountry.name}
+              locale={locale}
+              size="sm"
+            />
+            <span className="text-sm font-semibold tabular-nums text-slate-900">
+              {selectedCountry.code}
+            </span>
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+
         <input
           type="tel"
           inputMode="numeric"
@@ -100,8 +165,79 @@ export function PhoneInputGroup({
           onChange={(e) => onPhoneChange(e.target.value.replace(/[^0-9]/g, ''))}
           placeholder={placeholder}
           required={required}
-          className={`flex-1 min-w-0 h-11 rounded-xl border bg-white px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${borderClass}`}
+          className={`flex-1 min-w-0 h-12 rounded-xl border bg-white px-3.5 text-base sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${borderClass}`}
         />
+
+        {open && (
+          <div
+            role="listbox"
+            dir={isRTL ? 'rtl' : 'ltr'}
+            className="absolute top-full mt-1.5 left-0 z-50 w-[290px] max-w-[calc(100vw-2.5rem)] rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
+          >
+            <div className="p-2 border-b border-slate-100 bg-slate-50/70">
+              <div className="relative flex items-center">
+                <Search className="w-4 h-4 text-slate-400 absolute start-2.5 pointer-events-none" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={resolvedSearchPlaceholder}
+                  className="w-full h-9 rounded-lg border border-slate-200 bg-white ps-8 pe-3 text-base sm:text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0b1426]"
+                />
+              </div>
+            </div>
+
+            <div className="max-h-[240px] overflow-y-auto p-1">
+              {filteredCountries.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-500">
+                  {resolvedEmptyLabel}
+                </div>
+              ) : (
+                filteredCountries.map((c) => {
+                  const isSelected = c.code === selectedCountry.code;
+                  const localizedName = getTranslatedCountryName(c.code, locale);
+                  return (
+                    <button
+                      key={c.code}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        onCountryChange(c.code);
+                        setOpen(false);
+                        setQuery('');
+                      }}
+                      className={`w-full min-h-[44px] px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 text-start transition-colors ${
+                        isSelected
+                          ? 'bg-emerald-50 text-emerald-950 font-semibold'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <OpportunityCountryFlag
+                          country={c.iso || c.name}
+                          locale={locale}
+                          size="sm"
+                        />
+                        <span className="text-xs sm:text-[13px] truncate">{localizedName}</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className="text-xs font-mono tabular-nums text-slate-500"
+                          dir="ltr"
+                        >
+                          {c.code}
+                        </span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
       </div>
       {feedback && <div className="mt-1.5 text-xs">{feedback}</div>}
     </div>
@@ -196,10 +332,10 @@ export function AuthShell({
       dir={isRTL ? 'rtl' : 'ltr'}
     >
       <div
-        className={`my-auto w-full ${maxWidthClass} bg-white rounded-2xl border border-slate-200/90 shadow-[0_14px_44px_-18px_rgba(11,20,38,0.14)] overflow-hidden grid grid-cols-1 lg:grid-cols-12`}
+        className={`my-auto w-full ${maxWidthClass} bg-white rounded-2xl border border-slate-200/90 shadow-[0_14px_44px_-18px_rgba(11,20,38,0.14)] overflow-visible grid grid-cols-1 lg:grid-cols-12`}
       >
         {/* Brand Architectural Anchor (Desktop) */}
-        <aside className="hidden lg:flex lg:col-span-5 bg-[#0b1426] text-white p-8 xl:p-10 flex-col justify-between relative overflow-hidden">
+        <aside className="hidden lg:flex lg:col-span-5 lg:rounded-s-2xl bg-[#0b1426] text-white p-8 xl:p-10 flex-col justify-between relative overflow-hidden">
           <svg
             aria-hidden="true"
             viewBox="0 0 400 520"
@@ -253,7 +389,7 @@ export function AuthShell({
         </aside>
 
         {/* Interactive Form Workspace */}
-        <main className="lg:col-span-7 p-6 sm:p-8 xl:p-10 flex flex-col justify-center bg-white">
+        <main className="lg:col-span-7 p-5 sm:p-8 xl:p-10 flex flex-col justify-center bg-white rounded-2xl lg:rounded-s-none overflow-visible">
           <div className="flex items-center justify-between gap-3 mb-6">
             <div className="flex items-center gap-2.5 min-w-0">
               <Link
