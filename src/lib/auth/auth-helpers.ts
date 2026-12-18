@@ -47,22 +47,32 @@ export function generateEmailFromPhone(fullPhone: string): string {
   return `${cleanPhone}@el7lm.com`;
 }
 
-export function getDashboardRoute(accountType?: string): string {
-  if (!accountType) return '/auth/login';
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const ACCOUNT_DASHBOARD_ROUTES: Record<string, string> = {
+  player: '/dashboard/player',
+  club: '/dashboard/club',
+  agent: '/dashboard/agent',
+  academy: '/dashboard/academy',
+  trainer: '/dashboard/trainer',
+  admin: '/dashboard/admin',
+  marketer: '/dashboard/marketer',
+  parent: '/dashboard/player',
+};
+
+export function getBaseDashboardRoute(
+  accountType?: string,
+  fallback = '/auth/login'
+): string {
+  if (!accountType) return fallback;
   if (accountType === 'unknown') return '/auth/select-role';
+  return ACCOUNT_DASHBOARD_ROUTES[accountType] || fallback;
+}
 
-  const routes: Record<string, string> = {
-    player: '/dashboard/player',
-    club: '/dashboard/club',
-    agent: '/dashboard/agent',
-    academy: '/dashboard/academy',
-    trainer: '/dashboard/trainer',
-    admin: '/dashboard/admin',
-    marketer: '/dashboard/marketer',
-    parent: '/dashboard/player',
-  };
+export function getDashboardRoute(accountType?: string): string {
+  const base = getBaseDashboardRoute(accountType, '/auth/login');
+  if (!accountType || accountType === 'unknown') return base;
 
-  const base = routes[accountType] || '/auth/login';
   const pendingPromo =
     typeof window !== 'undefined' ? localStorage.getItem('pendingPromoCode') : null;
 

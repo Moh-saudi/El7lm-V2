@@ -12,12 +12,13 @@ import {
 import WhatsAppOTPVerification from '@/components/shared/WhatsAppOTPVerification';
 import {
   detectCountryDialCode,
+  EMAIL_REGEX,
   generateEmailFromPhone,
   getDashboardRoute,
 } from '@/lib/auth/auth-helpers';
 import { countries } from '@/lib/constants/countries';
 import { getBrandingData, type BrandingData } from '@/lib/content/branding-service';
-import { useAuth } from '@/lib/firebase/auth-provider';
+import { useAuth } from '@/lib/supabase/auth-provider';
 import { useTranslation } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase/config';
 import { validatePhoneForCountry } from '@/lib/validation/phone-validation';
@@ -37,8 +38,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function LoginPageContent() {
   const router = useRouter();

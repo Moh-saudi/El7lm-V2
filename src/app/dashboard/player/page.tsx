@@ -15,8 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAccountTypeAuth } from '@/hooks/useAccountTypeAuth';
-import { useAuth } from '@/lib/firebase/auth-provider';
-import { getExploreOpportunities } from '@/lib/firebase/opportunities';
+import { useAuth } from '@/lib/supabase/auth-provider';
+import { getExploreOpportunities } from '@/lib/supabase/opportunities';
 import { useTranslation } from '@/lib/i18n';
 import { Opportunity } from '@/types/opportunities';
 import {

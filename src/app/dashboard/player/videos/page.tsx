@@ -5,9 +5,9 @@ import React, {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslation } from '@/lib/i18n';
-import { useAuth } from '@/lib/firebase/auth-provider';
+import { useAuth } from '@/lib/supabase/auth-provider';
 import { supabase } from '@/lib/supabase/config';
-import { uploadPlayerVideo } from '@/lib/firebase/upload-media';
+import { uploadPlayerVideo } from '@/lib/supabase/upload-media';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Video as VideoIcon, Save, Loader2, Upload, Youtube, Eye, Heart,

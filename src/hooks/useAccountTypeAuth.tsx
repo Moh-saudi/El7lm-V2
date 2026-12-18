@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/supabase/auth-provider';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
+import { getBaseDashboardRoute } from '@/lib/auth/auth-helpers';
 
 /**
  * خيارات Hook التحقق من نوع الحساب
@@ -127,7 +128,7 @@ export const useAccountTypeAuth = ({ allowedTypes, redirectTo = '/' }: UseAccoun
       } else {
         console.log('❌ AccountTypeProtection - Access denied, redirecting...');
         // نوع الحساب غير مسموح أو غير محدد - توجيه للوحة المناسبة
-        const correctRoute = getDashboardRoute(userAccountType || 'player');
+        const correctRoute = getBaseDashboardRoute(userAccountType || 'player', '/dashboard');
         console.log('🔄 Redirecting to:', correctRoute);
         router.push(correctRoute);
       }
@@ -135,32 +136,6 @@ export const useAccountTypeAuth = ({ allowedTypes, redirectTo = '/' }: UseAccoun
       setIsCheckingAuth(false);
     }
   }, [user, loading, userData, allowedTypes, redirectTo, router]);
-
-  /**
-   * الحصول على مسار لوحة التحكم المناسب لنوع الحساب
-   * @param {string} accountType - نوع الحساب
-   * @returns {string} مسار لوحة التحكم
-   */
-  const getDashboardRoute = (accountType: string) => {
-    switch (accountType) {
-      case 'admin':
-        return '/dashboard/admin';
-      case 'player':
-        return '/dashboard/player';
-      case 'club':
-        return '/dashboard/club';
-      case 'agent':
-        return '/dashboard/agent';
-      case 'academy':
-        return '/dashboard/academy';
-      case 'trainer':
-        return '/dashboard/trainer';
-      case 'marketer':
-        return '/dashboard/marketer';
-      default:
-        return '/dashboard';
-    }
-  };
 
   return {
     isAuthorized,

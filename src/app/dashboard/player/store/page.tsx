@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth } from '@/lib/firebase/auth-provider';
+import { useAuth } from '@/lib/supabase/auth-provider';
 import { useTranslation } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase/config';
 import { Button } from '@/components/ui/button';

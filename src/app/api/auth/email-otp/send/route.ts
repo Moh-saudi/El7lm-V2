@@ -9,8 +9,7 @@ import {
 import { getServerErrorMessage } from '@/lib/i18n/server-error-messages';
 import { deleteEmailOTP, storeEmailOTP } from '@/lib/otp/otp-manager';
 import { getClientIpFromHeaders, rateLimiter } from '@/lib/security/rate-limit';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { EMAIL_REGEX } from '@/lib/auth/auth-helpers';
 
 export async function POST(request: NextRequest) {
   try {

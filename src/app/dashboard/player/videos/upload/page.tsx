@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useAuth } from '@/lib/firebase/auth-provider';
+import { useAuth } from '@/lib/supabase/auth-provider';
 import { videoService } from '@/lib/video/video-service';
 import { referralService } from '@/lib/referral/referral-service';
 import { POINTS_CONVERSION } from '@/types/referral';

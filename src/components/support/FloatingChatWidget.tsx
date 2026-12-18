@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useAuth } from '@/lib/firebase/auth-provider';
+import { useAuth } from '@/lib/supabase/auth-provider';
 import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase/config';
 import { Button } from '@/components/ui/button';
@@ -58,20 +58,6 @@ const FloatingChatWidget: React.FC = () => {
   const pathname = usePathname();
   const { t, locale, isRTL } = useTranslation();
 
-  const [hasLogged, setHasLogged] = useState(false);
-
-  useEffect(() => {
-    if (!hasLogged) {
-      console.log('🔧 FloatingChatWidget - Component loaded', {
-        pathname,
-        user: !!user,
-        userData: !!userData,
-        accountType: userData?.accountType
-      });
-      setHasLogged(true);
-    }
-  }, [pathname, user, userData, hasLogged]);
-
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [message, setMessage] = useState('');
@@ -122,13 +108,13 @@ const FloatingChatWidget: React.FC = () => {
   };
 
   useEffect(() => {
-    if (user && userData?.accountType) {
+    if (isOpen && user && userData?.accountType && !conversation) {
       loadExistingConversation();
     }
-  }, [user, userData?.accountType]);
+  }, [isOpen, user, userData?.accountType, conversation]);
 
   useEffect(() => {
-    if (!conversation || !user) return;
+    if (!isOpen || !conversation || !user) return;
 
     // Initial fetch
     loadMessagesManually();
@@ -149,7 +135,7 @@ const FloatingChatWidget: React.FC = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [conversation, user]);
+  }, [isOpen, conversation, user]);
 
   const loadMessagesManually = async () => {
     if (!conversation) return;
