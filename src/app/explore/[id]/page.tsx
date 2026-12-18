@@ -79,13 +79,27 @@ export async function generateMetadata({
   const title = String(opp.title || 'فرصة رياضية').trim();
   const rawDesc = String(opp.description || '').replace(/\s+/g, ' ').trim();
   const locationParts = [opp.city, opp.country, opp.organizerName].filter(Boolean).join(' · ');
-  const description = (
+  const fullDesc =
     rawDesc ||
-    `${title}${locationParts ? ` — ${locationParts}` : ''} عبر منصة الحلم El7lm.`
-  ).slice(0, 160);
-  const ogImage = typeof opp.promoImage === 'string' && opp.promoImage.startsWith('http')
-    ? opp.promoImage
-    : '/images/hero-1.jpg';
+    `${title}${locationParts ? ` — ${locationParts}` : ''} عبر منصة الحلم El7lm.`;
+  const description =
+    fullDesc.length > 155
+      ? `${fullDesc.slice(0, fullDesc.lastIndexOf(' ', 155) > 80 ? fullDesc.lastIndexOf(' ', 155) : 155).trim()}…`
+      : fullDesc;
+
+  const candidateImage = [
+    opp.coverImage,
+    opp.promoImage,
+    opp.image,
+    opp.bannerImage,
+    opp.organizerLogo,
+  ].find((v) => typeof v === 'string' && v.trim().length > 0) as string | undefined;
+
+  const ogImage = candidateImage
+    ? candidateImage.startsWith('http://') || candidateImage.startsWith('https://')
+      ? candidateImage
+      : `https://www.el7lm.com${candidateImage.startsWith('/') ? '' : '/'}${candidateImage}`
+    : 'https://www.el7lm.com/assets/img/logo-emblem.png';
 
   return {
     title,
@@ -97,7 +111,15 @@ export async function generateMetadata({
       title: `${title} | El7lm`,
       description,
       url: canonicalUrl,
+      siteName: 'El7lm',
+      type: 'article',
       images: [{ url: ogImage, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | El7lm`,
+      description,
+      images: [ogImage],
     },
   };
 }

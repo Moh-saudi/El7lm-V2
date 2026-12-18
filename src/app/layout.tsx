@@ -77,10 +77,10 @@ export const metadata: Metadata = {
     siteName: 'El7lm',
     images: [
       {
-        url: '/images/hero-1.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'El7lm Football Trials & Scouting Platform',
+        url: '/assets/img/logo-emblem.png',
+        width: 512,
+        height: 512,
+        alt: 'El7lm Logo',
       },
       {
         url: '/el7lm-logo.png',
@@ -97,7 +97,7 @@ export const metadata: Metadata = {
     title: 'El7lm | اختبارات كرة القدم وفرص الاحتراف واكتشاف المواهب',
     description:
       'تجارب أداء كرة القدم وفرص الاحتراف مع الأندية والأكاديميات والوكلاء المعتمدين والمدرب الذكي نسر.',
-    images: ['/images/hero-1.jpg'],
+    images: ['/assets/img/logo-emblem.png'],
   },
   robots: {
     index: true,
