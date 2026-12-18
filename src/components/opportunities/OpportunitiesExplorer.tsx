@@ -353,142 +353,155 @@ export function OpportunitiesExplorer({
       <div
         className={`max-w-7xl mx-auto ${variant === 'public' ? 'px-3 sm:px-5' : ''} space-y-3`}
       >
-        {/* Single Compact Toolbar — Zero wasted vertical space */}
-        <div className="bg-white rounded-xl border border-slate-200/90 px-3 py-2 flex flex-wrap items-center gap-2 shadow-2xs">
-          {/* Compact Title + Count */}
-          <div className="flex items-center gap-2 pe-2">
-            <h1 className="text-sm sm:text-base font-extrabold text-slate-900 whitespace-nowrap">
-              {c.title}
-            </h1>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold">
-              {filtered.length}
-            </span>
-          </div>
+        {/* Clean Structured Toolbar (Mobile: 3 crisp rows, Desktop: compact bar) */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-3 space-y-2.5 shadow-2xs">
+          {/* Row 1: Title + Count + Optional Header Extra / Publisher Actions */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                {c.title}
+              </h1>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold tabular-nums shrink-0">
+                {filtered.length}
+              </span>
+            </div>
 
-          {headerExtra}
-
-          {/* Inline Search */}
-          <div className="relative flex-1 min-w-[170px]">
-            <Search
-              className={`w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 ${
-                isRTL ? 'right-2.5' : 'left-2.5'
-              }`}
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={c.searchPlaceholder}
-              className={`w-full h-9 rounded-lg border border-slate-200 bg-slate-50/80 focus:bg-white text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 ${
-                isRTL ? 'pr-8 pl-7' : 'pl-8 pr-7'
-              }`}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear"
-                className={`absolute top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 ${
-                  isRTL ? 'left-2' : 'right-2'
-                }`}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Compact Type Select */}
-          <select
-            value={selectedType}
-            onChange={(e) => handleTypeChange(e.target.value as OpportunityType | 'all')}
-            className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-          >
-            <option value="all">{c.allTypes}</option>
-            {availableTypes.map((tKey) => (
-              <option key={tKey} value={tKey}>
-                {getOpportunityTypeLabel(tKey, locale)}
-              </option>
-            ))}
-          </select>
-
-          {/* Compact Country Select with Flag Preview */}
-          {(countries.length > 0 || selectedCountry !== 'all') && (
-            <div className="inline-flex items-center gap-1.5 h-9 px-2 rounded-lg border border-slate-200 bg-slate-50/80">
-              {selectedCountry !== 'all' && (
-                <OpportunityCountryFlag country={selectedCountry} locale={locale} size="xs" />
+            <div className="flex items-center gap-1.5 shrink-0">
+              {headerExtra}
+              {isPublisher && (
+                <>
+                  <Link
+                    href="/dashboard/opportunities"
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center"
+                  >
+                    {c.manageMyOpps}
+                  </Link>
+                  <Link
+                    href="/dashboard/opportunities/create"
+                    className="h-8 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{c.publishBtn}</span>
+                  </Link>
+                </>
               )}
+            </div>
+          </div>
+
+          {/* Row 2 (Search + Inline Filters on Desktop / Full-width Search + Scrollable Pills on Mobile) */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            {/* Search Input */}
+            <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
+              <Search
+                className={`w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 ${
+                  isRTL ? 'right-3' : 'left-3'
+                }`}
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={c.searchPlaceholder}
+                className={`w-full h-10 sm:h-9 rounded-xl border border-slate-200 bg-slate-50/80 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600/40 focus:border-emerald-500 transition-colors ${
+                  isRTL ? 'pr-9 pl-8' : 'pl-9 pr-8'
+                }`}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear"
+                  className={`absolute top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 ${
+                    isRTL ? 'left-2.5' : 'right-2.5'
+                  }`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Filter Pills Row (Scrollable single row on mobile) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {/* Type Select */}
               <select
-                value={selectedCountry}
-                onChange={(e) => handleCountryChange(e.target.value)}
-                className="h-full bg-transparent text-xs font-bold text-slate-700 focus:outline-none"
+                value={selectedType}
+                onChange={(e) => handleTypeChange(e.target.value as OpportunityType | 'all')}
+                className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/40 shrink-0"
               >
-                <option value="all">{c.allCountries}</option>
-                {countries.map((countryCode) => (
-                  <option key={countryCode} value={countryCode}>
-                    {getCountryDisplayName(countryCode, locale)}
+                <option value="all">{c.allTypes}</option>
+                {availableTypes.map((tKey) => (
+                  <option key={tKey} value={tKey}>
+                    {getOpportunityTypeLabel(tKey, locale)}
                   </option>
                 ))}
               </select>
-            </div>
-          )}
 
-          {isPlayer && (
-            <button
-              type="button"
-              onClick={() => setForMeOnly((v) => !v)}
-              className={`h-9 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 transition-colors ${
-                forMeOnly
-                  ? 'bg-emerald-700 text-white border-emerald-700'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{c.matchForMe}</span>
-            </button>
-          )}
+              {/* Country Select with Flag Preview */}
+              {(countries.length > 0 || selectedCountry !== 'all') && (
+                <div className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50/80 shrink-0">
+                  {selectedCountry !== 'all' && (
+                    <OpportunityCountryFlag country={selectedCountry} locale={locale} size="xs" />
+                  )}
+                  <select
+                    value={selectedCountry}
+                    onChange={(e) => handleCountryChange(e.target.value)}
+                    className="h-full bg-transparent text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="all">{c.allCountries}</option>
+                    {countries.map((countryCode) => (
+                      <option key={countryCode} value={countryCode}>
+                        {getCountryDisplayName(countryCode, locale)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-          <button
-            type="button"
-            onClick={() => setSavedOnly((v) => !v)}
-            title={c.savedOnly}
-            className={`h-9 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 transition-colors ${
-              savedOnly
-                ? 'bg-amber-400 text-slate-950 border-amber-400'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <Bookmark className="w-3.5 h-3.5" />
-            {savedIds.size > 0 && <span>{savedIds.size}</span>}
-          </button>
+              {isPlayer && (
+                <button
+                  type="button"
+                  onClick={() => setForMeOnly((v) => !v)}
+                  className={`h-9 px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                    forMeOnly
+                      ? 'bg-emerald-700 text-white border-emerald-700'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>{c.matchForMe}</span>
+                </button>
+              )}
 
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetAll}
-              className="h-9 px-2.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1 transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">{c.resetFilters}</span>
-            </button>
-          )}
-
-          {isPublisher && (
-            <div className="flex items-center gap-1.5">
-              <Link
-                href="/dashboard/opportunities"
-                className="h-9 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center"
+              <button
+                type="button"
+                onClick={() => setSavedOnly((v) => !v)}
+                className={`h-9 px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                  savedOnly
+                    ? 'bg-amber-400 text-slate-950 border-amber-400'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
               >
-                {c.manageMyOpps}
-              </Link>
-              <Link
-                href="/dashboard/opportunities/create"
-                className="h-9 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{c.publishBtn}</span>
-              </Link>
+                <Bookmark className="w-3.5 h-3.5 shrink-0" />
+                <span>{c.savedOnly}</span>
+                {savedIds.size > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-black/10 text-[10px] tabular-nums">
+                    {savedIds.size}
+                  </span>
+                )}
+              </button>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAll}
+                  className="h-9 px-2.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <X className="w-3.5 h-3.5 shrink-0" />
+                  <span>{c.resetFilters}</span>
+                </button>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
         {/* Immediate Cards Grid */}

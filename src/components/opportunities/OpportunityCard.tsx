@@ -14,8 +14,8 @@ import {
   BedDouble,
   Utensils,
   Bus,
-  ArrowUpLeft,
-  ArrowUpRight,
+  ArrowLeft,
+  ArrowRight,
   Globe,
   ExternalLink,
 } from 'lucide-react';
@@ -159,7 +159,7 @@ export function OpportunityCard({
         ? formatShortDate(opportunity.startDate, locale)
         : '';
 
-  const ArrowIcon = isRTL ? ArrowUpLeft : ArrowUpRight;
+  const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
   const socialUrl = normalizeExternalUrl(opportunity.organizerSocialUrl);
   const socialLabel = socialUrl ? getSocialPlatformLabel(socialUrl, locale) : '';
 
@@ -174,10 +174,10 @@ export function OpportunityCard({
           onSelect(opportunity);
         }
       }}
-      className="group relative flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-emerald-500/50 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+      className="group relative flex flex-col overflow-hidden rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-lg hover:border-emerald-500/40 active:scale-[0.99] transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
     >
-      {/* Top Media / Athletic Scouting Banner */}
-      <div className="relative h-40 sm:h-48 w-full overflow-hidden bg-slate-900">
+      {/* Top Media Banner */}
+      <div className="relative h-44 sm:h-48 w-full overflow-hidden bg-slate-900">
         {opportunity.coverImage ? (
           <img
             src={opportunity.coverImage}
@@ -195,12 +195,12 @@ export function OpportunityCard({
             <TypeIcon className="w-14 h-14 text-white/25" />
           </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/15 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-slate-950/15" />
 
         {/* Top Row Badges */}
         <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border backdrop-blur-md bg-white/95 ${visual.badgeText} ${visual.badgeBorder}`}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border shadow-xs backdrop-blur-md bg-white/95 ${visual.badgeText} ${visual.badgeBorder}`}
           >
             <TypeIcon className="w-3.5 h-3.5 shrink-0" />
             <span>{typeLabel}</span>
@@ -208,7 +208,7 @@ export function OpportunityCard({
 
           <div className="flex items-center gap-1.5">
             {opportunity.isFeatured && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400 text-slate-950 shadow-sm">
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 shadow-sm">
                 <Star className="w-3 h-3 fill-slate-950" />
                 <span>{c.featured}</span>
               </span>
@@ -221,7 +221,7 @@ export function OpportunityCard({
                   e.stopPropagation();
                   onToggleSave(opportunity.id);
                 }}
-                className="w-9 h-9 rounded-full bg-slate-900/65 hover:bg-slate-900 text-white flex items-center justify-center backdrop-blur-sm transition-colors"
+                className="w-8 h-8 rounded-full bg-slate-950/60 hover:bg-slate-950/85 text-white flex items-center justify-center backdrop-blur-md transition-colors border border-white/15"
               >
                 {isSaved ? (
                   <BookmarkCheck className="w-4 h-4 text-amber-400" />
@@ -240,15 +240,18 @@ export function OpportunityCard({
               <img
                 src={opportunity.organizerLogo}
                 alt={opportunity.organizerName}
-                className="w-6 h-6 rounded-full object-cover bg-white p-0.5 shrink-0 border border-white/30"
+                className="w-7 h-7 rounded-full object-cover bg-white p-0.5 shrink-0 border border-white/40 shadow-sm"
               />
             )}
             <div className="min-w-0">
-              <p className="text-[11px] text-emerald-300 font-semibold truncate">
+              <p
+                dir="auto"
+                className="text-xs font-bold text-white drop-shadow-sm truncate"
+              >
                 {opportunity.organizerName}
               </p>
               {(opportunity.countryCode || opportunity.country || locationText) && (
-                <div className="text-xs text-slate-200 flex items-center gap-1.5 truncate mt-0.5">
+                <div className="text-[11px] text-slate-200 flex items-center gap-1.5 truncate mt-0.5 drop-shadow-sm">
                   <OpportunityCountryFlag
                     country={opportunity.countryCode || opportunity.country}
                     locale={locale}
@@ -272,7 +275,12 @@ export function OpportunityCard({
           </div>
 
           <span
-            className={`shrink-0 max-w-[56%] truncate px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${feeBadge.badgeCls}`}
+            dir={feeBadge.status === 'paid' ? 'ltr' : undefined}
+            className={`shrink-0 max-w-[52%] truncate px-2.5 py-1 rounded-lg text-[11px] font-extrabold tabular-nums shadow-sm ${
+              feeBadge.status === 'unknown'
+                ? 'bg-slate-950/70 text-slate-100 border border-white/20 backdrop-blur-md'
+                : feeBadge.badgeCls
+            }`}
             title={feeBadge.text}
           >
             {feeBadge.shortText}
@@ -281,55 +289,47 @@ export function OpportunityCard({
       </div>
 
       {/* Body */}
-      <div className="flex-1 p-3 sm:p-3.5 flex flex-col justify-between gap-2 sm:gap-2.5">
-        <div className="space-y-1.5 sm:space-y-2">
-          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors">
+      <div className="flex-1 p-3.5 flex flex-col justify-between gap-2.5">
+        <div className="space-y-1.5">
+          <h3
+            dir="auto"
+            className="text-[15px] font-extrabold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-700 transition-colors"
+          >
             {opportunity.title}
           </h3>
 
           {opportunity.description && (
-            <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+            <p
+              dir="auto"
+              className="text-xs text-slate-500 leading-relaxed line-clamp-2"
+            >
               {opportunity.description}
             </p>
           )}
         </div>
 
-        {/* Signature Scouting-Pass Spec Bar */}
-        <div className="space-y-2.5 pt-2 border-t border-slate-100">
+        {/* Compact Spec Bar */}
+        <div className="space-y-2.5 pt-2.5 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-700">
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100">
-              <Users className="w-3.5 h-3.5 text-slate-500" />
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100/90 text-slate-700">
+              <Users className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>{ageText}</span>
             </span>
 
             {dateRangeText && (
-              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 truncate max-w-full">
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100/90 text-slate-700 truncate max-w-full">
                 <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                 <span className="truncate">{dateRangeText}</span>
               </span>
             )}
 
             {opportunity.targetPositions && opportunity.targetPositions.length > 0 && (
-              <span className="inline-flex items-center px-2 py-1 rounded-md bg-emerald-50 text-emerald-800 font-mono text-[11px]">
+              <span className="inline-flex items-center px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-mono text-[10px]">
                 {opportunity.targetPositions.slice(0, 3).join(' · ')}
                 {opportunity.targetPositions.length > 3
                   ? ` +${opportunity.targetPositions.length - 3}`
                   : ''}
               </span>
-            )}
-
-            {socialUrl && (
-              <a
-                href={socialUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition-colors"
-              >
-                <Globe className="w-3 h-3 shrink-0" />
-                <span>{socialLabel}</span>
-                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-              </a>
             )}
           </div>
 
@@ -337,7 +337,7 @@ export function OpportunityCard({
           {(opportunity.providesAccommodation ||
             opportunity.providesMeals ||
             opportunity.providesTransport) && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500">
               {opportunity.providesAccommodation && (
                 <span className="inline-flex items-center gap-1">
                   <BedDouble className="w-3.5 h-3.5 text-emerald-600" />
@@ -359,35 +359,52 @@ export function OpportunityCard({
             </div>
           )}
 
-          {/* Footer Status & CTA */}
+          {/* Footer Status, Official Link & CTA */}
           <div className="flex items-center justify-between gap-2 pt-1">
-            {deadlineInfo.isExpired ? (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600">
-                <Clock className="w-3.5 h-3.5" />
-                <span>{c.closed}</span>
-              </span>
-            ) : deadlineInfo.daysLeft !== null ? (
-              <span
-                className={`inline-flex items-center gap-1 text-xs font-bold ${
-                  deadlineInfo.isUrgent ? 'text-amber-600' : 'text-emerald-700'
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>
-                  {deadlineInfo.daysLeft === 0
-                    ? c.closesToday
-                    : c.daysLeft.replace('{{n}}', String(deadlineInfo.daysLeft))}
+            <div className="flex items-center gap-2 min-w-0">
+              {deadlineInfo.isExpired ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 whitespace-nowrap">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>{c.closed}</span>
                 </span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                <Clock className="w-3.5 h-3.5" />
-                <span>{c.open}</span>
-              </span>
-            )}
+              ) : deadlineInfo.daysLeft !== null ? (
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap ${
+                    deadlineInfo.isUrgent ? 'text-amber-600' : 'text-emerald-700'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {deadlineInfo.daysLeft === 0
+                      ? c.closesToday
+                      : c.daysLeft.replace('{{n}}', String(deadlineInfo.daysLeft))}
+                  </span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 whitespace-nowrap">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>{c.open}</span>
+                </span>
+              )}
+
+              {socialUrl && (
+                <a
+                  href={socialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={socialLabel}
+                  aria-label={socialLabel}
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md bg-slate-100 hover:bg-sky-50 text-slate-500 hover:text-sky-700 transition-colors shrink-0"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <ExternalLink className="w-2.5 h-2.5" />
+                </a>
+              )}
+            </div>
 
             {isApplied ? (
-              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold shrink-0">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>{c.applied}</span>
               </span>
@@ -399,7 +416,7 @@ export function OpportunityCard({
                   e.stopPropagation();
                   onSelect(opportunity);
                 }}
-                className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 group-hover:bg-emerald-700 text-white text-xs font-bold transition-colors min-h-[40px]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b1426] group-hover:bg-emerald-700 text-white text-xs font-bold transition-colors min-h-[38px] shrink-0"
               >
                 <span>{c.details}</span>
                 <ArrowIcon className="w-3.5 h-3.5" />
